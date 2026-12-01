@@ -1,12 +1,31 @@
 # Maintainer workflow and context
 
-## Current checkpoint — 2026-12-01
+## Current checkpoint — 2026-12-02
 
-The latest published CLI is [**v0.54.5**](https://github.com/getmcpm/cli/releases/tag/v0.54.5).
-Read-only `sync`, `list` and `diff`
-report unreadable client configs and retain results from readable configs. The
-[v0.54.4 release record](RELEASE-2026-11-20-v0.54.4.md) includes package and protocol
-verification and links to the companion updates.
+[**v0.54.6**](https://github.com/getmcpm/cli/releases/tag/v0.54.6) includes
+the `cross-spawn` security update, read-only export preflight, and Codex MCP
+declaration inventory. See the [changelog](../CHANGELOG.md#0546---2026-12-01)
+for the release scope.
+
+The [publish workflow](https://github.com/getmcpm/cli/actions/runs/46629903108)
+succeeded at tagged commit `71727200e9c79ac7bbbd6f4c2825743528b57022`.
+The npm archive hashes to SHA-256
+`b4efc024e53dc2fbbeb862fc38e9a2f19a98ac13f7b5fc096b25af06504d62d7`.
+The [npm provenance](https://search.sigstore.dev/?logIndex=4201846715)
+verified the tagged source and publish workflow. The signed SBOM passed
+verification and lists `cross-spawn` 7.1.2. Both
+[npm](https://www.npmjs.com/package/@getmcpm/cli/v/0.54.6) and the
+[MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.getmcpm%2Fcli/versions/0.54.6)
+list this version.
+
+[Playground #44](https://github.com/getmcpm/guard-playground/pull/44) deployed
+the engine from the same tagged commit. [Live engine metadata](https://getmcpm.github.io/guard-playground/engine-meta.json)
+confirmed the version and source. [Guardbench #31](https://github.com/getmcpm/mcp-guardbench/pull/31)
+scored the published CLI across all 57 cases.
+
+[CLI #391](https://github.com/getmcpm/cli/pull/391) later updated the frozen
+source lockfile to Hono 4.13.23 and `@hono/node-server` 2.1.11. A fresh
+npm install of v0.54.6 already resolved both versions.
 
 The bounded `#131`/`#149` report slice shipped; broader audit and host coverage
 remain open. Earlier VS Code/Copilot `scope` evidence remains bound to its named
@@ -20,9 +39,6 @@ MVP/decision records cover [archive review](ARTIFACT-REVIEW.md),
 [external evidence deferral](EXTERNAL-EVIDENCE-DECISION.md) and
 [ACP trace deferral](ACP-TRACE-DECISION.md). Their measurements remain bound to
 named inputs/hosts, rather than transferring to every subsequent package.
-The v0.54.6 candidate includes the `cross-spawn` security lockfile update (#389),
-read-only export preflight (#378), and Codex MCP declaration inventory (#379).
-The [changelog](../CHANGELOG.md#0546---2026-12-01) lists the candidate scope.
 Contributor skills remain repo-only.
 
 ## Delivery tracking
