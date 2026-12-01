@@ -8,9 +8,20 @@ _Add entries here, never under a stamped version_ — a release commit renames t
 heading, and a branch that wrote beneath it merges without conflict straight into a
 published section (it happened to #170).
 
+## [0.54.6] - 2026-12-01
+
+### Security
+
+- Update the CLI build and validation lockfiles to `cross-spawn` 7.1.2 for [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m), a Windows batch-file command injection vulnerability in earlier versions.
+
 ### Added
 - Add read-only `mcpm export --preflight` JSON reporting for client coverage and conflicting server definitions.
 - Report fixed Codex project and user MCP declarations with `mcpm scope --client codex`.
+
+### Changed
+
+- Update Vitest, its V8 coverage provider, and fast-check in the development lockfile.
+- Update the SBOM action and Scorecard's SARIF uploader in GitHub Actions.
 
 ## [0.54.5] - 2026-11-25
 

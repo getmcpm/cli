@@ -1,10 +1,11 @@
 # Maintainer workflow and context
 
-## Current checkpoint — 2026-11-20
+## Current checkpoint — 2026-12-01
 
-The latest published CLI is **v0.54.4**. Read-only `sync`, `list` and `diff`
+The latest published CLI is [**v0.54.5**](https://github.com/getmcpm/cli/releases/tag/v0.54.5).
+Read-only `sync`, `list` and `diff`
 report unreadable client configs and retain results from readable configs. The
-[release record](RELEASE-2026-11-20-v0.54.4.md) includes package and protocol
+[v0.54.4 release record](RELEASE-2026-11-20-v0.54.4.md) includes package and protocol
 verification and links to the companion updates.
 
 The bounded `#131`/`#149` report slice shipped; broader audit and host coverage
@@ -19,9 +20,10 @@ MVP/decision records cover [archive review](ARTIFACT-REVIEW.md),
 [external evidence deferral](EXTERNAL-EVIDENCE-DECISION.md) and
 [ACP trace deferral](ACP-TRACE-DECISION.md). Their measurements remain bound to
 named inputs/hosts, rather than transferring to every subsequent package.
-The v0.54.5 candidate includes the merged Ora update (#331), other dependency
-updates, and corrected `mcpm init` completion help. Contributor skills remain
-repo-only.
+The v0.54.6 candidate includes the `cross-spawn` security lockfile update (#389),
+read-only export preflight (#378), and Codex MCP declaration inventory (#379).
+The [changelog](../CHANGELOG.md#0546---2026-12-01) lists the candidate scope.
+Contributor skills remain repo-only.
 
 ## Delivery tracking
 
