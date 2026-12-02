@@ -1,4 +1,5 @@
 import { appendFile, readFile } from 'node:fs/promises';
+import { clickFixtureDialog } from './vscode-cdp.mjs';
 
 const accountPrompt = /sign.?in|account|oauth|authentication/i;
 
@@ -35,23 +36,24 @@ export async function vscodeTrustDialogs(port, work, log, signal) {
         ws.addEventListener('open', () => { clearTimeout(timer); resolve(); }, { once: true });
         ws.addEventListener('error', event => { clearTimeout(timer); reject(event); }, { once: true });
       });
-      const evaluate = expression => new Promise((resolve, reject) => {
+      const request = (method, params) => new Promise((resolve, reject) => {
         const id = Math.floor(Math.random() * 1000000);
         const timer = setTimeout(() => reject(Error('UI evaluation deadline')), 2000);
         const listener = event => {
           const result = JSON.parse(event.data); if (result.id !== id) return;
-          clearTimeout(timer); ws.removeEventListener('message', listener); resolve(result.result?.result?.value);
+          clearTimeout(timer); ws.removeEventListener('message', listener); resolve(result.result?.result);
         };
         ws.addEventListener('message', listener);
-        ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }));
+        ws.send(JSON.stringify({ id, method, params }));
       });
+      const evaluate = async expression => (await request('Runtime.evaluate', { expression, returnByValue: true }))?.value;
       const dialogs = await evaluate("Array.from(new Set(document.querySelectorAll('.monaco-dialog-box,[role=dialog]'))).map(d=>({text:d.innerText,buttons:Array.from(d.querySelectorAll('.monaco-button,button')).map(b=>b.innerText)}))");
       for (const dialog of dialogs || []) {
         const snapshot = JSON.stringify(dialog);
         if (!seen.has(snapshot)) { seen.add(snapshot); await appendFile(`${work}/trust-ui.jsonl`, snapshot + '\n'); }
         const button = vscodeTrustButton(dialog, intent, intent.workspacePath);
         if (!button) continue;
-        const clicked = await evaluate(`(()=>{const d=Array.from(new Set(document.querySelectorAll('.monaco-dialog-box,[role=dialog]'))).find(d=>d.innerText===${JSON.stringify(dialog.text)});const b=d&&Array.from(d.querySelectorAll('.monaco-button,button')).find(b=>b.innerText===${JSON.stringify(button)});if(b&&b.getAttribute('aria-disabled')!=='true'){b.click();return true;}return false;})()`);
+        const clicked = await clickFixtureDialog(request, dialog.text, button, true);
         if (clicked) {
           const phase = /authors of the files/.test(dialog.text) ? 'workspace' : /Enable global auto approve\?/.test(dialog.text) ? 'tool-policy' : 'server';
           const decision = { phase, text: dialog.text, buttons: dialog.buttons, button };

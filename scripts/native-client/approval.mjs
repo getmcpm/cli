@@ -1,3 +1,5 @@
+import { clickFixtureDialog } from './vscode-cdp.mjs';
+
 export const fixtureInputPrompt = 'native-fixture synthetic input';
 export const fixtureInputValue = 'synthetic input "quoted" \\ path';
 export function fixtureInput(widget) {
@@ -25,17 +27,18 @@ export async function approveFixtureDialogs(port, log, signal) {
           ws.addEventListener('open', () => { clearTimeout(t); resolve(); }, { once: true });
           ws.addEventListener('error', e => { clearTimeout(t); reject(e); }, { once: true });
         });
-        const evaluate = expression => new Promise((resolve, reject) => {
+        const request = (method, params) => new Promise((resolve, reject) => {
           const id = Math.floor(Math.random() * 1000000);
           const timer = setTimeout(() => reject(Error('UI evaluation deadline')), 2000);
-          const listener = e => { const r = JSON.parse(e.data); if (r.id !== id) return; clearTimeout(timer); ws.removeEventListener('message', listener); resolve(r.result?.result?.value); };
-          ws.addEventListener('message', listener); ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }));
+          const listener = e => { const r = JSON.parse(e.data); if (r.id !== id) return; clearTimeout(timer); ws.removeEventListener('message', listener); resolve(r.result?.result); };
+          ws.addEventListener('message', listener); ws.send(JSON.stringify({ id, method, params }));
         });
+        const evaluate = async expression => (await request('Runtime.evaluate', { expression, returnByValue: true }))?.value;
         const dialogs = await evaluate("Array.from(document.querySelectorAll('.monaco-dialog-box')).map(d=>({text:d.innerText,buttons:Array.from(d.querySelectorAll('.monaco-button')).map(b=>b.innerText)}))");
         for (const dialog of dialogs || []) {
           const button = fixtureApproval(dialog);
           if (!button) continue;
-          const clicked = await evaluate(`(()=>{const d=Array.from(document.querySelectorAll('.monaco-dialog-box')).find(d=>d.innerText===${JSON.stringify(dialog.text)});const b=d&&Array.from(d.querySelectorAll('.monaco-button')).find(b=>b.innerText===${JSON.stringify(button)});if(b&&b.getAttribute('aria-disabled')!=='true'){b.click();return true;}return false;})()`);
+          const clicked = await clickFixtureDialog(request, dialog.text, button);
           if (clicked) log.push({ text: dialog.text, button });
         }
         const widgets = await evaluate("Array.from(document.querySelectorAll('.quick-input-widget')).filter(w=>w.offsetWidth>0).map(w=>({text:w.innerText,value:w.querySelector('input')?.value}))");
