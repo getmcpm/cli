@@ -2,9 +2,9 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { networkInterfaces } from 'node:os';
+import { networkInterfaces, tmpdir } from 'node:os';
 import assert from 'node:assert/strict';
-import { checkReport, fixtureFiles, nativeFiles } from './check.mjs';
+import { assertScopeLockBinding, checkReport, fixtureFiles, nativeFiles } from './check.mjs';
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const readJSON = async file => JSON.parse(await fs.readFile(file, 'utf8'));
@@ -29,6 +29,26 @@ if (process.argv[2] === '--prepare') {
   for (const file of ['package.json', 'package-lock.json']) await fs.copyFile(`${root}/scripts/protocol-sandbox/${file}`, `${context}/${file}`);
   const pkg = await readJSON(`${context}/package.json`); pkg.dependencies['@getmcpm/cli'] = 'file:./candidate.tgz';
   await fs.writeFile(`${context}/package.json`, JSON.stringify(pkg)); await fs.copyFile(archive, `${context}/candidate.tgz`);
+  const cache = await fs.mkdtemp(path.join(tmpdir(), 'mcpm-scope-npm-'));
+  try {
+    const lock = spawnSync('npm', [
+      'install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund',
+      '--os=linux', '--cpu=arm64', '--libc=glibc',
+    ], {
+      cwd: context, stdio: 'inherit', timeout: 180000,
+      env: {
+        PATH: process.env.PATH,
+        npm_config_userconfig: path.join(cache, 'npmrc'),
+        npm_config_globalconfig: '/dev/null',
+        npm_config_registry: 'https://registry.npmjs.org/',
+        npm_config_cache: cache,
+      },
+    });
+    if (lock.error) throw lock.error;
+    if (lock.status !== 0) throw Error('Candidate dependency locking failed');
+  } finally {
+    await fs.rm(cache, { recursive: true, force: true });
+  }
   const filesSha256 = {};
   for (const file of (await fs.readdir(`${root}/dist`)).filter(name => name.endsWith('.js')).sort()) filesSha256[file] = sha(await fs.readFile(`${root}/dist/${file}`));
   await fs.writeFile(`${context}/candidate.json`, JSON.stringify({ version: (await readJSON(`${root}/package.json`)).version, filesSha256 }));
@@ -47,6 +67,7 @@ const cli = '/app/node_modules/@getmcpm/cli/dist/index.js';
 const base = '/work/scope-cli', home = `${base}/home`, project = `${base}/project`;
 const report = { schemaVersion: 1, cli: [], bindings: {} };
 for (const file of ['/app/candidate.tgz', '/app/candidate.json', '/app/inputs.json', '/app/package-lock.json', '/app/run.mjs', '/app/check.mjs', '/app/extension.cjs', '/opt/vscode/code', '/opt/vscode/resources/app/product.json']) report.bindings[file] = sha(await fs.readFile(file));
+assertScopeLockBinding(await readJSON('/app/inputs.json'), report.bindings['/app/package-lock.json']);
 await fs.copyFile('/app/inputs.json', '/evidence/inputs.json');
 const candidate = await readJSON('/app/candidate.json');
 const actualJS = {};
