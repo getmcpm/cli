@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 const sha = text => createHash('sha256').update(text).digest('hex');
+export function assertScopeLockBinding(inputs, actualHash) {
+  assert.equal(actualHash, inputs?.helpers?.['package-lock.json'], 'prepared npm lock does not match the container lock');
+}
 
 export const caseIds = ['vscode-json', 'vscode-human', 'claude-default', 'claude-explicit', 'vscode-malformed', 'vscode-user-jsonc', 'vscode-symlink', 'vscode-denied', 'missing-root', 'empty-root', 'bad-client', 'vscode-bare'];
 export const origins = ['vscode-project', 'copilot-project', 'vscode-user', 'copilot-user'];

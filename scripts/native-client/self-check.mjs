@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import './plugin-lifecycle-self-check.mjs';
 import '../hook-confine/self-check.mjs';
-import { checkReport as checkVSCodeScopeReport, caseIds as vscodeScopeCases, fixtureFiles as vscodeScopeFiles, nativeFiles as vscodeNativeFiles, cliEnvironment as vscodeScopeEnv, sourceIdentities as vscodeScopeSources } from '../scope-vscode/check.mjs';
+import { assertScopeLockBinding, checkReport as checkVSCodeScopeReport, caseIds as vscodeScopeCases, fixtureFiles as vscodeScopeFiles, nativeFiles as vscodeNativeFiles, cliEnvironment as vscodeScopeEnv, sourceIdentities as vscodeScopeSources } from '../scope-vscode/check.mjs';
 import assert from 'node:assert/strict';
 import { fixtureMetadata, serverName } from './fixture-registry.mjs';
 import { assertEcho, assertNativeWire, assertGuestBoundary, assertConsentObservation, assertTrustObservation, trustCases, checkPayload, cliArtifact, evidenceFiles, validateReport } from './checks.mjs';
@@ -22,6 +22,14 @@ import { claudeConsent, claudeStartup, interactiveClaude, terminalChoices } from
 import { vscodeTrustButton } from './trust-vscode.mjs';
 import { claudeProjectTrust, interactiveClaudeTrust } from './trust-claude.mjs';
 import { clickFixtureDialog } from './vscode-cdp.mjs';
+
+test('VS Code scope requires the exact prepared npm lock', () => {
+  const prepared = 'a'.repeat(64);
+  const inputs = { helpers: { 'package-lock.json': prepared } };
+  assert.doesNotThrow(() => assertScopeLockBinding(inputs, prepared));
+  assert.throws(() => assertScopeLockBinding(inputs, 'b'.repeat(64)), /prepared npm lock/);
+  assert.throws(() => assertScopeLockBinding({ helpers: {} }, prepared), /prepared npm lock/);
+});
 
 test('VS Code dialog text and button labels stay separate from renderer code', async () => {
   const text = 'fixture "quoted"\nsecond line';
