@@ -8,6 +8,18 @@ _Add entries here, never under a stamped version_ — a release commit renames t
 heading, and a branch that wrote beneath it merges without conflict straight into a
 published section (it happened to #170).
 
+## [0.54.7] - 2026-12-03
+
+### Security
+
+- Refresh the frozen source lock to Hono 4.13.23 and `@hono/node-server` 2.1.11 (#391).
+- Update `ws` to 8.23.1 in the protocol validation harness (#394).
+
+### Changed
+
+- Pass VS Code validation fixture values as structured CDP arguments and bind the fixture to its final npm lock (#395, #396).
+- Record the v0.54.6 release and companion verification (#393).
+
 ## [0.54.6] - 2026-12-01
 
 ### Security
