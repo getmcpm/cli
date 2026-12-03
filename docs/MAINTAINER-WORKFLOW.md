@@ -1,31 +1,28 @@
 # Maintainer workflow and context
 
-## Current checkpoint — 2026-12-02
+## Current checkpoint — 2026-12-03
 
-[**v0.54.6**](https://github.com/getmcpm/cli/releases/tag/v0.54.6) includes
-the `cross-spawn` security update, read-only export preflight, and Codex MCP
-declaration inventory. See the [changelog](../CHANGELOG.md#0546---2026-12-01)
-for the release scope.
+[**v0.54.7**](https://github.com/getmcpm/cli/releases/tag/v0.54.7) records
+the Hono and Node adapter frozen source-lock refresh, the protocol harness
+`ws` update, and the VS Code fixture validation changes. The
+[changelog](../CHANGELOG.md#0547---2026-12-03) distinguishes those changes
+from the CLI features shipped in v0.54.6.
 
-The [publish workflow](https://github.com/getmcpm/cli/actions/runs/46629903108)
-succeeded at tagged commit `71727200e9c79ac7bbbd6f4c2825743528b57022`.
-The npm archive hashes to SHA-256
-`b4efc024e53dc2fbbeb862fc38e9a2f19a98ac13f7b5fc096b25af06504d62d7`.
-The [npm provenance](https://search.sigstore.dev/?logIndex=4201846715)
-verified the tagged source and publish workflow. The signed SBOM passed
-verification and lists `cross-spawn` 7.1.2. Both
-[npm](https://www.npmjs.com/package/@getmcpm/cli/v/0.54.6) and the
-[MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.getmcpm%2Fcli/versions/0.54.6)
-list this version.
+The [publish workflow](https://github.com/getmcpm/cli/actions/runs/47024508391)
+passed at tagged commit `b9453bb76bb32ff6bbe99cb20f77b573b081eaad`. The
+[npm archive](https://www.npmjs.com/package/@getmcpm/cli/v/0.54.7) hashes to
+SHA-256 `58a5bcad7554f8c22971de82753ea51e6dda20594dcb4e289652511415554712`.
+The [npm provenance](https://search.sigstore.dev/?logIndex=4224717259)
+verified the archive, tagged source, and publish workflow. The signed SBOM
+verified and rejected altered bytes. The
+[MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.getmcpm%2Fcli/versions/0.54.7)
+lists the same version.
 
-[Playground #44](https://github.com/getmcpm/guard-playground/pull/44) deployed
-the engine from the same tagged commit. [Live engine metadata](https://getmcpm.github.io/guard-playground/engine-meta.json)
-confirmed the version and source. [Guardbench #31](https://github.com/getmcpm/mcp-guardbench/pull/31)
-scored the published CLI across all 57 cases.
-
-[CLI #391](https://github.com/getmcpm/cli/pull/391) later updated the frozen
-source lockfile to Hono 4.13.23 and `@hono/node-server` 2.1.11. A fresh
-npm install of v0.54.6 already resolved both versions.
+[Playground #45](https://github.com/getmcpm/guard-playground/pull/45)
+deployed the v0.54.7 engine. The [live metadata](https://getmcpm.github.io/guard-playground/engine-meta.json)
+reports the tagged CLI source. [Guardbench #32](https://github.com/getmcpm/mcp-guardbench/pull/32)
+scored the published CLI on all 57 pinned corpus cases and recorded
+86.49% recall, zero false positives, and 50 of 57 exact actions.
 
 The bounded `#131`/`#149` report slice shipped; broader audit and host coverage
 remain open. Earlier VS Code/Copilot `scope` evidence remains bound to its named
