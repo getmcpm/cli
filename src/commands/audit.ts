@@ -549,7 +549,7 @@ export async function handleAudit(
   if (registryErrors > 0) {
     for (const r of results) {
       if (r.error === undefined) continue;
-      output(chalk.gray(`  ${sanitizeForTerminal(r.name)}: ${r.error}`));
+      output(chalk.gray(`  ${sanitizeForTerminal(r.name)}: ${sanitizeForTerminal(r.error)}`));
     }
   }
 

@@ -41,7 +41,7 @@ export interface InfoDeps {
 
 function formatDate(isoString: string | undefined): string {
   if (!isoString) return "—";
-  return isoString.slice(0, 10); // YYYY-MM-DD
+  return sanitizeForTerminal(isoString).slice(0, 10); // YYYY-MM-DD
 }
 
 function envVarRequired(ev: EnvVar): string {

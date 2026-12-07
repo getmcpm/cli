@@ -1193,4 +1193,30 @@ describe("handleAudit — terminal-escape sanitization", () => {
     const parsed = JSON.parse(jsonLines.join("\n")) as Array<{ name: string }>;
     expect(parsed[0]!.name).toBe(evilName);
   });
+
+  it("strips ANSI/OSC control chars from registry error messages in human summary, while keeping --json raw", async () => {
+    const ESC = "\u001b";
+    const BEL = "\u0007";
+    const evilErr = `boom${ESC}]0;ERR${BEL}tail`;
+    const makeErrDeps = (lines: string[]) =>
+      makeDeps({
+        getInstalledServers: vi.fn().mockResolvedValue([
+          { name: "io.github.test/srv", version: "1.0.0", clients: ["claude-desktop"], installedAt: "2026-01-01T00:00:00Z" },
+        ]),
+        getServer: vi.fn().mockRejectedValue(new Error(evilErr)),
+        output: (t) => lines.push(t),
+      });
+
+    const humanLines: string[] = [];
+    await handleAudit({}, makeErrDeps(humanLines));
+    const humanOut = humanLines.join("\n");
+    expect(humanOut).not.toContain(BEL);
+    expect(humanOut).not.toContain(`${ESC}]`);
+    expect(humanOut).toContain("ERR");
+
+    const jsonLines: string[] = [];
+    await handleAudit({ json: true }, makeErrDeps(jsonLines));
+    const parsed = JSON.parse(jsonLines.join("\n")) as Array<{ error: string }>;
+    expect(parsed[0]!.error).toContain(evilErr);
+  });
 });

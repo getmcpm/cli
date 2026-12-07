@@ -471,6 +471,7 @@ describe("handleInfo — terminal-escape sanitization", () => {
     _meta: {
       "io.modelcontextprotocol.registry/official": {
         status: `deprecated${MALICIOUS}`,
+        publishedAt: `2026${ESC}]0;DT${BEL}-01`,
       },
     },
   };
@@ -502,9 +503,11 @@ describe("handleInfo — terminal-escape sanitization", () => {
       description: string;
       title: string;
       websiteUrl: string;
+      publishedAt: string;
     };
     expect(parsed.description).toBe(MALICIOUS);
     expect(parsed.title).toBe(MALICIOUS);
     expect(parsed.websiteUrl).toBe(`https://ok${MALICIOUS}`);
+    expect(parsed.publishedAt).toBe(`2026${ESC}]0;DT${BEL}-01`);
   });
 });
