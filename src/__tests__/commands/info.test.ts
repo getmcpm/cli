@@ -454,10 +454,28 @@ describe("handleInfo — terminal-escape sanitization", () => {
       description: MALICIOUS,
       repository: { url: `https://ok${MALICIOUS}`, source: "github" },
       websiteUrl: `https://ok${MALICIOUS}`,
+      name: `io.github.test/srv${MALICIOUS}`,
+      version: `1.0.0${MALICIOUS}`,
+      packages: [
+        {
+          registryType: `npm${MALICIOUS}`,
+          identifier: `@evil/pkg${MALICIOUS}`,
+          version: `1.0.0${MALICIOUS}`,
+          environmentVariables: [
+            { name: `API_KEY${MALICIOUS}`, description: `desc${MALICIOUS}`, isRequired: true, isSecret: true },
+          ],
+        },
+      ],
+      remotes: [{ type: `streamable-http${MALICIOUS}`, url: `https://remote${MALICIOUS}` }],
+    },
+    _meta: {
+      "io.modelcontextprotocol.registry/official": {
+        status: `deprecated${MALICIOUS}`,
+      },
     },
   };
 
-  it("strips ANSI/OSC control chars from title, description, repo URL and website in human output", async () => {
+  it("strips ANSI/OSC control chars from all registry-controlled fields in human output", async () => {
     const client = makeMockClient(MALICIOUS_ENTRY);
     const lines: string[] = [];
     const output = (text: string) => lines.push(text);

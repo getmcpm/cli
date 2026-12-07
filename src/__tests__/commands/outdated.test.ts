@@ -264,4 +264,29 @@ describe("handleOutdated — makes no claim about change since install", () => {
     expect(rows[0]).toHaveProperty("latestLevel");
     expect(rows[0].versionChange).toBe("major");
   });
+
+  it("strips ANSI/OSC control chars from server names, versions, and errors in human output, while keeping --json raw", async () => {
+    const ESC = "\u001b";
+    const BEL = "\u0007";
+    const evilName = `ev${ESC}]0;PWNED${BEL}il`;
+    const evilVer = `1.0.0${ESC}]0;VER${BEL}`;
+    const evilLatest = `2.0.0${ESC}]0;LAT${BEL}`;
+    const installed: InstalledServer = {
+      name: evilName,
+      version: evilVer,
+      clients: ["claude-desktop"],
+      installedAt: "2026-01-01T00:00:00Z",
+    };
+
+    const human = await runReal(installed, makeEntry(evilName, evilLatest));
+    expect(human).not.toContain(BEL);
+    expect(human).not.toContain(`${ESC}]`);
+    expect(human).toContain("PWNED");
+
+    const jsonOut = await runReal(installed, makeEntry(evilName, evilLatest), true);
+    const rows = JSON.parse(jsonOut) as Array<{ name: string; installedVersion: string; latestVersion: string }>;
+    expect(rows[0]!.name).toBe(evilName);
+    expect(rows[0]!.installedVersion).toBe(evilVer);
+    expect(rows[0]!.latestVersion).toBe(evilLatest);
+  });
 });

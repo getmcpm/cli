@@ -477,6 +477,46 @@ describe("handleList — unreadable entries (#59)", () => {
     expect(lines.join("\n")).not.toContain("\u001b");
   });
 
+  it("sanitizes well-formed config-supplied server name and command/url before the terminal, while keeping --json raw", async () => {
+    const ESC = "\u001b";
+    const BEL = "\u0007";
+    const evilName = `ev${ESC}]0;TITLE${BEL}il`;
+    const evilUrl = `https://a.co/${ESC}]0;U${BEL}click`;
+    const evilCmd = `npx${ESC}]0;CMD${BEL}`;
+    const evilArg = `--flag=${ESC}[31mred${ESC}[0m`;
+    const servers = {
+      [evilName]: { url: evilUrl },
+      [`cmd${ESC}]0;N${BEL}`]: { command: evilCmd, args: [evilArg] },
+    };
+
+    const humanLines: string[] = [];
+    await handleList({}, {
+      detectClients: vi.fn().mockResolvedValue(["claude-desktop"]),
+      getAdapter: vi.fn().mockReturnValue(skipping([], servers)),
+      getPath: vi.fn().mockReturnValue("/fake/path/config.json"),
+      output: (t: string) => humanLines.push(t),
+    } as unknown as ListDeps);
+
+    const humanOut = humanLines.join("\n");
+    expect(humanOut).not.toContain(BEL);
+    expect(humanOut).not.toContain(`${ESC}]`);
+    expect(humanOut).not.toContain(`${ESC}[31m`);
+    expect(humanOut).toContain("TITLE");
+    expect(humanOut).toContain("click");
+
+    const jsonLines: string[] = [];
+    await handleList({ json: true }, {
+      detectClients: vi.fn().mockResolvedValue(["claude-desktop"]),
+      getAdapter: vi.fn().mockReturnValue(skipping([], servers)),
+      getPath: vi.fn().mockReturnValue("/fake/path/config.json"),
+      output: (t: string) => jsonLines.push(t),
+    } as unknown as ListDeps);
+
+    const parsed = JSON.parse(jsonLines.join("\n")) as Array<{ serverName: string; entry: { url?: string } }>;
+    expect(parsed[0]!.serverName).toBe(evilName);
+    expect(parsed[0]!.entry.url).toBe(evilUrl);
+  });
+
   it("keeps --json a bare array and puts the notice on stderr", async () => {
     // Flipping array->object only in the malformed case would break
     // `JSON.parse(out).map(...)` exactly when things are already wrong.

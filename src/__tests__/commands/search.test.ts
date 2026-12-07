@@ -471,6 +471,34 @@ describe("handleSearch — terminal-escape sanitization", () => {
     expect(fullOutput).toContain("red");
   });
 
+  it("strips ANSI/OSC control chars from name, version, transport, and status in the human table", async () => {
+    const evilEntry = {
+      ...BASE_SERVER_ENTRY,
+      server: {
+        ...BASE_SERVER_ENTRY.server,
+        name: `io.github.test/${ESC}]0;NAME${BEL}srv`,
+        version: `1${ESC}]0;V${BEL}`,
+        description: "safe",
+        packages: [{ ...BASE_SERVER_ENTRY.server.packages[0]!, registryType: `npm${ESC}]0;P${BEL}` }],
+      },
+      _meta: {
+        "io.modelcontextprotocol.registry/official": {
+          status: `bad${ESC}]0;S${BEL}`,
+        },
+      },
+    };
+    const client = makeMockClient(makeSearchResult([evilEntry as any]));
+    const lines: string[] = [];
+    await handleSearch("test", { limit: 20 }, { registryClient: client as any, output: (t) => lines.push(t) });
+
+    const out = lines.join("\n");
+    expect(out).not.toContain(BEL);
+    expect(out).not.toContain(`${ESC}]`);
+    expect(out).toContain("NAME");
+    expect(out).toContain("V");
+    expect(out).toContain("S");
+  });
+
   it("preserves raw control bytes in --json output (byte-faithful)", async () => {
     const client = makeMockClient(makeSearchResult([maliciousEntry()]));
     const lines: string[] = [];

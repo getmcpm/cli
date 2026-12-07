@@ -29,6 +29,7 @@ import type { TrustScore, TrustScoreInput } from "../scanner/trust-score.js";
 import { levelColor, levelLabel, extractRegistryMeta } from "../utils/format-trust.js";
 import { stdoutOutput } from "../utils/output.js";
 import { describeRegistryError } from "../registry/errors.js";
+import { sanitizeForTerminal } from "../guard/sanitize.js";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -174,7 +175,7 @@ export async function handleOutdated(
   const outdated = rows.filter((r) => !r.error && r.versionChange !== "none");
 
   for (const r of errors) {
-    output(chalk.yellow(`  ${r.name}: ${r.error}`));
+    output(chalk.yellow(`  ${sanitizeForTerminal(r.name)}: ${sanitizeForTerminal(r.error ?? "")}`));
   }
 
   if (outdated.length === 0) {
@@ -184,21 +185,22 @@ export async function handleOutdated(
   }
 
   output(chalk.bold("\nOutdated servers:"));
-  const colWidth = Math.max(...outdated.map((r) => r.name.length), 10);
+  const colWidth = Math.max(...outdated.map((r) => sanitizeForTerminal(r.name).length), 10);
 
   // Every surviving row has a version change, so this is one line per row. The
   // bracketed level is the LATEST version's, freshly scanned — not a comparison.
   for (const r of outdated) {
-    const nameCol = chalk.white(r.name.padEnd(colWidth));
+    const nameCol = chalk.white(sanitizeForTerminal(r.name).padEnd(colWidth));
     const diffColor =
       r.versionChange === "major" ? chalk.red
       : r.versionChange === "minor" ? chalk.yellow
       : chalk.cyan;
-    const latest = r.latestVersion ?? "unknown";
+    const installedVer = sanitizeForTerminal(r.installedVersion);
+    const latest = sanitizeForTerminal(r.latestVersion ?? "unknown");
     const trustStr = r.latestTrustScore !== null && r.latestLevelLabel
       ? `  [${levelColor(r.latestLevelLabel)}]`
       : "";
-    output(`  ${nameCol}  ${chalk.yellow(r.installedVersion)} → ${diffColor(latest)}${trustStr}`);
+    output(`  ${nameCol}  ${chalk.yellow(installedVer)} → ${diffColor(latest)}${trustStr}`);
   }
 
   output(`\nRun ${chalk.cyan("mcpm update")} to apply updates.`);

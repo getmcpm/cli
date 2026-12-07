@@ -56,7 +56,9 @@ function renderPackageSection(packages: Package[], lines: string[]): void {
   }
 
   for (const pkg of packages) {
-    lines.push(`  ${chalk.yellow(pkg.registryType)}  ${pkg.identifier}  ${chalk.dim(pkg.version ?? "")}`);
+    lines.push(
+      `  ${chalk.yellow(sanitizeForTerminal(pkg.registryType))}  ${sanitizeForTerminal(pkg.identifier)}  ${chalk.dim(sanitizeForTerminal(pkg.version ?? ""))}`
+    );
 
     if (pkg.environmentVariables.length > 0) {
       lines.push("");
@@ -64,8 +66,8 @@ function renderPackageSection(packages: Package[], lines: string[]): void {
 
       for (const ev of pkg.environmentVariables) {
         const req = envVarRequired(ev);
-        const desc = ev.description ? chalk.dim(` — ${ev.description}`) : "";
-        lines.push(`    ${chalk.white(ev.name)}  [${req}]${desc}`);
+        const desc = ev.description ? chalk.dim(` — ${sanitizeForTerminal(ev.description)}`) : "";
+        lines.push(`    ${chalk.white(sanitizeForTerminal(ev.name))}  [${req}]${desc}`);
       }
     }
   }
@@ -78,7 +80,7 @@ function renderRemotesSection(remotes: Remote[], lines: string[]): void {
   lines.push(chalk.cyan("Remotes:"));
 
   for (const remote of remotes) {
-    lines.push(`  ${chalk.yellow(remote.type)}  ${remote.url}`);
+    lines.push(`  ${chalk.yellow(sanitizeForTerminal(remote.type))}  ${sanitizeForTerminal(remote.url)}`);
   }
 }
 
@@ -113,7 +115,7 @@ export async function handleInfo(
       // docs/CONTRACTS.md says a command exits 1 when it cannot do what was asked.
       // Exiting 0 made `mcpm info X && <next step>` run the next step on a server
       // that is not there. The message and its stream (stdout) are unchanged.
-      output(`Server '${name}' not found`);
+      output(`Server '${sanitizeForTerminal(name, 1024)}' not found`);
       return 1;
     }
     throw err;
@@ -149,7 +151,7 @@ export async function handleInfo(
   const lines: string[] = [];
 
   lines.push(divider);
-  lines.push(`${chalk.bold.white(server.name)}  ${chalk.dim(`v${server.version}`)}`);
+  lines.push(`${chalk.bold.white(sanitizeForTerminal(server.name, 1024))}  ${chalk.dim(`v${sanitizeForTerminal(server.version)}`)}`);
 
   // Registry-controlled free text — strip ANSI/OSC/control chars before it
   // reaches the terminal (chalk does not sanitize). See guard/sanitize.
@@ -165,7 +167,7 @@ export async function handleInfo(
   lines.push("");
 
   // Metadata row
-  lines.push(chalk.cyan("Status:       ") + (official?.status ?? "—"));
+  lines.push(chalk.cyan("Status:       ") + (official?.status ? sanitizeForTerminal(official.status) : "—"));
   lines.push(chalk.cyan("Published:    ") + formatDate(official?.publishedAt));
 
   if (server.repository) {
@@ -184,7 +186,7 @@ export async function handleInfo(
 
   lines.push("");
   lines.push(divider);
-  lines.push(chalk.dim(`Install with: `) + chalk.white(`mcpm install ${name}`));
+  lines.push(chalk.dim(`Install with: `) + chalk.white(`mcpm install ${sanitizeForTerminal(name, 1024)}`));
   lines.push(divider);
 
   output(lines.join("\n"));
