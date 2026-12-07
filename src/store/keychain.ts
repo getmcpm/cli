@@ -84,7 +84,7 @@ function validatedStoreKey(server: string, key: string): string {
 // so a bare annotation no longer assigns to importKey/deriveKey. The values were
 // always correct — `randomBytes()` and `Buffer.from(hex)` are both ArrayBuffer-
 // backed — only the annotations were wider. Do not widen them back: under the
-// pinned @types/node 22 that compiles clean, and CI's per-leg typecheck against
+// pinned @types/node 24 that compiles clean, and CI's per-leg typecheck against
 // @types/node@<matrix node> is the only thing that catches it.
 
 let _masterKey: { value: Buffer<ArrayBuffer> | null } | undefined;

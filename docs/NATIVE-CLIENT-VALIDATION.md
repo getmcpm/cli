@@ -416,7 +416,7 @@ Run the account/VM-free harness self-checks with:
 node --test scripts/native-client/self-check.mjs scripts/native-client/peer-check.mjs scripts/native-client/doctor-self-check.mjs
 ```
 
-CI runs these checks on Node 22/24/26. CI does not run the macOS VMs; native
+CI runs these checks on Node 24/26. CI does not run the macOS VMs; native
 measurements are local, named-version evidence. Logs contain only synthetic test
 data, but may include product-generated prompts and diagnostics. Keep raw
 evidence local; publish scoped results rather than entire client transcripts.

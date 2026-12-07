@@ -32,8 +32,8 @@ Visit the [project homepage](https://mcpm.m1ngshum.com/), or
 
 ## Quick start
 
-Requires **Node `^22.22.2 || ^24.15.0 || >=26.0.0`**: Node 22.22.2+, 24.15.0+
-or 26+. Other versions, including 23 and 25, are outside the supported range.
+Requires **Node `^24.15.0 || >=26.0.0`**: Node 24.15.0+ or 26+. Other versions,
+including 22, 23 and 25, are outside the supported range.
 
 ```bash
 npm install -g @getmcpm/cli

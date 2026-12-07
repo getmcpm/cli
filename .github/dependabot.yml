@@ -23,9 +23,9 @@ updates:
       # migration is now 5.9 -> 7, not 5.9 -> 6. Neither was re-measured here.
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
-      # @types/node tracks the engines.node FLOOR (22) on purpose, so `tsc` refuses
-      # APIs a Node 22 user would not have. It is NOT held back by breakage: the
-      # compiled sources typecheck clean against @types/node 22, 24, 25 and 26
+      # @types/node tracks the engines.node FLOOR (24) on purpose, so `tsc` refuses
+      # APIs a Node 24 user would not have. It is NOT held back by breakage: the
+      # compiled sources typecheck clean against @types/node 24, 25 and 26
       # (tsconfig.json excludes `**/*.test.ts`), and CI re-runs the typecheck on
       # each matrix leg against the typings for that leg's Node, so the majors CI
       # builds on are covered without moving the floor. Raising this pin would
