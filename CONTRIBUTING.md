@@ -13,7 +13,7 @@ CLI consumers; installing the npm package does not install contributor skills.
 
 ## Development setup
 
-Requires **Node.js `^22.22.2 || ^24.15.0 || >=26.0.0`** and **pnpm 10**. That range is
+Requires **Node.js `^24.15.0 || >=26.0.0`** and **pnpm 10**. That range is
 the intersection of every runtime dependency's own `engines`, not a preference —
 `src/__tests__/engines-invariant.test.ts` fails the build if `package.json` promises
 a Node a dependency does not support.
@@ -32,8 +32,8 @@ with `ERR_PNPM_LOCKFILE_CONFIG_MISMATCH` before tests run. Refresh the lockfile
 locally with `pnpm update <pkg>` (not frozen) so the overrides survive, rather than
 merging Dependabot's lockfile. GitHub Actions bumps are unaffected.
 
-`@types/node` is pinned to the engines floor (22), so a local `typecheck` only proves
-the code compiles against Node 22's API. CI re-runs it per matrix leg against that
+`@types/node` is pinned to the engines floor (24), so a local `typecheck` only proves
+the code compiles against Node 24's API. CI re-runs it per matrix leg against that
 leg's own typings. To reproduce a `Typecheck against @types/node <major>` failure,
 use an isolated clean checkout so restoring the two experiment files cannot erase existing work:
 
@@ -64,7 +64,7 @@ Three places to run that, in increasing order of "not your machine":
 |---|---|---|
 | your machine | the command above | fastest, but needs a conforming Node, and it is your machine |
 | a container | `docker run --rm -v "$PWD/scripts:/w/scripts:ro" -w /w -e MCPM_DOGFOOD_SPEC=@getmcpm/cli@latest node:26 ./scripts/dogfood-release.sh` | any Node major, disposable, no local Node needed |
-| GitHub | Actions → **Dogfood** → *Run workflow* | Node 22/24/26 + macOS, zero local setup |
+| GitHub | Actions → **Dogfood** → *Run workflow* | Node 24/26 + macOS, zero local setup |
 
 The release script sets a throwaway `$HOME` for its CLI smoke commands, so
 `doctor` sees synthetic client state. Build, pack and npm installation happen
@@ -97,7 +97,7 @@ permission behavior.
 
 - **Tests first, and they must pass.** New behaviour needs a test; bug fixes need a
   failing repro test that your change turns green. Keep the suite and `typecheck`
-  green — CI runs them on Node 22/24/26.
+  green — CI runs them on Node 24/26.
 - **Local-first, deterministic, no telemetry.** The default path makes no model-API
   calls and sends no usage data. Don't add a hosted backend or a network call on a
   path the user didn't ask for. New runtime dependencies are avoided; if one is

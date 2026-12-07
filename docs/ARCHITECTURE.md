@@ -173,13 +173,13 @@ pnpm test:watch        # watch mode
 
 ### CI (`ci.yml`)
 
-Runs on push to `main` and pull requests. Matrix: Node 22, 24, 26. All GitHub Actions are SHA-pinned.
+Runs on push to `main` and pull requests. Matrix: Node 24, 26. All GitHub Actions are SHA-pinned.
 
 Steps: `pnpm install --frozen-lockfile` → `typecheck` → `build` → native harness
 self-checks (no VM/accounts) → `test:coverage`
 → `scripts/probe-coverage-thresholds.sh` (the coverage threshold must still fail a build)
 → `typecheck` again against `@types/node` for that leg's own Node major (the pinned
-`@types/node` tracks the engines floor, so the first typecheck only describes Node 22).
+`@types/node` tracks the engines floor, so the first typecheck only describes Node 24).
 
 A second job, **`confine-macos`**, runs on `macos-latest` and executes
 `pnpm dogfood:confine` (`scripts/dogfood-confine.sh`) — a hermetic end-to-end run of the

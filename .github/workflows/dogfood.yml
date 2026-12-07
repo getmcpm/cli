@@ -6,7 +6,7 @@ name: Dogfood
 # exists:
 #
 #   1. It smokes what npm actually SERVES, not what `pnpm pack` produced locally.
-#   2. It adds a macOS leg. The pre-publish gate matrixes ubuntu 22/24/26 as of TODOS #47
+#   2. It adds a macOS leg. The pre-publish gate matrixes ubuntu 24/26 as of TODOS #47
 #      gap 2, so Node-major coverage is no longer the difference between these two — the
 #      OS is, plus reasons 1 and 3.
 #   3. It needs nothing installed locally, so a machine whose Node is outside
@@ -30,12 +30,12 @@ jobs:
     name: ${{ matrix.os }} · node ${{ matrix.node }}
     runs-on: ${{ matrix.os }}
     strategy:
-      # Never cancel siblings: "26 is broken, 22 and 24 are fine" is the useful
+      # Never cancel siblings: "26 is broken, 24 is fine" is the useful
       # answer, and fail-fast would hide it behind whichever leg died first.
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        node: [22, 24, 26]
+        node: [24, 26]
         include:
           # One macOS leg: the client config paths and the confine backend are
           # macOS-first, and the ubuntu matrix cannot exercise either.

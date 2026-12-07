@@ -17,7 +17,7 @@
 # The second form is what `.github/workflows/dogfood.yml` runs on demand, so the PUBLISHED
 # artifact gets the exact assertions that gate a release, on someone else's machine and
 # with a macOS leg. (Node-major coverage is no longer what separates them: publish.yml's
-# gate matrixes 22/24/26 too, as of TODOS #47.) Deliberately the SAME script: a separate
+# gate matrixes 24/26 too, as of TODOS #47.) Deliberately the SAME script: a separate
 # copy of the smoke suite would drift, and then "we dogfooded it" would mean two
 # different things.
 #

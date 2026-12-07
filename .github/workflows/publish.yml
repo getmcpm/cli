@@ -56,8 +56,8 @@ jobs:
   # lockfile, and every failure this gate catches is a property of the pack CONFIG, not of
   # one runner.
   #
-  # Reaches each major's LATEST minor, not the declared floor: `setup-node` with `22`
-  # resolves the newest 22.x, so an API added after 22.22.2 is still untested here. The
+  # Reaches each major's LATEST minor, not the declared floor: `setup-node` with `24`
+  # resolves the newest 24.x, so an API added after 24.15.0 is still untested here. The
   # dependency-floor half of that class is covered independently by engines-invariant.
   dogfood:
     name: pre-publish dogfood · node ${{ matrix.node }}
@@ -67,12 +67,12 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     strategy:
-      # "26 is broken, 22 and 24 are fine" is the useful answer, and it is the answer you
+      # "26 is broken, 24 is fine" is the useful answer, and it is the answer you
       # most want while deciding whether to cut a release. fail-fast would hide it behind
       # whichever leg died first. Same reasoning as dogfood.yml.
       fail-fast: false
       matrix:
-        node: [22, 24, 26]
+        node: [24, 26]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
