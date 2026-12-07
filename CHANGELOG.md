@@ -8,9 +8,17 @@ _Add entries here, never under a stamped version_ — a release commit renames t
 heading, and a branch that wrote beneath it merges without conflict straight into a
 published section (it happened to #170).
 
+## [0.54.8] - 2026-12-07
+
 ### Security
 
-- Sanitize config-supplied and registry-supplied strings with `sanitizeForTerminal` across human terminal output in `list`, `import`, `audit`, `search`, `info`, and `outdated` while keeping `--json` and `--sarif` byte-faithful.
+- Sanitize config-supplied and registry-supplied strings with `sanitizeForTerminal` across human terminal output in `list`, `import`, `audit`, `search`, `info`, and `outdated` while keeping `--json` and `--sarif` byte-faithful (#401).
+
+### Changed
+
+- Update `@types/node`, `vitest`, and `@vitest/coverage-v8` in the development lockfile (#400).
+- Update `actions/setup-node` to 7.2.0 in GitHub Actions workflows (#399).
+- Record the v0.54.7 release and companion verification (#398).
 
 ## [0.54.7] - 2026-12-03
 
