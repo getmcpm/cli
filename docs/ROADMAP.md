@@ -1,18 +1,8 @@
 # mcpm Roadmap — Security & Developer Experience
 
-> **Historical strategy/design snapshot.** Dates, delivery tables, estimates and
-> market claims below retain their original context. Current selected work is
-> [BACKLOG](BACKLOG.md); current behavior is [CONTRACTS](CONTRACTS.md) and
-> [GUARD](GUARD.md). Old proposals and release sequences are not current authorization.
+> Historical proposal. See the [active backlog](BACKLOG.md) and [current contracts](CONTRACTS.md).
 
-> **2026-11-05 delivery checkpoint:** released v0.49.0; native doctor validation
-> tooling merged in #307 and remains unreleased. Since this plan's older baseline,
-> update/settings preservation shipped in v0.45.0, package-version binding and
-> agent evidence in v0.46.0, modern/legacy serve in v0.48.0, Skills discovery
-> inspection in v0.48.1, and structured doctor in v0.49.0. See [CHANGELOG](../CHANGELOG.md)
-> and [validation boundaries](NATIVE-CLIENT-VALIDATION.md). The dated priorities,
-> estimates and market claims below are historical planning inputs, not a refreshed
-> adoption measurement or a new commitment to the old “next up” sequence.
+> The [changelog](../CHANGELOG.md) records shipped versions. See [native validation](NATIVE-CLIENT-VALIDATION.md) for measured coverage.
 
 
 > **Companions:** [`VISION.md`](./VISION.md) is the strategy layer (thesis, horizons,
