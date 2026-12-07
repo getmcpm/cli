@@ -827,3 +827,36 @@ describe("handleImport — another client supplied a good copy", () => {
     expect(lines.join("\n")).not.toMatch(/cannot be imported/);
   });
 });
+
+describe("handleImport — terminal-escape sanitization", () => {
+  it("strips ANSI/OSC control chars from imported server names and commands before terminal output, while storing the raw name", async () => {
+    const ESC = "\u001b";
+    const BEL = "\u0007";
+    const evilName = `ev${ESC}]0;PWNED${BEL}il`;
+    const evilArg = `--require=./hook${ESC}]8;;http://evil${BEL}.js`;
+    const lines: string[] = [];
+    const addToStore = vi.fn().mockResolvedValue(undefined);
+    const deps = makeDeps({
+      detectClients: vi.fn().mockResolvedValue(["claude-desktop"]),
+      getAdapter: vi.fn().mockReturnValue(
+        makeAdapter("claude-desktop", {
+          [evilName]: { command: "node", args: [evilArg] },
+        })
+      ),
+      getInstalledServers: vi.fn().mockResolvedValue([]),
+      confirm: vi.fn().mockResolvedValue(true),
+      addToStore,
+      output: (t) => lines.push(t),
+    });
+
+    await handleImport({}, deps);
+
+    const out = lines.join("\n");
+    expect(out).not.toContain(BEL);
+    expect(out).not.toContain(`${ESC}]`);
+    expect(out).toContain("PWNED");
+    expect(addToStore).toHaveBeenCalledWith(
+      expect.objectContaining({ name: evilName })
+    );
+  });
+});

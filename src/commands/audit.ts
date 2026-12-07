@@ -199,7 +199,7 @@ async function runFix(
     )
   );
   for (const c of candidates) {
-    output(`  ${chalk.white(c.name)} — score ${c.score.score}/${c.score.maxPossible}`);
+    output(`  ${chalk.white(sanitizeForTerminal(c.name))} — score ${c.score.score}/${c.score.maxPossible}`);
   }
 
   // Confirmation gate (skip if --yes)
@@ -248,10 +248,10 @@ async function runFix(
 
   // Report results
   if (removed.length > 0) {
-    output(chalk.green(`\nRemoved ${removed.length} server${removed.length !== 1 ? "s" : ""}: ${removed.join(", ")}`));
+    output(chalk.green(`\nRemoved ${removed.length} server${removed.length !== 1 ? "s" : ""}: ${removed.map((n) => sanitizeForTerminal(n)).join(", ")}`));
   }
   if (failed.length > 0) {
-    output(chalk.red(`Failed to fully remove ${failed.length} server${failed.length !== 1 ? "s" : ""}: ${failed.join(", ")}`));
+    output(chalk.red(`Failed to fully remove ${failed.length} server${failed.length !== 1 ? "s" : ""}: ${failed.map((n) => sanitizeForTerminal(n)).join(", ")}`));
   }
 
   return { threshold, removed, failed };
@@ -483,16 +483,17 @@ export async function handleAudit(
   });
 
   for (const result of results) {
+    const safeName = sanitizeForTerminal(result.name);
     if (result.error) {
       table.push([
-        chalk.white(result.name),
+        chalk.white(safeName),
         chalk.gray("N/A"),
         chalk.gray("unknown"),
         chalk.gray("—"),
       ]);
     } else {
       table.push([
-        chalk.white(result.name),
+        chalk.white(safeName),
         `${scoreBar(result.score.score, result.score.maxPossible, 10)} ${result.score.score}/${result.score.maxPossible}`,
         levelColor(levelLabel(result.score)),
         String(result.findings.length),
@@ -548,7 +549,7 @@ export async function handleAudit(
   if (registryErrors > 0) {
     for (const r of results) {
       if (r.error === undefined) continue;
-      output(chalk.gray(`  ${sanitizeForTerminal(r.name)}: ${r.error}`));
+      output(chalk.gray(`  ${sanitizeForTerminal(r.name)}: ${sanitizeForTerminal(r.error)}`));
     }
   }
 

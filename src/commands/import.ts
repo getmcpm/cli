@@ -278,7 +278,11 @@ export async function handleImport(
   });
 
   for (const { name, clients, entry } of uniqueServers) {
-    table.push([clients.join(", "), name, formatMcpEntryCommand(entry, "(no command)")]);
+    table.push([
+      clients.join(", "),
+      sanitizeForTerminal(name),
+      sanitizeForTerminal(formatMcpEntryCommand(entry, "(no command)")),
+    ]);
   }
 
   output(table.toString());
@@ -323,12 +327,13 @@ export async function handleImport(
       const critical = severity === "critical" || severity === "high";
       const color = critical ? chalk.red : chalk.yellow;
       const label = critical ? "WARNING" : "CAUTION";
+      const safeName = sanitizeForTerminal(name);
       output(
         color(
-          `${label}: "${name}" has ${findings.length} security finding` +
+          `${label}: "${safeName}" has ${findings.length} security finding` +
           `${findings.length === 1 ? "" : "s"} ` +
           `(trust ${trustScore.score}/${trustScore.maxPossible}, top severity: ${severity}). ` +
-          `Review it with ${chalk.bold(`mcpm audit ${name}`)}.`
+          `Review it with ${chalk.bold(`mcpm audit ${safeName}`)}.`
         )
       );
     }

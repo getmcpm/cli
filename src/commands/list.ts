@@ -151,9 +151,9 @@ export async function handleList(
     const status = entry.disabled ? chalk.yellow("disabled") : chalk.green("active");
     table.push([
       chalk.yellow(client),
-      chalk.white(serverName),
+      chalk.white(sanitizeForTerminal(serverName)),
       status,
-      chalk.dim(formatMcpEntryCommand(entry)),
+      chalk.dim(sanitizeForTerminal(formatMcpEntryCommand(entry))),
     ]);
   }
 
