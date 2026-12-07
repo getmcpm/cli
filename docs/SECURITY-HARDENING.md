@@ -1,9 +1,6 @@
 # mcpm Security Hardening Plan — Supply Chain + Agent Tool-Call Defense
 
-> **Historical strategy/design snapshot.** Dates, delivery tables, estimates and
-> market claims below retain their original context. Current selected work is
-> [BACKLOG](BACKLOG.md); current behavior is [CONTRACTS](CONTRACTS.md) and
-> [GUARD](GUARD.md). Old proposals and release sequences are not current authorization.
+> Historical proposal. See the [active backlog](BACKLOG.md) and [current contracts](CONTRACTS.md).
 
 > Historical status: **in delivery** (see dated *Delivery status* below) · Baseline: **v0.42.0** · Drafted: 2026-06-12 · Reconciled to shipped state: 2026-09-19
 >
