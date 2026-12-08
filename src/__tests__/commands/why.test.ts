@@ -331,4 +331,55 @@ describe("mcpm why — F8 Provenance section", () => {
     await handleWhy("x", { json: true }, deps);
     expect(JSON.parse(out(deps)).provenance.status).toBe("attested");
   });
+
+  it("sanitizes server name, version, env var names, and not-found name in human output while keeping --json raw", async () => {
+    const ESC = "\u001b";
+    const BEL = "\u0007";
+    const evilName = `io.github.test/srv${ESC}]0;SRV${BEL}${ESC}[2J`;
+    const evilVersion = `1.0.0${ESC}]0;VER${BEL}`;
+    const evilEnv = `API_KEY${ESC}]0;ENV${BEL}`;
+
+    const entry = makeServerEntry({
+      name: evilName,
+      version: evilVersion,
+      packages: [
+        {
+          registryType: "npm",
+          identifier: "@test/srv",
+          environmentVariables: [{ name: evilEnv, isRequired: true, isSecret: true }],
+          runtimeArguments: [],
+        },
+      ],
+    });
+
+    const humanDeps = makeDeps({ registryClient: { getServer: vi.fn().mockResolvedValue(entry) } });
+    await handleWhy(evilName, {}, humanDeps);
+    const human = out(humanDeps);
+    expect(human).toContain("SRV");
+    expect(human).toContain("VER");
+    expect(human).toContain("ENV");
+    expect(human).not.toContain(BEL);
+    expect(human).not.toContain(`${ESC}]`);
+    expect(human).not.toContain(`${ESC}[2J`);
+
+    const jsonDeps = makeDeps({ registryClient: { getServer: vi.fn().mockResolvedValue(entry) } });
+    await handleWhy(evilName, { json: true }, jsonDeps);
+    const parsed = JSON.parse(out(jsonDeps)) as {
+      name: string;
+      version: string;
+      environmentVariables: Array<{ name: string }>;
+    };
+    expect(parsed.name).toBe(evilName);
+    expect(parsed.version).toBe(evilVersion);
+    expect(parsed.environmentVariables[0]!.name).toBe(evilEnv);
+
+    const notFoundDeps = makeDeps({
+      registryClient: { getServer: vi.fn().mockRejectedValue(new NotFoundError("missing")) },
+    });
+    await handleWhy(evilName, {}, notFoundDeps);
+    const notFoundText = out(notFoundDeps);
+    expect(notFoundText).toContain("SRV");
+    expect(notFoundText).not.toContain(ESC);
+    expect(notFoundText).not.toContain(BEL);
+  });
 });

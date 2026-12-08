@@ -275,7 +275,7 @@ export async function handleUpdate(
   // Show registry errors (non-JSON mode only)
   if (!isJson) {
     for (const r of results.filter((r) => r.error)) {
-      output(chalk.yellow(`  ${r.name}: ${r.error}`));
+      output(chalk.yellow(`  ${sanitizeForTerminal(r.name)}: ${sanitizeForTerminal(r.error ?? "")}`));
     }
   }
 
@@ -307,7 +307,10 @@ export async function handleUpdate(
   if (!isJson) {
     output(chalk.bold("\nUpdates available:"));
     for (const r of withUpdates) {
-      output(`  ${chalk.white(r.name)}: ${chalk.yellow(r.oldVersion)} → ${chalk.green(r.newVersion)}`);
+      output(
+        `  ${chalk.white(sanitizeForTerminal(r.name))}: ` +
+          `${chalk.yellow(sanitizeForTerminal(r.oldVersion))} → ${chalk.green(sanitizeForTerminal(r.newVersion))}`
+      );
     }
   }
 
@@ -469,15 +472,18 @@ export async function handleUpdate(
     if (!isJson) {
       // Surface partial config-write failures so a client silently left on the
       // old version is visible to the user (mirrors the up.ts warning suffix).
+      const safeErrors = clientErrors.map((e) => sanitizeForTerminal(e));
+      const safeNotes = clientNotes.map((n) => sanitizeForTerminal(n));
       const warning =
-        (clientErrors.length > 0
-          ? chalk.yellow(` (warning: could not update ${clientErrors.join("; ")})`)
+        (safeErrors.length > 0
+          ? chalk.yellow(` (warning: could not update ${safeErrors.join("; ")})`)
           : "") +
-        (clientNotes.length > 0 ? chalk.yellow(` (note: ${clientNotes.join("; ")})`) : "");
+        (safeNotes.length > 0 ? chalk.yellow(` (note: ${safeNotes.join("; ")})`) : "");
+      const safeName = sanitizeForTerminal(r.name);
       output(
         updated
-          ? `  ${chalk.green("✓")} Updated ${chalk.white(r.name)} to ${chalk.green(r.newVersion)} [${levelColor(levelLabel(trustScore))}]${warning}`
-          : `  ${chalk.yellow("✗")} Could not update ${chalk.white(r.name)}; installed version remains ${r.oldVersion}${warning}`
+          ? `  ${chalk.green("✓")} Updated ${chalk.white(safeName)} to ${chalk.green(sanitizeForTerminal(r.newVersion))} [${levelColor(levelLabel(trustScore))}]${warning}`
+          : `  ${chalk.yellow("✗")} Could not update ${chalk.white(safeName)}; installed version remains ${sanitizeForTerminal(r.oldVersion)}${warning}`
       );
     }
   }

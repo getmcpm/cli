@@ -237,7 +237,7 @@ export async function handleDiff(
   if (missing.length > 0) {
     deps.output("Missing (in mcpm.yaml but not installed):");
     for (const e of missing) {
-      deps.output(`  - ${e.name} (${e.detail})`);
+      deps.output(`  - ${sanitizeForTerminal(e.name)} (${sanitizeForTerminal(e.detail)})`);
     }
     deps.output("");
   }
@@ -255,7 +255,7 @@ export async function handleDiff(
   if (extra.length > 0) {
     deps.output("Extra (installed but not in mcpm.yaml):");
     for (const e of extra) {
-      deps.output(`  + ${e.name} [${e.clients.join(", ")}]`);
+      deps.output(`  + ${sanitizeForTerminal(e.name)} [${e.clients.join(", ")}]`);
     }
     deps.output("");
   }
@@ -263,7 +263,7 @@ export async function handleDiff(
   if (mismatched.length > 0) {
     deps.output("Mismatch (installed or declared state differs):");
     for (const e of mismatched) {
-      deps.output(`  ~ ${e.name} ${e.detail} [${e.clients.join(", ")}]`);
+      deps.output(`  ~ ${sanitizeForTerminal(e.name)} ${sanitizeForTerminal(e.detail)} [${e.clients.join(", ")}]`);
     }
     deps.output("");
   }
@@ -271,7 +271,7 @@ export async function handleDiff(
   if (matched.length > 0) {
     deps.output("In sync:");
     for (const e of matched) {
-      deps.output(`  = ${e.name} ${e.detail} [${e.clients.join(", ")}]`);
+      deps.output(`  = ${sanitizeForTerminal(e.name)} ${sanitizeForTerminal(e.detail)} [${e.clients.join(", ")}]`);
     }
     deps.output("");
   }
