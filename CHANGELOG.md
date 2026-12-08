@@ -8,6 +8,10 @@ _Add entries here, never under a stamped version_ — a release commit renames t
 heading, and a branch that wrote beneath it merges without conflict straight into a
 published section (it happened to #170).
 
+### Security
+
+- Sanitize config-supplied and registry-supplied strings with `sanitizeForTerminal` across human terminal output in `diff`, `update`, and `why` while keeping `--json` byte-faithful.
+
 ### Changed
 
 - Drop Node.js 22 support (`engines.node` is now `^24.15.0 || >=26.0.0`, CI and release dogfood matrices run Node 24 and 26, and the `@types/node` floor pin moves to `^24.19.4`).

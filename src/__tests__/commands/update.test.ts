@@ -1306,3 +1306,67 @@ describe("handleUpdate store removal failures", () => {
     else { await expect(result).rejects.toBe(error); expect(deps.addInstalledServer).not.toHaveBeenCalled(); }
   });
 });
+
+describe("handleUpdate terminal output sanitization", () => {
+  it("strips ANSI/OSC control sequences from names, versions, and errors in human output while keeping --json raw", async () => {
+    const ESC = "\u001b";
+    const BEL = "\u0007";
+    const evilName = `srv${ESC}]0;NAME${BEL}${ESC}[2J`;
+    const evilOld = `1.0.0${ESC}]0;OLD${BEL}`;
+    const evilNew = `2.0.0${ESC}]0;NEW${BEL}`;
+    const evilErrName = `bad${ESC}]0;ERRSRV${BEL}`;
+    const evilErrMsg = `boom${ESC}]0;ERRMSG${BEL}`;
+    const evilClientErr = `denied${ESC}]0;CERR${BEL}`;
+
+    const evilClientName = `cerr${ESC}]0;CSRV${BEL}`;
+    const installed = [
+      makeInstalledServer({ name: evilName, version: evilOld, clients: ["claude-desktop"] }),
+      makeInstalledServer({ name: evilClientName, version: "1.0.0", clients: ["claude-desktop"] }),
+      makeInstalledServer({ name: evilErrName, version: "1.0.0", clients: ["claude-desktop"] }),
+    ];
+
+    const failingAdapter = makeAdapter("claude-desktop");
+    (failingAdapter.read as ReturnType<typeof vi.fn>).mockResolvedValue({
+      [evilClientName]: { command: "npx", args: ["-y", "@test/server"] },
+    });
+    (failingAdapter.addServer as ReturnType<typeof vi.fn>).mockRejectedValue(new Error(evilClientErr));
+
+    const run = async (json: boolean) => {
+      const lines: string[] = [];
+      const deps = makeDeps({
+        getInstalledServers: vi.fn().mockResolvedValue(installed),
+        getServer: vi.fn(async (name: string, version?: string) => {
+          if (name === evilErrName) throw new Error(evilErrMsg);
+          if (name === evilClientName) return makeServerEntry(name, version ?? "2.0.0");
+          return makeServerEntry(name, evilNew);
+        }),
+        getAdapter: vi.fn().mockReturnValue(failingAdapter),
+        output: (t: string) => lines.push(t),
+      });
+      await handleUpdate({ yes: true, json }, deps);
+      return lines.join("\n");
+    };
+
+    const human = await run(false);
+    expect(human).toContain("NAME");
+    expect(human).toContain("OLD");
+    expect(human).toContain("NEW");
+    expect(human).toContain("CSRV");
+    expect(human).toContain("ERRSRV");
+    expect(human).toContain("ERRMSG");
+    expect(human).toContain("CERR");
+    expect(human).not.toContain(BEL);
+    expect(human).not.toContain(`${ESC}]`);
+    expect(human).not.toContain(`${ESC}[2J`);
+
+    const rawJson = await run(true);
+    const parsed = JSON.parse(rawJson) as Array<{ name: string; oldVersion: string; newVersion: string; error: string | null; clientErrors: string[] | null }>;
+    expect(parsed[0]!.name).toBe(evilName);
+    expect(parsed[0]!.oldVersion).toBe(evilOld);
+    expect(parsed[0]!.newVersion).toBe(evilNew);
+    expect(parsed[1]!.name).toBe(evilClientName);
+    expect(parsed[1]!.clientErrors![0]).toContain(evilClientErr);
+    expect(parsed[2]!.name).toBe(evilErrName);
+    expect(parsed[2]!.error).toContain(evilErrMsg);
+  });
+});
