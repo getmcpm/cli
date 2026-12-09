@@ -151,7 +151,8 @@ Most of this plan is *extension of existing seams*, not new architecture.
 - **Inspection (`patterns.ts inspectMessage` + `targetSubtree`):** *(the 4-target / 3-signature
   figures below are the **v0.5.0 baseline** this plan was written against — as of v0.43.0 it
   is **8** `SignatureTarget`s (`src/guard/types.ts`) and **22** signatures
-  (`src/guard/signatures.ts`); see README's "What it catches" and `docs/SIGNATURES.md` for
+  (`src/guard/signatures.ts`), and since v0.48.1 it is **9** targets and **23** signatures;
+  see [the guard reference](GUARD.md) and [signature catalog](SIGNATURES.md) for
   the shipped set.)* At the baseline: exactly **4** `SignatureTarget`s — `tool_response`,
   `tool_call_args`, `tool_description`, `tool_annotations`. Each string leaf is
   `normalizeForMatch`-folded (blank-filler-to-space fold + NFKC + default-ignorable strip + confusable fold, ReDoS-bounded)
