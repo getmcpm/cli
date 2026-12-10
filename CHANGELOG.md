@@ -8,6 +8,12 @@ _Add entries here, never under a stamped version_ — a release commit renames t
 heading, and a branch that wrote beneath it merges without conflict straight into a
 published section (it happened to #170).
 
+## [0.54.10] - 2026-12-10
+
+### Documentation
+
+- Reconcile `README.md`, `docs/README.md`, `docs/USAGE.md`, `docs/MAINTAINER-WORKFLOW.md`, `docs/BACKLOG.md`, `docs/SECURITY-HARDENING.md`, and `docs/owasp-mcp-mapping.md` with shipped CLI commands, guard signatures, and `v0.54.9` release state (#407).
+
 ## [0.54.9] - 2026-12-09
 
 ### Security
