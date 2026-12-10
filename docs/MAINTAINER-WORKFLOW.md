@@ -1,32 +1,35 @@
 # Maintainer workflow and context
 
-## Current checkpoint — 2026-12-03
+## Current checkpoint — 2026-12-09
 
-[**v0.54.7**](https://github.com/getmcpm/cli/releases/tag/v0.54.7) records
-the Hono and Node adapter frozen source-lock refresh, the protocol harness
-`ws` update, and the VS Code fixture validation changes. The
-[changelog](../CHANGELOG.md#0547---2026-12-03) distinguishes those changes
-from the CLI features shipped in v0.54.6.
+[**v0.54.9**](https://github.com/getmcpm/cli/releases/tag/v0.54.9) is the
+latest published CLI release. It ships terminal escape sanitization across
+human output in `diff`, `update`, and `why` (`#405`), Node 22 deprecation with
+`engines.node: "^24.15.0 || >=26.0.0"` (`#404`), and source release invariant
+checks (`#402`). The
+[publish workflow](https://github.com/getmcpm/cli/actions/runs/48219483716)
+passed at tagged commit `fe339727443cba7cf7d576901fa80f45ea377b3d` (annotated
+tag `be72ff1012593e553a196ec78564486970b26f98`), and both
+[npm `@getmcpm/cli@0.54.9`](https://www.npmjs.com/package/@getmcpm/cli/v/0.54.9)
+and the
+[MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.getmcpm%2Fcli/versions/0.54.9)
+serve `0.54.9` as `latest` (see [the changelog](../CHANGELOG.md#0549---2026-12-09)).
 
-The [publish workflow](https://github.com/getmcpm/cli/actions/runs/47024508391)
-passed at tagged commit `b9453bb76bb32ff6bbe99cb20f77b573b081eaad`. The
-[npm archive](https://www.npmjs.com/package/@getmcpm/cli/v/0.54.7) hashes to
-SHA-256 `58a5bcad7554f8c22971de82753ea51e6dda20594dcb4e289652511415554712`.
-The [npm provenance](https://search.sigstore.dev/?logIndex=4224717259)
-verified the archive, tagged source, and publish workflow. The signed SBOM
-verified and rejected altered bytes. The
-[MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.getmcpm%2Fcli/versions/0.54.7)
-lists the same version.
+The prior [**v0.54.8**](https://github.com/getmcpm/cli/releases/tag/v0.54.8)
+release (`887317bf8d186e81804f41b586bebc2f9a1298da`) has aligned companion
+baselines in [Playground #48](https://github.com/getmcpm/guard-playground/pull/48)
+(the [live metadata](https://getmcpm.github.io/guard-playground/engine-meta.json)
+reports `v0.54.8`) and
+[Guardbench #35](https://github.com/getmcpm/mcp-guardbench/pull/35) (57/57
+cases, 86.49% recall, zero false positives, and 50 of 57 exact actions).
+Companion synchronization for `v0.54.9` is pending.
 
-[Playground #45](https://github.com/getmcpm/guard-playground/pull/45)
-deployed the v0.54.7 engine. The [live metadata](https://getmcpm.github.io/guard-playground/engine-meta.json)
-reports the tagged CLI source. [Guardbench #32](https://github.com/getmcpm/mcp-guardbench/pull/32)
-scored the published CLI on all 57 pinned corpus cases and recorded
-86.49% recall, zero false positives, and 50 of 57 exact actions.
-
-The bounded `#131`/`#149` report slice shipped; broader audit and host coverage
-remain open. Earlier VS Code/Copilot `scope` evidence remains bound to its named
-release/client; Claude Code remains the default and broader `#141` stays open.
+Earlier in the `0.54` line, `v0.54.6` shipped `mcpm export --preflight` (`#378`)
+and `mcpm scope --client codex` (`#379`). The bounded `#131`/`#149` report
+slice shipped; broader audit and host coverage remain open. Earlier VS
+Code/Copilot and Codex `scope` slices remain bound to their documented sources;
+Claude Code remains the default and broader `#141` and `#150` follow-ups stay
+open.
 
 The [active backlog](BACKLOG.md) owns selected work and acceptance. Recent bounded
 MVP/decision records cover [archive review](ARTIFACT-REVIEW.md),
