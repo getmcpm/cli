@@ -112,8 +112,9 @@ bucket things fall into:
   could not be re-serialized for forwarding — e.g. nested too deep for
   `JSON.stringify`), `malformed-frame`, `spawn-failure`, `frame-too-large` (the
   relay's 10 MiB read buffer overflowed, normally on one oversize frame).
-- **Scanner health** — `scanner-error` (tier-1/tier-2 scanner failure diagnostic
-  for `audit --sarif`, not an attack class).
+- **Scanner health** — `scanner-error` (external tier-2 scanner failure
+  diagnostic for `audit --sarif`, not an attack class; static scan failures are
+  recorded separately in audit reports as `static-scan-failed`).
 - **Store and marker integrity** — `pins-integrity-failure`,
   `orig-hash-mismatch`.
 - **Confine spawn decisions** (`src/guard/confine/decide.ts`, logged by
