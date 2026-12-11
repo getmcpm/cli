@@ -178,7 +178,7 @@ export function registerGuardCommand(program: Command): void {
         );
         process.exit(1);
       }
-      const { readPolicy, writePolicy, setOverride, parseDuration, isoOffsetFromNow } = await import(
+      const { updatePolicy, setOverride, parseDuration, isoOffsetFromNow } = await import(
         "../guard/policy.js"
       );
       let expiresAt: string | undefined;
@@ -188,9 +188,7 @@ export function registerGuardCommand(program: Command): void {
         process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
         process.exit(1);
       }
-      const policy = await readPolicy();
-      const next = setOverride(policy, sigId, "ignore", expiresAt);
-      await writePolicy(next);
+      await updatePolicy((policy) => setOverride(policy, sigId, "ignore", expiresAt));
       const until = expiresAt !== undefined ? ` until ${expiresAt}` : " (permanent until unmute)";
       process.stdout.write(`mcpm guard mute: signature "${sigId}" muted${until}.\n`);
     });
@@ -199,10 +197,8 @@ export function registerGuardCommand(program: Command): void {
     .command("unmute <signature-id>")
     .description("Re-enable a muted signature")
     .action(async (sigId: string) => {
-      const { readPolicy, writePolicy, removeOverride } = await import("../guard/policy.js");
-      const policy = await readPolicy();
-      const next = removeOverride(policy, sigId);
-      await writePolicy(next);
+      const { updatePolicy, removeOverride } = await import("../guard/policy.js");
+      await updatePolicy((policy) => removeOverride(policy, sigId));
       process.stdout.write(`mcpm guard unmute: signature "${sigId}" override removed.\n`);
     });
 
@@ -216,17 +212,16 @@ export function registerGuardCommand(program: Command): void {
     )
     .option("--off", "lift any active pause")
     .action(async (opts: { for?: string; off?: boolean }) => {
-      const { readPolicy, writePolicy, setPausedUntil, parseDuration, isoOffsetFromNow } =
+      const { updatePolicy, setPausedUntil, parseDuration, isoOffsetFromNow } =
         await import("../guard/policy.js");
-      const policy = await readPolicy();
       if (opts.off === true) {
-        await writePolicy(setPausedUntil(policy, null));
+        await updatePolicy((policy) => setPausedUntil(policy, null));
         process.stdout.write("mcpm guard pause: cleared.\n");
         return;
       }
       const ms = parseDuration(opts.for ?? "10m");
       const until = isoOffsetFromNow(ms);
-      await writePolicy(setPausedUntil(policy, until));
+      await updatePolicy((policy) => setPausedUntil(policy, until));
       process.stdout.write(`mcpm guard pause: inspection paused until ${until}.\n`);
     });
 
