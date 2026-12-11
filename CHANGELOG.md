@@ -12,6 +12,10 @@ published section (it happened to #170).
 
 - Harden `mcpm up`, `mcpm lock`, `mcpm guard enable`/`disable`, and MCP `mcpm_up` with verified regular-file reads for snapshots and MCP lockfiles, and private staging files for atomic writes. `mcpm up` publishes its first complete `.bak` snapshot without replacing an existing backup and stops before client writes when snapshot I/O fails. MCP `mcpm_up` reads the stack and generates the lock using the validated absolute stack path.
 
+### Fixed
+
+- Preserve concurrent `mcpm guard mute`, `unmute`, and `pause` edits by locking the policy read and write together.
+
 ## [0.54.10] - 2026-12-10
 
 ### Documentation
