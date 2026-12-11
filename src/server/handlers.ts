@@ -767,7 +767,8 @@ export async function handleMcpUp(
   try {
     await handleUp(
       {
-        stackFile,
+        stackFile: resolved,
+        noFollowLockFile: true,
         profile: args.profile,
         dryRun: args.dryRun,
         ci: true,

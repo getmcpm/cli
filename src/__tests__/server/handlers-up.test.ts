@@ -14,7 +14,9 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { writeFile, mkdtemp } from "fs/promises";
+import { constants } from "node:fs";
+import * as fs from "node:fs/promises";
+import { writeFile, mkdtemp, readFile } from "node:fs/promises";
 import path from "path";
 import os from "os";
 import type { ServerEntry } from "../../registry/types.js";
@@ -27,6 +29,10 @@ import type { ServerDeps } from "../../server/handlers.js";
 // instrumentation on the slower Node 22 runner that first test can exceed the
 // 5s default timeout, so raise it for this file (it runs ~1s locally).
 vi.setConfig({ testTimeout: 30000 });
+
+vi.mock("node:fs/promises", async (original) => ({
+  ...await original<typeof import("node:fs/promises")>(),
+}));
 
 // ---------------------------------------------------------------------------
 // Mock the registry client that handleMcpUp constructs internally.
@@ -287,6 +293,37 @@ servers:
     await expect(
       handleMcpUp({ stackFile: "../escape.yaml" }, deps)
     ).rejects.toThrow("within the working directory");
+  });
+
+  it("uses the normalized stack path for both reads and auto-lock", async () => {
+    await writeStack('version: "1"\nservers: {}\n');
+
+    const result = await handleMcpUp({ stackFile: "unused/../mcpm.yaml" }, makeDeps());
+
+    expect(result.error).toBeUndefined();
+    expect(await readFile(path.join(tmpDir, "mcpm-lock.yaml"), "utf-8")).toContain("servers: {}");
+  });
+
+  it.skipIf(!constants.O_NOFOLLOW)("refuses a lockfile rejected by the no-follow open", async () => {
+    await writeStack(REGISTRY_STACK, REGISTRY_LOCK);
+    const realOpen = fs.open;
+    const lockPath = path.join(process.cwd(), "mcpm-lock.yaml");
+    const open = vi.spyOn(fs, "open").mockImplementation(async (file, flags, mode) => {
+      if (file === lockPath) {
+        expect(Number(flags) & constants.O_NOFOLLOW).toBe(constants.O_NOFOLLOW);
+        throw Object.assign(new Error("simulated no-follow refusal"), { code: "ELOOP" });
+      }
+      return realOpen(file, flags, mode);
+    });
+    const adapter = makeAdapter();
+    try {
+      const result = await handleMcpUp({}, makeDeps(adapter));
+      expect(result.error).toMatch(/refusing to read.*symlink/i);
+      expect(adapter.addServer).not.toHaveBeenCalled();
+      expect(await readFile(lockPath, "utf-8")).toBe(REGISTRY_LOCK);
+    } finally {
+      open.mockRestore();
+    }
   });
 
   // H1: a `.env` in the working directory is an ambient secret source. On the MCP

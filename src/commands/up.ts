@@ -72,6 +72,8 @@ import {
 
 export interface UpOptions {
   stackFile?: string;
+  /** Require a verified regular lockfile on the untrusted MCP surface. */
+  noFollowLockFile?: boolean;
   profile?: string;
   dryRun?: boolean;
   ci?: boolean;
@@ -266,17 +268,18 @@ export async function handleUp(
 
   const stackPath = options.stackFile ?? "mcpm.yaml";
   const lockPath = lockPathFor(stackPath);
+  const lockReadOptions = { noFollow: options.noFollowLockFile };
 
   // Step 1: Read stack file
   const stackFile = await parseStackFile(stackPath);
 
   // Step 2: Read or create lock file
-  let lockFile = await parseLockFile(lockPath);
+  let lockFile = await parseLockFile(lockPath, lockReadOptions);
   if (lockFile === null) {
     if (options.dryRun) throw new Error("No lock file for dry run; run mcpm lock first (dry run writes nothing)");
     deps.output("No lock file found. Running mcpm lock first...");
     await deps.runLock(stackPath);
-    lockFile = await parseLockFile(lockPath);
+    lockFile = await parseLockFile(lockPath, lockReadOptions);
     if (lockFile === null) {
       throw new Error("Failed to create lock file.");
     }
@@ -574,21 +577,17 @@ async function backupConfigs(
   clients: readonly ClientId[],
   deps: Pick<UpDeps, "getAdapter" | "getPath">
 ): Promise<void> {
-  const { writeFile } = await import("fs/promises");
-  const { readRegularFileNoFollow } = await import("../utils/fs.js");
+  const { readRegularFileNoFollow, writeFileAtomicIfAbsent } = await import("../utils/fs.js");
   for (const clientId of clients) {
     try {
       deps.getAdapter(clientId);
       const configPath = deps.getPath(clientId);
       const content = await readRegularFileNoFollow(configPath);
       if (content === null) continue;
-      await writeFile(`${configPath}.bak`, content, {
-        encoding: "utf-8",
-        mode: 0o600,
-        flag: "wx",
-      });
-    } catch {
-      // Config may not exist yet, or .bak already exists (write-once) — skip backup
+      await writeFileAtomicIfAbsent(`${configPath}.bak`, content);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      throw new Error(`Could not back up ${clientId} config: ${sanitizeForTerminal(message)}`, { cause: err });
     }
   }
 }

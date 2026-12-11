@@ -10,7 +10,7 @@ published section (it happened to #170).
 
 ### Security
 
-- Harden backup snapshots and lockfile writes (`mcpm up`, `mcpm lock`, `mcpm guard enable`/`disable`, and MCP `mcpm_up`) with shared symlink-safe no-follow reads (`O_NOFOLLOW`), exclusive atomic writes (`flag: "wx"`, `0o600`), write-once `.bak` preservation, and `mcpm-lock.yaml` containment/symlink checks.
+- Harden `mcpm up`, `mcpm lock`, `mcpm guard enable`/`disable`, and MCP `mcpm_up` with verified regular-file reads for snapshots and MCP lockfiles, and private staging files for atomic writes. `mcpm up` publishes its first complete `.bak` snapshot without replacing an existing backup and stops before client writes when snapshot I/O fails. MCP `mcpm_up` reads the stack and generates the lock using the validated absolute stack path.
 
 ## [0.54.10] - 2026-12-10
 

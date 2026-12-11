@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { mkdtemp, readFile, rm, stat, symlink, writeFile } from "fs/promises";
+import * as fs from "node:fs/promises";
+import { mkdtemp, readFile, readdir, readlink, rm, stat, symlink, writeFile } from "node:fs/promises";
 import path from "path";
 import os from "os";
 import { Command } from "commander";
@@ -7,6 +8,10 @@ import { handleUp, type UpDeps } from "../../commands/up.js";
 import { registerLockCommand } from "../../commands/lock.js";
 import type { ClientId } from "../../config/paths.js";
 import type { McpServerEntry } from "../../config/adapters/index.js";
+
+vi.mock("node:fs/promises", async (original) => ({
+  ...await original<typeof import("node:fs/promises")>(),
+}));
 
 const tempDirs: string[] = [];
 
@@ -99,6 +104,54 @@ describe("handleUp backupConfigs symlink & write-once safety", () => {
     expect(await readFile(`${configPath}.bak`, "utf-8")).toBe('{"initial":true}');
   });
 
+  it("reports a failed first snapshot and leaves no partial backup to block a retry", async () => {
+    const dir = await makeTempDir();
+    const stackPath = path.join(dir, "mcpm.yaml");
+    const lockPath = path.join(dir, "mcpm-lock.yaml");
+    const configPath = path.join(dir, "cursor.json");
+    const backupPath = `${configPath}.bak`;
+    const config = '{"original":true}';
+    await writeFile(stackPath, STACK, "utf-8");
+    await writeFile(lockPath, LOCK, "utf-8");
+    await writeFile(configPath, config, "utf-8");
+
+    const diskError = Object.assign(new Error("simulated write failure"), { code: "EIO" });
+    const realOpen = fs.open;
+    const realWrite = fs.writeFile;
+    // Inject a partial write through either a direct write or a staged handle.
+    const write = vi.spyOn(fs, "writeFile").mockImplementation(async (file, data, options) => {
+      if (file !== backupPath) return realWrite(file, data, options);
+      await realWrite(file, config.slice(0, 5), options);
+      throw diskError;
+    });
+    const open = vi.spyOn(fs, "open").mockImplementation(async (file, flags, mode) => {
+      const handle = await realOpen(file, flags, mode);
+      if (flags === "wx") {
+        const writeContent = handle.writeFile.bind(handle);
+        vi.spyOn(handle, "writeFile").mockImplementationOnce(async () => {
+          await writeContent(config.slice(0, 5));
+          throw diskError;
+        });
+      }
+      return handle;
+    });
+    const deps = makeUpDeps(configPath);
+    const adapter = deps.getAdapter("cursor");
+    try {
+      await expect(handleUp({ stackFile: stackPath }, deps)).rejects.toThrow(
+        "Could not back up cursor config: simulated write failure",
+      );
+      expect((await readdir(dir)).sort()).toEqual(["cursor.json", "mcpm-lock.yaml", "mcpm.yaml"]);
+      expect(adapter.addServer).not.toHaveBeenCalled();
+    } finally {
+      write.mockRestore();
+      open.mockRestore();
+    }
+
+    await handleUp({ stackFile: stackPath }, makeUpDeps(configPath));
+    expect(await readFile(backupPath, "utf-8")).toBe(config);
+  });
+
   it("refuses to overwrite or create outside targets via a .bak symlink", async () => {
     const dir = await makeTempDir();
     const stackPath = path.join(dir, "mcpm.yaml");
@@ -147,7 +200,7 @@ describe("mcpm lock command symlink safety", () => {
     const outsideTarget = path.join(dir, "outside-lock-victim.txt");
     // Empty stack (valid schema) exercises writeLockFile without touching the network.
     await writeFile(stackPath, 'version: "1"\nservers: {}\n', "utf-8");
-    await writeFile(outsideTarget, "KEEP_ME", "utf-8");
+    await writeFile(outsideTarget, LOCK, "utf-8");
     await symlink(outsideTarget, lockPath);
 
     const exitSpy = vi.spyOn(process, "exit").mockImplementation((() => {
@@ -160,8 +213,10 @@ describe("mcpm lock command symlink safety", () => {
       await expect(
         program.parseAsync(["node", "mcpm", "lock", "-f", stackPath]),
       ).rejects.toThrow("PROCESS_EXIT");
-      expect(await readFile(outsideTarget, "utf-8")).toBe("KEEP_ME");
-      expect(errSpy).toHaveBeenCalled();
+      expect(await readFile(outsideTarget, "utf-8")).toBe(LOCK);
+      expect(await readlink(lockPath)).toBe(outsideTarget);
+      expect(errSpy).toHaveBeenCalledWith(expect.stringContaining("Refusing to write lock file through a symlink"));
+      expect(exitSpy).toHaveBeenCalledWith(1);
     } finally {
       exitSpy.mockRestore();
       errSpy.mockRestore();
