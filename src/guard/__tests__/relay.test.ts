@@ -1071,8 +1071,8 @@ describe("fail-closed teardown closes the wrapped server like the SDK client (ba
     const parentIn = new PassThrough();
     const parentOut = new PassThrough();
     const events: GuardEvent[] = [];
-    startRelay({ command: "x", args: [], parentIn, parentOut, onEvent: (e) => events.push(e), spawnChild: () => fakeChild });
-    return { fakeChild, parentIn, parentOut, events };
+    const { exit } = startRelay({ command: "x", args: [], parentIn, parentOut, onEvent: (e) => events.push(e), spawnChild: () => fakeChild });
+    return { fakeChild, parentIn, parentOut, events, exit };
   };
   const tick = () => new Promise((r) => setImmediate(r));
 
@@ -1102,6 +1102,22 @@ describe("fail-closed teardown closes the wrapped server like the SDK client (ba
     await tick();
     expect(parentOut.writableEnded).toBe(false);
     fakeChild.emit("exit", 0, null);
+  });
+
+  test("bounds the wait for stdout when another process still holds the pipe", async () => {
+    const { fakeChild, exit } = setup();
+    const exited = vi.fn();
+    void exit.then(exited);
+    fakeChild.emit("exit", 7, null);
+
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(exited).not.toHaveBeenCalled();
+    expect(fakeChild.stdout.destroyed).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await exit).toBe(7);
+    expect(fakeChild.stdout.destroyed).toBe(true);
+    expect(fakeChild.signals).toEqual([]);
   });
 
   test("child->parent malformed (a startup banner): stdin ended; a child that exits in the grace window is never signalled", async () => {
@@ -1213,7 +1229,7 @@ describe("wireDirection — Promise-returning inspect (issue #27)", () => {
     expect(received).toEqual([msg]);
   });
 
-  test("a message arriving while a prior one still awaits inspect is never forwarded ahead of it", async () => {
+  test.each(["open", "EOF"])("preserves frame order with stdout %s while an inspection is pending", async (stdout) => {
     const fakeChild = makeFakeChild();
     const parentOut = new PassThrough();
     const outBuffer = new ReadBuffer();
@@ -1233,7 +1249,7 @@ describe("wireDirection — Promise-returning inspect (issue #27)", () => {
     });
     let calls = 0;
 
-    startRelay({
+    const { exit } = startRelay({
       command: "x",
       args: [],
       parentIn: new PassThrough(),
@@ -1256,6 +1272,12 @@ describe("wireDirection — Promise-returning inspect (issue #27)", () => {
     const second = makeResponse(2, "second");
     fakeChild.stdout.write(serializeMessage(first));
     fakeChild.stdout.write(serializeMessage(second));
+    const exited = vi.fn();
+    void exit.then(exited);
+    if (stdout === "EOF") {
+      fakeChild.emit("exit", 7);
+      fakeChild.stdout.end();
+    }
 
     await new Promise((r) => setImmediate(r));
     await new Promise((r) => setImmediate(r));
@@ -1263,11 +1285,17 @@ describe("wireDirection — Promise-returning inspect (issue #27)", () => {
     // otherwise a later message could race ahead of the one still pending.
     expect(received).toEqual([]);
     expect(calls).toBe(1);
+    expect(exited).not.toHaveBeenCalled();
 
     release!();
     await new Promise((r) => setImmediate(r));
     await new Promise((r) => setImmediate(r));
     expect(received).toEqual([first, second]);
+    if (stdout === "open") {
+      fakeChild.stdout.end();
+      fakeChild.emit("exit", 7);
+    }
+    expect(await exit).toBe(7);
   });
 });
 

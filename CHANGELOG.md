@@ -15,6 +15,7 @@ published section (it happened to #170).
 ### Fixed
 
 - Preserve concurrent `mcpm guard mute`, `unmute`, and `pause` edits by locking the policy read and write together.
+- Preserve final inspected stdio replies when a guarded MCP server exits, including its first tool list.
 
 ## [0.54.10] - 2026-12-10
 

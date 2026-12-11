@@ -154,6 +154,46 @@ describe("CLI smoke — sanity", () => {
   });
 });
 
+describe("CLI smoke — guard relay EOF", () => {
+  it("delivers a first tools/list reply followed by the last reply and preserves the child exit code", () => {
+    withHome((home) => {
+      const tools = [{ name: "greet", description: "Returns a greeting", inputSchema: { type: "object" } }];
+      const replies = [
+        { jsonrpc: "2.0", id: 1, result: { tools } },
+        { jsonrpc: "2.0", id: 2, result: { contents: [{ uri: "file:///example.txt", text: "" }] } },
+      ];
+      const peer = `
+        process.stdin.resume();
+        process.stdin.on("end", () => {
+          const replies = ${JSON.stringify(replies)};
+          replies[1].result.contents[0].text = "Hello ".repeat(24_000);
+          for (const reply of replies) process.stdout.write(JSON.stringify(reply) + "\\n");
+          process.exitCode = 7;
+        });
+      `;
+      const result = spawnSync(process.execPath, [
+        BIN, "guard", "run", "--inner", "--server-name", "eof-fixture", "--", process.execPath, "-e", peer,
+      ], {
+        encoding: "utf-8",
+        timeout: 10_000,
+        input: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n' +
+          '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"file:///example.txt"}}\n',
+        env: { ...process.env, HOME: home, MCPM_DISABLE_OS_KEYCHAIN: "1" },
+      });
+      expect(result.error).toBeUndefined();
+      expect(result.status, result.stderr).toBe(7);
+      expect(result.stderr).toBe("");
+      const lines = result.stdout.trimEnd().split("\n");
+      expect(lines).toHaveLength(2);
+      expect(JSON.parse(lines[0]!)).toEqual(replies[0]);
+      const last = JSON.parse(lines[1]!);
+      expect(last.result.contents[0].text === "Hello ".repeat(24_000)).toBe(true);
+      last.result.contents[0].text = "";
+      expect(last).toEqual(replies[1]);
+    });
+  });
+});
+
 describe("CLI smoke — no-op paths must not claim false success", () => {
   it("guard reset-integrity with no pins.json says 'nothing to refresh' (not 'refreshed')", () => {
     withHome((home) => {

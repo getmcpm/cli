@@ -363,21 +363,22 @@ export function startRelay(opts: RelayOptions): RelayHandle {
     replyToSource: (bytes) => opts.parentOut.write(bytes),
   });
 
-  if (child.stdout) {
-    wireDirection({
-      source: child.stdout,
-      target: (bytes) => opts.parentOut.write(bytes),
-      targetEnd: () => undefined, // never end parentOut on child exit
-      closeServer,
-      parentOut: opts.parentOut,
-      inspect: opts.inspectChildResponse,
-      direction: "child->parent",
-      onEvent: opts.onEvent,
-      // H7: a blocked server-INITIATED request (sampling/elicitation) errors
-      // back to the SERVER (child.stdin), not the client.
-      replyToSource: writeToChild,
-    });
-  }
+  const childOutput = child.stdout;
+  const outputDrained = childOutput
+    ? wireDirection({
+        source: childOutput,
+        target: (bytes) => opts.parentOut.write(bytes),
+        targetEnd: () => undefined, // never end parentOut on child exit
+        closeServer,
+        parentOut: opts.parentOut,
+        inspect: opts.inspectChildResponse,
+        direction: "child->parent",
+        onEvent: opts.onEvent,
+        // H7: a blocked server-INITIATED request (sampling/elicitation) errors
+        // back to the SERVER (child.stdin), not the client.
+        replyToSource: writeToChild,
+      })
+    : Promise.resolve();
 
   // Signal forwarding — IDE-originated SIGTERM / SIGINT propagates to child.
   // Use named handlers + explicit removal on exit so repeated startRelay calls
@@ -390,7 +391,15 @@ export function startRelay(opts: RelayOptions): RelayHandle {
     settled = true;
     process.off("SIGTERM", forwardSignal);
     process.off("SIGINT", forwardSignal);
-    resolveExit(code ?? 0);
+    // Child exit can precede stdout EOF and the final inspection verdict. A
+    // descendant may also inherit the pipe, so bound the wait for EOF itself.
+    const outputDeadline = setTimeout(() => {
+      if (!childOutput?.readableEnded) childOutput?.destroy();
+    }, CLOSE_GRACE_MS).unref();
+    void outputDrained.then(() => {
+      clearTimeout(outputDeadline);
+      resolveExit(code ?? 0);
+    });
   });
   /* c8 ignore stop */
 
@@ -549,7 +558,7 @@ interface DirectionWiring {
   readonly replyToSource: (bytes: string) => void;
 }
 
-function wireDirection(w: DirectionWiring): void {
+function wireDirection(w: DirectionWiring): Promise<void> {
   // backlog #103: own the cap explicitly (not the SDK's implicit default) so
   // MAX_BUFFER_BYTES above is the ONE place that decides it.
   const buffer = new ReadBuffer({ maxBufferSize: MAX_BUFFER_BYTES });
@@ -559,6 +568,19 @@ function wireDirection(w: DirectionWiring): void {
   // message ahead of the one still awaiting its verdict; the await's own
   // `.then` calls `drain()` again to pick up wherever it left off.
   let awaiting = false;
+  let ended = false;
+  let stopped = false;
+  let resolveDrained!: () => void;
+  const drained = new Promise<void>((resolve) => {
+    resolveDrained = resolve;
+  });
+  const stop = (): void => {
+    stopped = true;
+    resolveDrained();
+  };
+  // A Readable can auto-destroy after normal EOF. That still leaves complete
+  // frames safe to inspect and dispatch in order. An abrupt close cancels them.
+  const canDrain = (): boolean => !stopped && (!w.source.destroyed || ended);
 
   // backlog #103: every fail-closed teardown below stops reading this
   // direction AND closes the wrapped server, in either direction.
@@ -576,6 +598,7 @@ function wireDirection(w: DirectionWiring): void {
   // `targetEnd` is deliberately NOT called: on child->parent it would be
   // parentOut, which is never ended.
   const failClosed = (event: GuardEvent): void => {
+    stop();
     w.onEvent?.(event);
     w.source.destroy();
     w.closeServer();
@@ -621,7 +644,7 @@ function wireDirection(w: DirectionWiring): void {
   };
 
   const drain = (): void => {
-    if (awaiting) return;
+    if (awaiting || !canDrain()) return;
     let msg: JSONRPCMessage | null;
     try {
       msg = buffer.readMessage();
@@ -667,7 +690,7 @@ function wireDirection(w: DirectionWiring): void {
             // has since been destroyed (that teardown's own "NO bytes
             // forwarded" invariant would otherwise be violated by a message
             // that had already passed inspection before the cap tripped).
-            if (!w.source.destroyed) dispatch(current, decision);
+            if (canDrain()) dispatch(current, decision);
             drain();
           },
           (err: unknown) => {
@@ -678,7 +701,7 @@ function wireDirection(w: DirectionWiring): void {
             // (same synthetic-error path as a normal block verdict) and keep
             // draining everything after it.
             awaiting = false;
-            if (!w.source.destroyed) dispatch(current, inspectFailedDecision(err));
+            if (canDrain()) dispatch(current, inspectFailedDecision(err));
             drain();
           },
         );
@@ -691,6 +714,10 @@ function wireDirection(w: DirectionWiring): void {
         failClosed(malformedFrameEvent(w.direction));
         return;
       }
+    }
+    if (ended) {
+      w.targetEnd();
+      stop();
     }
   };
 
@@ -714,8 +741,13 @@ function wireDirection(w: DirectionWiring): void {
     drain();
   });
   w.source.on("end", () => {
-    w.targetEnd();
+    ended = true;
+    drain();
   });
+  w.source.on("close", () => {
+    if (!ended) stop();
+  });
+  return drained;
 }
 /* c8 ignore stop */
 
