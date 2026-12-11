@@ -348,6 +348,10 @@ export async function parseStackFile(filePath: string): Promise<StackFile> {
     throw err;
   }
 
+  return parseStackContents(raw, filePath);
+}
+
+export function parseStackContents(raw: string, filePath: string): StackFile {
   let parsed: unknown;
   try {
     parsed = parseYaml(raw);
@@ -379,7 +383,7 @@ export async function parseLockFile(
   let raw: string | null;
   try {
     raw = noFollow
-      ? await readRegularFileNoFollow(filePath, { throwOnUnsafe: true })
+      ? (await readRegularFileNoFollow(filePath, { throwOnUnsafe: true }))?.toString("utf-8") ?? null
       : await readFile(filePath, "utf-8");
   } catch (err) {
     if (isEnoent(err)) {
@@ -387,8 +391,10 @@ export async function parseLockFile(
     }
     throw err;
   }
-  if (raw === null) return null;
+  return raw === null ? null : parseLockContents(raw, filePath);
+}
 
+export function parseLockContents(raw: string, filePath: string): LockFile {
   let parsed: unknown;
   try {
     parsed = parseYaml(raw);

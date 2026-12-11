@@ -116,11 +116,26 @@ describe("utils/fs symlink-safe helpers", () => {
 
     const regular = path.join(dir, "regular.txt");
     await writeFile(regular, "hello", "utf-8");
-    expect(await readRegularFileNoFollow(regular)).toBe("hello");
+    expect(await readRegularFileNoFollow(regular)).toEqual(Buffer.from("hello"));
 
     const link = path.join(dir, "link.txt");
     await symlink(regular, link);
     await expect(readRegularFileNoFollow(link)).resolves.toBeNull();
+  });
+
+  it.skipIf(!constants.O_NOFOLLOW)("rejects a file when the no-follow open refuses it", async () => {
+    const dir = await makeTempDir();
+    const target = path.join(dir, "lock.yaml");
+    await writeFile(target, "lock contents");
+    const open = vi.spyOn(fs, "open").mockRejectedValueOnce(
+      Object.assign(new Error("simulated no-follow refusal"), { code: "ELOOP" }),
+    );
+    try {
+      await expect(readRegularFileNoFollow(target, { throwOnUnsafe: true })).rejects.toThrow(/symlink/i);
+      expect(Number(open.mock.calls[0]?.[1]) & constants.O_NOFOLLOW).toBe(constants.O_NOFOLLOW);
+    } finally {
+      open.mockRestore();
+    }
   });
 
   it("verifies the opened file identity when O_NOFOLLOW is unavailable", async () => {
@@ -134,7 +149,7 @@ describe("utils/fs symlink-safe helpers", () => {
     const realOpen = fs.open;
     const open = vi.spyOn(fs, "open");
     try {
-      await expect(readRegularFileNoFollow(regular)).resolves.toBe("config");
+      await expect(readRegularFileNoFollow(regular)).resolves.toEqual(Buffer.from("config"));
       const handle = await realOpen(other, "r");
       const read = vi.spyOn(handle, "readFile");
       const close = vi.spyOn(handle, "close");

@@ -72,8 +72,6 @@ import {
 
 export interface UpOptions {
   stackFile?: string;
-  /** Require a verified regular lockfile on the untrusted MCP surface. */
-  noFollowLockFile?: boolean;
   profile?: string;
   dryRun?: boolean;
   ci?: boolean;
@@ -168,7 +166,9 @@ export interface UpDeps {
   computeTrustScore: (input: TrustScoreInput) => TrustScore;
   /** Epoch-ms clock for release-age assessment; defaults to Date.now at the CLI boundary. */
   now?: () => number;
-  runLock: (stackFile: string) => Promise<void>;
+  readStackFile?: (path: string) => Promise<StackFile>;
+  readLockFile?: (path: string) => Promise<LockFile | null>;
+  runLock: (path: string, stack: StackFile) => Promise<void>;
   confirm: (message: string) => Promise<boolean>;
   promptEnvVar: (name: string, isSecret: boolean) => Promise<string>;
   output: (text: string) => void;
@@ -268,18 +268,18 @@ export async function handleUp(
 
   const stackPath = options.stackFile ?? "mcpm.yaml";
   const lockPath = lockPathFor(stackPath);
-  const lockReadOptions = { noFollow: options.noFollowLockFile };
+  const readLock = deps.readLockFile ?? parseLockFile;
 
   // Step 1: Read stack file
-  const stackFile = await parseStackFile(stackPath);
+  const stackFile = await (deps.readStackFile ?? parseStackFile)(stackPath);
 
   // Step 2: Read or create lock file
-  let lockFile = await parseLockFile(lockPath, lockReadOptions);
+  let lockFile = await readLock(lockPath);
   if (lockFile === null) {
     if (options.dryRun) throw new Error("No lock file for dry run; run mcpm lock first (dry run writes nothing)");
     deps.output("No lock file found. Running mcpm lock first...");
-    await deps.runLock(stackPath);
-    lockFile = await parseLockFile(lockPath, lockReadOptions);
+    await deps.runLock(stackPath, stackFile);
+    lockFile = await readLock(lockPath);
     if (lockFile === null) {
       throw new Error("Failed to create lock file.");
     }

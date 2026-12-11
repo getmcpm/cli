@@ -40,8 +40,10 @@ export async function assertNotSymlink(targetPath: string, label = "file"): Prom
  * Stage a private, complete file in the destination directory. Own the
  * temporary path only after the exclusive open succeeds.
  */
-async function stageFile(filePath: string, content: string): Promise<string> {
-  const directory = await realpath(dirname(filePath));
+async function stageFile(filePath: string, content: string | Buffer): Promise<string> {
+  const parent = dirname(filePath);
+  // A lone filename can be relative to a directory pinned by the caller's cwd.
+  const directory = parent === "." ? parent : await realpath(parent);
   const tmpPath = join(directory, `.mcpm-${randomUUID()}.tmp`);
   const handle = await open(tmpPath, "wx", 0o600);
   try {
@@ -60,7 +62,7 @@ async function stageFile(filePath: string, content: string): Promise<string> {
 /** Atomically replace a destination, refusing a symlink before staging and renaming. */
 export async function writeFileAtomic(
   filePath: string,
-  content: string,
+  content: string | Buffer,
   label = "file"
 ): Promise<void> {
   await assertNotSymlink(filePath, label);
@@ -75,7 +77,7 @@ export async function writeFileAtomic(
 }
 
 /** Publish a complete snapshot once. Only an existing destination is a no-op. */
-export async function writeFileAtomicIfAbsent(filePath: string, content: string): Promise<void> {
+export async function writeFileAtomicIfAbsent(filePath: string, content: string | Buffer): Promise<void> {
   try {
     await lstat(filePath);
     return;
@@ -100,7 +102,7 @@ export async function writeFileAtomicIfAbsent(filePath: string, content: string)
 export async function readRegularFileNoFollow(
   filePath: string,
   { throwOnUnsafe = false } = {}
-): Promise<string | null> {
+): Promise<Buffer | null> {
   const refuse = (): null => {
     if (throwOnUnsafe) {
       throw new Error(`Refusing to read a symlink, non-regular file or unverified file: ${filePath}`);
@@ -145,7 +147,7 @@ export async function readRegularFileNoFollow(
         return refuse();
       }
     }
-    return await handle.readFile({ encoding: "utf-8" });
+    return await handle.readFile();
   } finally {
     await handle.close();
   }

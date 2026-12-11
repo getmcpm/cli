@@ -27,6 +27,9 @@ import { readPins as _readPins } from "../guard/pins.js";
 import { describeRegistryError } from "../registry/errors.js";
 import { assessServerStatus } from "../scanner/registry-status.js";
 import { sanitizeForTerminal } from "../guard/sanitize.js";
+import { lockPathFor } from "../stack/paths.js";
+import { parseLockContents, parseStackContents } from "../stack/schema.js";
+import { UnsafeWorkspacePathError, withUpWorkspace } from "./up-workspace.js";
 
 // ---------------------------------------------------------------------------
 // Input validation for MCP server tool arguments
@@ -689,68 +692,20 @@ export async function handleMcpUp(
   error?: string;
   note?: string;
 }> {
-  // Validate stackFile path (AI agent trust boundary). Zod defaults stackFile to
-  // "mcpm.yaml", so the old `if (args.stackFile !== undefined)` guard was dead.
-  // Enforce real containment unconditionally via resolved paths: path.resolve
-  // normalizes Windows backslashes and "..", so this catches traversal and
-  // absolute escapes that string-only checks miss.
-  const stackFile = args.stackFile ?? "mcpm.yaml";
-  const resolved = path.resolve(process.cwd(), stackFile);
+  const cwd = process.cwd();
+  const resolved = path.resolve(cwd, args.stackFile ?? "mcpm.yaml");
+  const relativeStack = path.relative(cwd, resolved);
   if (
-    resolved !== process.cwd() &&
-    !resolved.startsWith(process.cwd() + path.sep)
+    !relativeStack ||
+    relativeStack === ".." ||
+    relativeStack.startsWith(".." + path.sep) ||
+    path.isAbsolute(relativeStack)
   ) {
     throw new Error("stackFile must be within the working directory");
   }
-  const { lockPathFor } = await import("../stack/paths.js");
   const lockResolved = lockPathFor(resolved);
-  if (
-    lockResolved !== process.cwd() &&
-    !lockResolved.startsWith(process.cwd() + path.sep)
-  ) {
-    throw new Error("lockFile must be within the working directory");
-  }
-  // M3: the lexical check above catches "../" and absolute escapes, but NOT a
-  // symlink that lives inside cwd yet points outside it — the file reader or
-  // auto-lock writer would follow it (arbitrary out-of-tree read/write). Resolve
-  // the REAL paths and refuse symlinked lockfiles before touching disk.
-  {
-    const { lstat, realpath } = await import("node:fs/promises");
-    const realCwd = await realpath(process.cwd());
-    const assertContained = async (target: string, label: string): Promise<void> => {
-      try {
-        const realTarget = await realpath(target);
-        if (realTarget !== realCwd && !realTarget.startsWith(realCwd + path.sep)) {
-          throw new Error(`${label} must be within the working directory`);
-        }
-      } catch (err) {
-        // ENOENT (no such file), ELOOP (circular symlink), and ENOTDIR (a path
-        // component is a file) all mean "no real path to contain" — fall through and
-        // let handleUp report the missing/invalid file. Re-throwing them would leak a
-        // raw internal ErrnoException (with stack) to the untrusted caller. The
-        // containment Error thrown just above has no `.code`, so it still propagates.
-        const code = (err as NodeJS.ErrnoException).code ?? "";
-        if (!["ENOENT", "ELOOP", "ENOTDIR"].includes(code)) throw err;
-      }
-    };
-    await assertContained(resolved, "stackFile");
-    if (resolved !== process.cwd()) {
-      await assertContained(path.dirname(resolved), "stackFile");
-    }
-    await assertContained(lockResolved, "lockFile");
-    try {
-      const lockStat = await lstat(lockResolved);
-      if (lockStat.isSymbolicLink()) {
-        throw new Error("lockFile must not be a symlink");
-      }
-    } catch (err) {
-      const code = (err as NodeJS.ErrnoException).code ?? "";
-      if (!["ENOENT", "ENOTDIR"].includes(code)) throw err;
-    }
-  }
 
   const { handleUp } = await import("../commands/up.js");
-  const { writeFileAtomic } = await import("../utils/fs.js");
   const { handleLock } = await import("../commands/lock.js");
   const { RegistryClient } = await import("../registry/client.js");
   const { scanTier1: st1 } = await import("../scanner/tier1.js");
@@ -765,72 +720,81 @@ export async function handleMcpUp(
   let thrownError: string | undefined;
 
   try {
-    await handleUp(
-      {
-        stackFile: resolved,
-        noFollowLockFile: true,
-        profile: args.profile,
-        dryRun: args.dryRun,
-        ci: true,
-        yes: false,
-        // MCP surface lockdown (fixes C, D & H1): never auto-read ambient
-        // secrets from process.env OR the working-directory .env file, and never
-        // install URL servers (they bypass the registry trust gate). All three
-        // default to true on the CLI; the MCP (untrusted-caller) surface opts in
-        // to the locked-down behavior.
-        allowProcessEnv: false,
-        allowUrlServers: false,
-        allowEnvFile: false,
-        // M2: the batch `up` path must honor the same non-overridable trust floor
-        // the single-install MCP tool enforces (issue #24), so a low-trust server
-        // an agent could not install via mcpm_install can't slip in via mcpm_up.
-        minTrustFloor: HARD_TRUST_FLOOR,
-      },
-      {
-        detectClients: deps.detectClients,
-        getAdapter: deps.getAdapter,
-        getPath: deps.getConfigPath,
-        getServer: (name, version?) => client.getServer(name, version),
-        scanTier1: st1,
-        checkScannerAvailable: csa,
-        scanTier2: (name) => st2(name),
-        computeTrustScore: cts,
-        runLock: async (stackFile) => {
-          await handleLock(
-            { stackFile },
-            {
-              getServerVersions: (name) => client.getServerVersions(name),
-              getServer: (name, v?) => client.getServer(name, v),
-              scanTier1: st1,
-              checkScannerAvailable: csa,
-              scanTier2: (name) => st2(name),
-              computeTrustScore: cts,
-              writeLockFile: (path, content) =>
-                writeFileAtomic(path, content, "lock file"),
-              fetchNpmIntegrity: _fetchNpmIntegrity,
-              fetchNpmProvenance: (id, ver, sri) => _fetchNpmProvenance(id, ver, { integritySri: sri }),
-              output: (text) => outputLines.push(text),
-            }
-          );
+    await withUpWorkspace(relativeStack, async ({ stack, lock, publishLock }) => {
+      await handleUp(
+        {
+          stackFile: resolved,
+          profile: args.profile,
+          dryRun: args.dryRun,
+          ci: true,
+          yes: false,
+          // MCP surface lockdown (fixes C, D & H1): never auto-read ambient
+          // secrets from process.env OR the working-directory .env file, and never
+          // install URL servers (they bypass the registry trust gate). All three
+          // default to true on the CLI; the MCP (untrusted-caller) surface opts in
+          // to the locked-down behavior.
+          allowProcessEnv: false,
+          allowUrlServers: false,
+          allowEnvFile: false,
+          // M2: the batch `up` path must honor the same non-overridable trust floor
+          // the single-install MCP tool enforces (issue #24), so a low-trust server
+          // an agent could not install via mcpm_install can't slip in via mcpm_up.
+          minTrustFloor: HARD_TRUST_FLOOR,
         },
-        // Issue #22: never auto-confirm on the MCP (no-human-in-loop) surface.
-        // The previous `async () => true` blanket-approved every confirmation,
-        // including strict-mode *removals* of servers not in mcpm.yaml — a
-        // prompt-injected agent could silently mutate client configs. Refusing
-        // confirmation here means destructive prompts are declined; the trust
-        // policy still gates installs via checkTrustPolicy in handleUp.
-        confirm: async () => false,
-        promptEnvVar: async () => "",
-        output: (text) => outputLines.push(text),
-        fetchNpmIntegrity: _fetchNpmIntegrity,
-        // F8/B3: wire the provenance re-check on the MCP surface too, or a
-        // policy.frozen: true stack run through mcpm_up would silently skip it.
-        fetchNpmProvenance: (id, v, o) => _fetchNpmProvenance(id, v, o),
-        readPins: _readPins,
-        recordResult: (r) => records.push(r),
-      }
-    );
+        {
+          detectClients: deps.detectClients,
+          getAdapter: deps.getAdapter,
+          getPath: deps.getConfigPath,
+          getServer: (name, version?) => client.getServer(name, version),
+          scanTier1: st1,
+          checkScannerAvailable: csa,
+          scanTier2: (name) => st2(name),
+          computeTrustScore: cts,
+          readStackFile: async () => {
+            if (stack === null) throw new Error(`Stack file not found: ${resolved}`);
+            return parseStackContents(stack, resolved);
+          },
+          readLockFile: async () => lock === null ? null : parseLockContents(lock, lockResolved),
+          runLock: async (stackFile, verifiedStack) => {
+            await handleLock(
+              { stackFile },
+              {
+                getServerVersions: (name) => client.getServerVersions(name),
+                getServer: (name, v?) => client.getServer(name, v),
+                scanTier1: st1,
+                checkScannerAvailable: csa,
+                scanTier2: (name) => st2(name),
+                computeTrustScore: cts,
+                readStackFile: async () => verifiedStack,
+                writeLockFile: async (_path, content) => {
+                  lock = await publishLock(content);
+                },
+                fetchNpmIntegrity: _fetchNpmIntegrity,
+                fetchNpmProvenance: (id, ver, sri) => _fetchNpmProvenance(id, ver, { integritySri: sri }),
+                output: (text) => outputLines.push(text),
+              }
+            );
+          },
+          // Issue #22: never auto-confirm on the MCP (no-human-in-loop) surface.
+          // The previous `async () => true` blanket-approved every confirmation,
+          // including strict-mode *removals* of servers not in mcpm.yaml — a
+          // prompt-injected agent could silently mutate client configs. Refusing
+          // confirmation here means destructive prompts are declined; the trust
+          // policy still gates installs via checkTrustPolicy in handleUp.
+          confirm: async () => false,
+          promptEnvVar: async () => "",
+          output: (text) => outputLines.push(text),
+          fetchNpmIntegrity: _fetchNpmIntegrity,
+          // F8/B3: wire the provenance re-check on the MCP surface too, or a
+          // policy.frozen: true stack run through mcpm_up would silently skip it.
+          fetchNpmProvenance: (id, v, o) => _fetchNpmProvenance(id, v, o),
+          readPins: _readPins,
+          recordResult: (r) => records.push(r),
+        }
+      );
+    });
   } catch (err) {
+    if (err instanceof UnsafeWorkspacePathError) throw err;
     // Fix A: handleUp throws on early/whole-batch failures (no clients, lock-file
     // creation failure, missing required env in CI, the summary "N could not be
     // installed" throw, etc.). The previous bare catch swallowed these into a

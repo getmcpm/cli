@@ -60,6 +60,7 @@ export interface LockDeps {
   computeTrustScore: (input: TrustScoreInput) => TrustScore;
   /** Epoch-ms clock for release-age assessment; defaults to Date.now at the CLI boundary. */
   now?: () => number;
+  readStackFile?: (path: string) => Promise<StackFile>;
   writeLockFile: (path: string, content: string) => Promise<void>;
   output: (text: string) => void;
   /**
@@ -119,7 +120,7 @@ export async function handleLock(
 ): Promise<void> {
   const stackPath = options.stackFile ?? "mcpm.yaml";
   const lockPath = lockPathFor(stackPath);
-  const stackFile = await parseStackFile(stackPath);
+  const stackFile = await (deps.readStackFile ?? parseStackFile)(stackPath);
 
   const scannerAvailable = await deps.checkScannerAvailable();
   const entries = Object.entries(stackFile.servers);

@@ -14,7 +14,6 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { constants } from "node:fs";
 import * as fs from "node:fs/promises";
 import { writeFile, mkdtemp, readFile } from "node:fs/promises";
 import path from "path";
@@ -29,10 +28,6 @@ import type { ServerDeps } from "../../server/handlers.js";
 // instrumentation on the slower Node 22 runner that first test can exceed the
 // 5s default timeout, so raise it for this file (it runs ~1s locally).
 vi.setConfig({ testTimeout: 30000 });
-
-vi.mock("node:fs/promises", async (original) => ({
-  ...await original<typeof import("node:fs/promises")>(),
-}));
 
 // ---------------------------------------------------------------------------
 // Mock the registry client that handleMcpUp constructs internally.
@@ -69,6 +64,22 @@ vi.mock("../../registry/client.js", () => ({
     searchServers = vi.fn().mockResolvedValue({ servers: [] });
   },
 }));
+
+const beforeAutoLock = vi.hoisted(() => vi.fn<() => Promise<void>>().mockResolvedValue(undefined));
+vi.mock("../../commands/up.js", async (original) => {
+  const up = await original<typeof import("../../commands/up.js")>();
+  return {
+    ...up,
+    handleUp: (options: Parameters<typeof up.handleUp>[0], deps: Parameters<typeof up.handleUp>[1]) =>
+      up.handleUp(options, {
+        ...deps,
+        runLock: async (...args) => {
+          await beforeAutoLock();
+          await deps.runLock(...args);
+        },
+      }),
+  };
+});
 
 // Imported after vi.mock so the mocked RegistryClient is in effect.
 const { handleMcpUp } = await import("../../server/handlers.js");
@@ -304,26 +315,25 @@ servers:
     expect(await readFile(path.join(tmpDir, "mcpm-lock.yaml"), "utf-8")).toContain("servers: {}");
   });
 
-  it.skipIf(!constants.O_NOFOLLOW)("refuses a lockfile rejected by the no-follow open", async () => {
-    await writeStack(REGISTRY_STACK, REGISTRY_LOCK);
-    const realOpen = fs.open;
-    const lockPath = path.join(process.cwd(), "mcpm-lock.yaml");
-    const open = vi.spyOn(fs, "open").mockImplementation(async (file, flags, mode) => {
-      if (file === lockPath) {
-        expect(Number(flags) & constants.O_NOFOLLOW).toBe(constants.O_NOFOLLOW);
-        throw Object.assign(new Error("simulated no-follow refusal"), { code: "ELOOP" });
-      }
-      return realOpen(file, flags, mode);
+  it.skipIf(process.platform === "win32")("publishes auto-lock in the verified directory from the original parsed stack", async () => {
+    const selected = path.join(tmpDir, "selected");
+    const original = path.join(tmpDir, "original");
+    const stack = (name: string) => `version: "1"\nservers:\n  test/${name}:\n    url: "https://example.test/mcp"\n`;
+    await fs.mkdir(selected);
+    await writeFile(path.join(selected, "mcpm.yaml"), 'version: "1"\nservers: {}\n');
+    beforeAutoLock.mockImplementationOnce(async () => {
+      await fs.rename(selected, original);
+      await fs.mkdir(selected);
+      await writeFile(path.join(selected, "mcpm.yaml"), stack("replacement"));
+      await writeFile(path.join(original, "mcpm.yaml"), stack("edited"));
     });
-    const adapter = makeAdapter();
-    try {
-      const result = await handleMcpUp({}, makeDeps(adapter));
-      expect(result.error).toMatch(/refusing to read.*symlink/i);
-      expect(adapter.addServer).not.toHaveBeenCalled();
-      expect(await readFile(lockPath, "utf-8")).toBe(REGISTRY_LOCK);
-    } finally {
-      open.mockRestore();
-    }
+
+    const result = await handleMcpUp({ stackFile: "selected/mcpm.yaml" }, makeDeps());
+
+    expect(result.error).toBeUndefined();
+    expect(result.blocked).toEqual([]);
+    expect(await readFile(path.join(original, "mcpm-lock.yaml"), "utf-8")).toContain("servers: {}");
+    await expect(fs.stat(path.join(selected, "mcpm-lock.yaml"))).rejects.toMatchObject({ code: "ENOENT" });
   });
 
   // H1: a `.env` in the working directory is an ambient secret source. On the MCP

@@ -387,6 +387,27 @@ describe("enableGuardAcrossClients — F1 confine markers", () => {
 });
 
 describe("enableGuardAcrossClients — pre-batch backup symlink safety", () => {
+  test("preserves original config bytes in the recovery snapshot", async () => {
+    const { mkdtemp, writeFile, readFile, rm } = await import("node:fs/promises");
+    const { join } = await import("node:path");
+    const { tmpdir } = await import("node:os");
+    const dir = await mkdtemp(join(tmpdir(), "mcpm-guard-bak-"));
+    try {
+      const configPath = join(dir, "cursor.json");
+      const original = Buffer.concat([Buffer.from('{"note":"'), Buffer.from([0xff]), Buffer.from('"}')]);
+      await writeFile(configPath, original);
+      const state = { server: { command: "npx", args: ["-y", "server"] } };
+      const summary = await enableGuardAcrossClients({
+        ...makeDeps({ cursor: makeAdapter("cursor", state) }),
+        getConfigPath: () => configPath,
+      });
+      expect(summary.totalChanged).toBe(1);
+      expect(await readFile(`${configPath}.guard-enable.bak`)).toEqual(original);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   test("creates .guard-enable.bak for a regular config and refuses symlinked .guard-enable.bak or configPath", async () => {
     const { mkdtemp, writeFile, readFile, symlink, rm, stat } = await import("fs/promises");
     const path = await import("path");
