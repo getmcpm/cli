@@ -8,6 +8,10 @@ _Add entries here, never under a stamped version_ — a release commit renames t
 heading, and a branch that wrote beneath it merges without conflict straight into a
 published section (it happened to #170).
 
+### Security
+
+- Harden `mcpm up`, `mcpm lock`, `mcpm guard enable`/`disable`, and MCP `mcpm_up` with verified regular-file reads for snapshots and MCP lockfiles, and private staging files for atomic writes. `mcpm up` publishes its first complete `.bak` snapshot without replacing an existing backup and stops before client writes when snapshot I/O fails. Guard recovery snapshots preserve the original bytes. MCP `mcpm_up` binds stack and lockfile access to a verified directory and uses the same parsed stack for auto-lock. MCP `mcpm_up` refuses symlinked workspace path components and reports an error on Windows, where this directory binding is unavailable.
+
 ### Fixed
 
 - Preserve concurrent `mcpm guard mute`, `unmute`, and `pause` edits by locking the policy read and write together.

@@ -8,7 +8,7 @@
 import { z } from "zod";
 import { readFile } from "fs/promises";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
-import { isEnoent } from "../utils/fs.js";
+import { isEnoent, readRegularFileNoFollow } from "../utils/fs.js";
 
 // ---------------------------------------------------------------------------
 // mcpm.yaml — Stack file schema
@@ -348,6 +348,10 @@ export async function parseStackFile(filePath: string): Promise<StackFile> {
     throw err;
   }
 
+  return parseStackContents(raw, filePath);
+}
+
+export function parseStackContents(raw: string, filePath: string): StackFile {
   let parsed: unknown;
   try {
     parsed = parseYaml(raw);
@@ -373,18 +377,24 @@ export async function parseStackFile(filePath: string): Promise<StackFile> {
  * Returns null if the file does not exist (not an error — lock is optional).
  */
 export async function parseLockFile(
-  filePath: string
+  filePath: string,
+  { noFollow = false } = {}
 ): Promise<LockFile | null> {
-  let raw: string;
+  let raw: string | null;
   try {
-    raw = await readFile(filePath, "utf-8");
+    raw = noFollow
+      ? (await readRegularFileNoFollow(filePath, { throwOnUnsafe: true }))?.toString("utf-8") ?? null
+      : await readFile(filePath, "utf-8");
   } catch (err) {
     if (isEnoent(err)) {
       return null;
     }
     throw err;
   }
+  return raw === null ? null : parseLockContents(raw, filePath);
+}
 
+export function parseLockContents(raw: string, filePath: string): LockFile {
   let parsed: unknown;
   try {
     parsed = parseYaml(raw);

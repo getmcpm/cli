@@ -166,7 +166,9 @@ export interface UpDeps {
   computeTrustScore: (input: TrustScoreInput) => TrustScore;
   /** Epoch-ms clock for release-age assessment; defaults to Date.now at the CLI boundary. */
   now?: () => number;
-  runLock: (stackFile: string) => Promise<void>;
+  readStackFile?: (path: string) => Promise<StackFile>;
+  readLockFile?: (path: string) => Promise<LockFile | null>;
+  runLock: (path: string, stack: StackFile) => Promise<void>;
   confirm: (message: string) => Promise<boolean>;
   promptEnvVar: (name: string, isSecret: boolean) => Promise<string>;
   output: (text: string) => void;
@@ -266,17 +268,18 @@ export async function handleUp(
 
   const stackPath = options.stackFile ?? "mcpm.yaml";
   const lockPath = lockPathFor(stackPath);
+  const readLock = deps.readLockFile ?? parseLockFile;
 
   // Step 1: Read stack file
-  const stackFile = await parseStackFile(stackPath);
+  const stackFile = await (deps.readStackFile ?? parseStackFile)(stackPath);
 
   // Step 2: Read or create lock file
-  let lockFile = await parseLockFile(lockPath);
+  let lockFile = await readLock(lockPath);
   if (lockFile === null) {
     if (options.dryRun) throw new Error("No lock file for dry run; run mcpm lock first (dry run writes nothing)");
     deps.output("No lock file found. Running mcpm lock first...");
-    await deps.runLock(stackPath);
-    lockFile = await parseLockFile(lockPath);
+    await deps.runLock(stackPath, stackFile);
+    lockFile = await readLock(lockPath);
     if (lockFile === null) {
       throw new Error("Failed to create lock file.");
     }
@@ -574,18 +577,17 @@ async function backupConfigs(
   clients: readonly ClientId[],
   deps: Pick<UpDeps, "getAdapter" | "getPath">
 ): Promise<void> {
-  const { readFile, writeFile } = await import("fs/promises");
+  const { readRegularFileNoFollow, writeFileAtomicIfAbsent } = await import("../utils/fs.js");
   for (const clientId of clients) {
     try {
-      const adapter = deps.getAdapter(clientId);
+      deps.getAdapter(clientId);
       const configPath = deps.getPath(clientId);
-      const content = await readFile(configPath, "utf-8");
-      await writeFile(`${configPath}.bak`, content, {
-        encoding: "utf-8",
-        mode: 0o600,
-      });
-    } catch {
-      // Config may not exist yet — skip backup
+      const content = await readRegularFileNoFollow(configPath);
+      if (content === null) continue;
+      await writeFileAtomicIfAbsent(`${configPath}.bak`, content);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      throw new Error(`Could not back up ${clientId} config: ${sanitizeForTerminal(message)}`, { cause: err });
     }
   }
 }
@@ -1396,7 +1398,7 @@ export function registerUpCommand(program: Command): void {
               computeTrustScore: _computeTrustScore,
               now: () => Date.now(),
               runLock: async (stackFile) => {
-                const { writeFile } = await import("fs/promises");
+                const { writeFileAtomic } = await import("../utils/fs.js");
                 await handleLock(
                   { stackFile },
                   {
@@ -1408,7 +1410,7 @@ export function registerUpCommand(program: Command): void {
                     computeTrustScore: _computeTrustScore,
                     now: () => Date.now(),
                     writeLockFile: (path, content) =>
-                      writeFile(path, content, { encoding: "utf-8", mode: 0o600 }),
+                      writeFileAtomic(path, content, "lock file"),
                     fetchNpmIntegrity: _fetchNpmIntegrity,
                     // F8/B3: auto-lock must record the crypto-`verified` provenance
                     // baseline too, or the verify-time gate is vacuous for up-locked repos.

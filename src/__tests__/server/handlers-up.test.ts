@@ -14,7 +14,8 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { writeFile, mkdtemp } from "fs/promises";
+import * as fs from "node:fs/promises";
+import { writeFile, mkdtemp, readFile } from "node:fs/promises";
 import path from "path";
 import os from "os";
 import type { ServerEntry } from "../../registry/types.js";
@@ -63,6 +64,22 @@ vi.mock("../../registry/client.js", () => ({
     searchServers = vi.fn().mockResolvedValue({ servers: [] });
   },
 }));
+
+const beforeAutoLock = vi.hoisted(() => vi.fn<() => Promise<void>>().mockResolvedValue(undefined));
+vi.mock("../../commands/up.js", async (original) => {
+  const up = await original<typeof import("../../commands/up.js")>();
+  return {
+    ...up,
+    handleUp: (options: Parameters<typeof up.handleUp>[0], deps: Parameters<typeof up.handleUp>[1]) =>
+      up.handleUp(options, {
+        ...deps,
+        runLock: async (...args) => {
+          await beforeAutoLock();
+          await deps.runLock(...args);
+        },
+      }),
+  };
+});
 
 // Imported after vi.mock so the mocked RegistryClient is in effect.
 const { handleMcpUp } = await import("../../server/handlers.js");
@@ -289,6 +306,36 @@ servers:
     ).rejects.toThrow("within the working directory");
   });
 
+  it("uses the normalized stack path for both reads and auto-lock", async () => {
+    await writeStack('version: "1"\nservers: {}\n');
+
+    const result = await handleMcpUp({ stackFile: "unused/../mcpm.yaml" }, makeDeps());
+
+    expect(result.error).toBeUndefined();
+    expect(await readFile(path.join(tmpDir, "mcpm-lock.yaml"), "utf-8")).toContain("servers: {}");
+  });
+
+  it.skipIf(process.platform === "win32")("publishes auto-lock in the verified directory from the original parsed stack", async () => {
+    const selected = path.join(tmpDir, "selected");
+    const original = path.join(tmpDir, "original");
+    const stack = (name: string) => `version: "1"\nservers:\n  test/${name}:\n    url: "https://example.test/mcp"\n`;
+    await fs.mkdir(selected);
+    await writeFile(path.join(selected, "mcpm.yaml"), 'version: "1"\nservers: {}\n');
+    beforeAutoLock.mockImplementationOnce(async () => {
+      await fs.rename(selected, original);
+      await fs.mkdir(selected);
+      await writeFile(path.join(selected, "mcpm.yaml"), stack("replacement"));
+      await writeFile(path.join(original, "mcpm.yaml"), stack("edited"));
+    });
+
+    const result = await handleMcpUp({ stackFile: "selected/mcpm.yaml" }, makeDeps());
+
+    expect(result.error).toBeUndefined();
+    expect(result.blocked).toEqual([]);
+    expect(await readFile(path.join(original, "mcpm-lock.yaml"), "utf-8")).toContain("servers: {}");
+    await expect(fs.stat(path.join(selected, "mcpm-lock.yaml"))).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
   // H1: a `.env` in the working directory is an ambient secret source. On the MCP
   // surface (allowEnvFile:false) it must NOT be harvested into an installed config.
   // This fails on the pre-fix code (which read .env ungated) and passes after.
@@ -336,6 +383,27 @@ servers:
     await expect(
       handleMcpUp({ stackFile: "link.yaml" }, deps)
     ).rejects.toThrow("within the working directory");
+  });
+
+  it("rejects a symlinked or dangling mcpm-lock.yaml pointing outside cwd", async () => {
+    const { symlink, writeFile: wf, mkdtemp: mkd, readFile: rf } = await import("fs/promises");
+    const outsideDir = await mkd(path.join(os.tmpdir(), "mcpm-outside-lock-"));
+    const outsideLock = path.join(outsideDir, "victim-lock.yaml");
+    await wf(outsideLock, "SENTINEL_DO_NOT_OVERWRITE", "utf-8");
+    await wf(path.join(tmpDir, "mcpm.yaml"), REGISTRY_STACK, "utf-8");
+    await symlink(outsideLock, path.join(tmpDir, "mcpm-lock.yaml"));
+
+    await expect(handleMcpUp({}, makeDeps())).rejects.toThrow(/symlink|within the working directory/i);
+    expect(await rf(outsideLock, "utf-8")).toBe("SENTINEL_DO_NOT_OVERWRITE");
+
+    // Also reject a dangling lockfile symlink before runLock writes to it.
+    const { rm: removeFile } = await import("fs/promises");
+    await removeFile(path.join(tmpDir, "mcpm-lock.yaml"));
+    const nonExistentOutside = path.join(outsideDir, "created-lock.yaml");
+    await symlink(nonExistentOutside, path.join(tmpDir, "mcpm-lock.yaml"));
+
+    await expect(handleMcpUp({}, makeDeps())).rejects.toThrow(/symlink/i);
+    await expect(rf(nonExistentOutside, "utf-8")).rejects.toThrow();
   });
 
   // Happy path: a registry server installs and is categorized as installed.

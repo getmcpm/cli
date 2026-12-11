@@ -385,3 +385,70 @@ describe("enableGuardAcrossClients — F1 confine markers", () => {
     expect(state["fs-mcp"]?.args).not.toContain("--confine-profile-hash");
   });
 });
+
+describe("enableGuardAcrossClients — pre-batch backup symlink safety", () => {
+  test("preserves original config bytes in the recovery snapshot", async () => {
+    const { mkdtemp, writeFile, readFile, rm } = await import("node:fs/promises");
+    const { join } = await import("node:path");
+    const { tmpdir } = await import("node:os");
+    const dir = await mkdtemp(join(tmpdir(), "mcpm-guard-bak-"));
+    try {
+      const configPath = join(dir, "cursor.json");
+      const original = Buffer.concat([Buffer.from('{"note":"'), Buffer.from([0xff]), Buffer.from('"}')]);
+      await writeFile(configPath, original);
+      const state = { server: { command: "npx", args: ["-y", "server"] } };
+      const summary = await enableGuardAcrossClients({
+        ...makeDeps({ cursor: makeAdapter("cursor", state) }),
+        getConfigPath: () => configPath,
+      });
+      expect(summary.totalChanged).toBe(1);
+      expect(await readFile(`${configPath}.guard-enable.bak`)).toEqual(original);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("creates .guard-enable.bak for a regular config and refuses symlinked .guard-enable.bak or configPath", async () => {
+    const { mkdtemp, writeFile, readFile, symlink, rm, stat } = await import("fs/promises");
+    const path = await import("path");
+    const os = await import("os");
+    const dir = await mkdtemp(path.join(os.tmpdir(), "mcpm-guard-bak-"));
+    try {
+      const configPath = path.join(dir, "cursor.json");
+      await writeFile(configPath, '{"mcpServers":{}}', "utf-8");
+      const state: Record<string, McpServerEntry> = { "fs-mcp": { command: "npx", args: ["fs"] } };
+      await enableGuardAcrossClients({
+        ...makeDeps({ cursor: makeAdapter("cursor", state) }),
+        getConfigPath: () => configPath,
+      });
+      expect(await readFile(`${configPath}.guard-enable.bak`, "utf-8")).toBe('{"mcpServers":{}}');
+      expect((await stat(`${configPath}.guard-enable.bak`)).mode & 0o777).toBe(0o600);
+
+      // Symlinked .guard-enable.bak must not overwrite the outside target.
+      const victim = path.join(dir, "victim.txt");
+      await writeFile(victim, "UNTOUCHED", "utf-8");
+      await rm(`${configPath}.guard-enable.bak`);
+      await symlink(victim, `${configPath}.guard-enable.bak`);
+      const state2: Record<string, McpServerEntry> = { "fs-mcp": { command: "npx", args: ["fs"] } };
+      await enableGuardAcrossClients({
+        ...makeDeps({ cursor: makeAdapter("cursor", state2) }),
+        getConfigPath: () => configPath,
+      });
+      expect(await readFile(victim, "utf-8")).toBe("UNTOUCHED");
+
+      // Symlinked configPath must not copy out-of-tree target into a backup.
+      const secret = path.join(dir, "outside-secret.json");
+      const linkConfig = path.join(dir, "linked-config.json");
+      await writeFile(secret, '{"secret":"no-copy"}', "utf-8");
+      await symlink(secret, linkConfig);
+      const state3: Record<string, McpServerEntry> = { "fs-mcp": { command: "npx", args: ["fs"] } };
+      await enableGuardAcrossClients({
+        ...makeDeps({ cursor: makeAdapter("cursor", state3) }),
+        getConfigPath: () => linkConfig,
+      });
+      await expect(readFile(`${linkConfig}.guard-enable.bak`, "utf-8")).rejects.toThrow();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
