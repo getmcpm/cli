@@ -8,6 +8,10 @@ _Add entries here, never under a stamped version_ — a release commit renames t
 heading, and a branch that wrote beneath it merges without conflict straight into a
 published section (it happened to #170).
 
+### Security
+
+- Harden backup snapshots and lockfile writes (`mcpm up`, `mcpm lock`, `mcpm guard enable`/`disable`, and MCP `mcpm_up`) with shared symlink-safe no-follow reads (`O_NOFOLLOW`), exclusive atomic writes (`flag: "wx"`, `0o600`), write-once `.bak` preservation, and `mcpm-lock.yaml` containment/symlink checks.
+
 ## [0.54.10] - 2026-12-10
 
 ### Documentation

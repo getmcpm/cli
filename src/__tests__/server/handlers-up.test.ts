@@ -338,6 +338,27 @@ servers:
     ).rejects.toThrow("within the working directory");
   });
 
+  it("rejects a symlinked or dangling mcpm-lock.yaml pointing outside cwd", async () => {
+    const { symlink, writeFile: wf, mkdtemp: mkd, readFile: rf } = await import("fs/promises");
+    const outsideDir = await mkd(path.join(os.tmpdir(), "mcpm-outside-lock-"));
+    const outsideLock = path.join(outsideDir, "victim-lock.yaml");
+    await wf(outsideLock, "SENTINEL_DO_NOT_OVERWRITE", "utf-8");
+    await wf(path.join(tmpDir, "mcpm.yaml"), REGISTRY_STACK, "utf-8");
+    await symlink(outsideLock, path.join(tmpDir, "mcpm-lock.yaml"));
+
+    await expect(handleMcpUp({}, makeDeps())).rejects.toThrow(/symlink|within the working directory/i);
+    expect(await rf(outsideLock, "utf-8")).toBe("SENTINEL_DO_NOT_OVERWRITE");
+
+    // Also reject a dangling lockfile symlink before runLock writes to it.
+    const { rm: removeFile } = await import("fs/promises");
+    await removeFile(path.join(tmpDir, "mcpm-lock.yaml"));
+    const nonExistentOutside = path.join(outsideDir, "created-lock.yaml");
+    await symlink(nonExistentOutside, path.join(tmpDir, "mcpm-lock.yaml"));
+
+    await expect(handleMcpUp({}, makeDeps())).rejects.toThrow(/symlink/i);
+    await expect(rf(nonExistentOutside, "utf-8")).rejects.toThrow();
+  });
+
   // Happy path: a registry server installs and is categorized as installed.
   it("installs a registry server and reports it under installed", async () => {
     await writeStack(REGISTRY_STACK, REGISTRY_LOCK);

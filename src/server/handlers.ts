@@ -702,35 +702,55 @@ export async function handleMcpUp(
   ) {
     throw new Error("stackFile must be within the working directory");
   }
+  const { lockPathFor } = await import("../stack/paths.js");
+  const lockResolved = lockPathFor(resolved);
+  if (
+    lockResolved !== process.cwd() &&
+    !lockResolved.startsWith(process.cwd() + path.sep)
+  ) {
+    throw new Error("lockFile must be within the working directory");
+  }
   // M3: the lexical check above catches "../" and absolute escapes, but NOT a
-  // symlink that lives inside cwd yet points outside it — the file reader would
-  // follow it (arbitrary out-of-tree read). Resolve the REAL path and re-check.
-  // realpath throws ENOENT when the file does not exist yet; that's fine — handleUp
-  // reports the missing file. A containment failure thrown inside the try is not
-  // an ErrnoException, so the catch re-throws it.
+  // symlink that lives inside cwd yet points outside it — the file reader or
+  // auto-lock writer would follow it (arbitrary out-of-tree read/write). Resolve
+  // the REAL paths and refuse symlinked lockfiles before touching disk.
   {
-    const { realpath } = await import("node:fs/promises");
+    const { lstat, realpath } = await import("node:fs/promises");
+    const realCwd = await realpath(process.cwd());
+    const assertContained = async (target: string, label: string): Promise<void> => {
+      try {
+        const realTarget = await realpath(target);
+        if (realTarget !== realCwd && !realTarget.startsWith(realCwd + path.sep)) {
+          throw new Error(`${label} must be within the working directory`);
+        }
+      } catch (err) {
+        // ENOENT (no such file), ELOOP (circular symlink), and ENOTDIR (a path
+        // component is a file) all mean "no real path to contain" — fall through and
+        // let handleUp report the missing/invalid file. Re-throwing them would leak a
+        // raw internal ErrnoException (with stack) to the untrusted caller. The
+        // containment Error thrown just above has no `.code`, so it still propagates.
+        const code = (err as NodeJS.ErrnoException).code ?? "";
+        if (!["ENOENT", "ELOOP", "ENOTDIR"].includes(code)) throw err;
+      }
+    };
+    await assertContained(resolved, "stackFile");
+    if (resolved !== process.cwd()) {
+      await assertContained(path.dirname(resolved), "stackFile");
+    }
+    await assertContained(lockResolved, "lockFile");
     try {
-      const [realStack, realCwd] = await Promise.all([
-        realpath(resolved),
-        realpath(process.cwd()),
-      ]);
-      if (realStack !== realCwd && !realStack.startsWith(realCwd + path.sep)) {
-        throw new Error("stackFile must be within the working directory");
+      const lockStat = await lstat(lockResolved);
+      if (lockStat.isSymbolicLink()) {
+        throw new Error("lockFile must not be a symlink");
       }
     } catch (err) {
-      // ENOENT (no such file), ELOOP (circular symlink), and ENOTDIR (a path
-      // component is a file) all mean "no real path to contain" — fall through and
-      // let handleUp report the missing/invalid file. Re-throwing them would leak a
-      // raw internal ErrnoException (with stack) to the untrusted caller. The
-      // containment Error thrown just above has no `.code`, so it still propagates.
       const code = (err as NodeJS.ErrnoException).code ?? "";
-      if (!["ENOENT", "ELOOP", "ENOTDIR"].includes(code)) throw err;
+      if (!["ENOENT", "ENOTDIR"].includes(code)) throw err;
     }
   }
 
   const { handleUp } = await import("../commands/up.js");
-  const { writeFile } = await import("fs/promises");
+  const { writeFileAtomic } = await import("../utils/fs.js");
   const { handleLock } = await import("../commands/lock.js");
   const { RegistryClient } = await import("../registry/client.js");
   const { scanTier1: st1 } = await import("../scanner/tier1.js");
@@ -785,7 +805,7 @@ export async function handleMcpUp(
               scanTier2: (name) => st2(name),
               computeTrustScore: cts,
               writeLockFile: (path, content) =>
-                writeFile(path, content, { encoding: "utf-8", mode: 0o600 }),
+                writeFileAtomic(path, content, "lock file"),
               fetchNpmIntegrity: _fetchNpmIntegrity,
               fetchNpmProvenance: (id, ver, sri) => _fetchNpmProvenance(id, ver, { integritySri: sri }),
               output: (text) => outputLines.push(text),

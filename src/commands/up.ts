@@ -574,18 +574,21 @@ async function backupConfigs(
   clients: readonly ClientId[],
   deps: Pick<UpDeps, "getAdapter" | "getPath">
 ): Promise<void> {
-  const { readFile, writeFile } = await import("fs/promises");
+  const { writeFile } = await import("fs/promises");
+  const { readRegularFileNoFollow } = await import("../utils/fs.js");
   for (const clientId of clients) {
     try {
-      const adapter = deps.getAdapter(clientId);
+      deps.getAdapter(clientId);
       const configPath = deps.getPath(clientId);
-      const content = await readFile(configPath, "utf-8");
+      const content = await readRegularFileNoFollow(configPath);
+      if (content === null) continue;
       await writeFile(`${configPath}.bak`, content, {
         encoding: "utf-8",
         mode: 0o600,
+        flag: "wx",
       });
     } catch {
-      // Config may not exist yet — skip backup
+      // Config may not exist yet, or .bak already exists (write-once) — skip backup
     }
   }
 }
@@ -1396,7 +1399,7 @@ export function registerUpCommand(program: Command): void {
               computeTrustScore: _computeTrustScore,
               now: () => Date.now(),
               runLock: async (stackFile) => {
-                const { writeFile } = await import("fs/promises");
+                const { writeFileAtomic } = await import("../utils/fs.js");
                 await handleLock(
                   { stackFile },
                   {
@@ -1408,7 +1411,7 @@ export function registerUpCommand(program: Command): void {
                     computeTrustScore: _computeTrustScore,
                     now: () => Date.now(),
                     writeLockFile: (path, content) =>
-                      writeFile(path, content, { encoding: "utf-8", mode: 0o600 }),
+                      writeFileAtomic(path, content, "lock file"),
                     fetchNpmIntegrity: _fetchNpmIntegrity,
                     // F8/B3: auto-lock must record the crypto-`verified` provenance
                     // baseline too, or the verify-time gate is vacuous for up-locked repos.
