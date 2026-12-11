@@ -8,6 +8,10 @@ _Add entries here, never under a stamped version_ — a release commit renames t
 heading, and a branch that wrote beneath it merges without conflict straight into a
 published section (it happened to #170).
 
+### Fixed
+
+- Preserve concurrent `mcpm guard mute`, `unmute`, and `pause` edits by locking the policy read and write together.
+
 ## [0.54.10] - 2026-12-10
 
 ### Documentation
