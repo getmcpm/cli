@@ -4,10 +4,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libatk-bridge2.0-0 libxkbcommon0 libdrm2 fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-# These are the existing protocol manifest/lock with only the explicit candidate file overlay.
+# The prepared manifest and frozen lock already contain the candidate overlay.
 COPY package.json package-lock.json candidate.tgz candidate.json inputs.json ./
-RUN npm install --package-lock-only --ignore-scripts --no-audit --no-fund \
-    && npm ci --ignore-scripts --no-audit --no-fund && npm cache clean --force
+RUN npm ci --ignore-scripts --no-audit --no-fund && npm cache clean --force
 COPY vscode /opt/vscode
 COPY run.mjs check.mjs extension.cjs ./
 RUN mkdir /evidence && chown 1000:1000 /evidence

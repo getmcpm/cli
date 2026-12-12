@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
+import { callFixtureFunction, clickFixtureDialog } from './vscode-cdp.mjs';
 
 export function consentButton(dialog, intent) {
   if (/sign.?in|account|oauth|authentication|global auto approve/i.test(dialog.text)) return;
@@ -38,11 +39,12 @@ export async function consentDialogs(work, log, signal, diagnostic = {}) {
         ws.addEventListener('error', () => { clearTimeout(timer); reject(Error('consent UI connection failed')); }, { once: true });
       });
       let serial = 0;
-      const evaluate = expression => new Promise((resolve, reject) => {
+      const request = (method, params) => new Promise((resolve, reject) => {
         const id = ++serial, timer = setTimeout(() => { ws.removeEventListener('message', listener); reject(Error('consent UI evaluation deadline')); }, 2000);
-        const listener = e => { const r = JSON.parse(e.data); if (r.id !== id) return; clearTimeout(timer); ws.removeEventListener('message', listener); if (r.result?.exceptionDetails) reject(Error('consent UI evaluation failed')); else resolve(r.result?.result?.value); };
-        ws.addEventListener('message', listener); ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }));
+        const listener = e => { const r = JSON.parse(e.data); if (r.id !== id) return; clearTimeout(timer); ws.removeEventListener('message', listener); if (r.result?.exceptionDetails) reject(Error('consent UI evaluation failed')); else resolve(r.result?.result); };
+        ws.addEventListener('message', listener); ws.send(JSON.stringify({ id, method, params }));
       });
+      const evaluate = async expression => (await request('Runtime.evaluate', { expression, returnByValue: true }))?.value;
       diagnostic.screen = await evaluate("document.body.innerText.slice(0, 32768)");
       diagnostic.quickInputs = await evaluate(`Array.from(document.querySelectorAll('.quick-input-widget')).filter(w=>w.offsetWidth>0).map(w=>({
         inputs:Array.from(w.querySelectorAll('input')).map(i=>({placeholder:i.placeholder,type:i.type})),
@@ -57,12 +59,12 @@ export async function consentDialogs(work, log, signal, diagnostic = {}) {
         if (intent.action === 'cancel') {
           for (const type of ['keyDown', 'keyUp']) ws.send(JSON.stringify({ id: ++serial, method: 'Input.dispatchKeyEvent', params: { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 } }));
         } else {
-          assert.equal(await evaluate(`(()=>{const d=Array.from(document.querySelectorAll('.monaco-dialog-box')).find(d=>d.innerText===${JSON.stringify(dialog.text)});const b=d&&Array.from(d.querySelectorAll('.monaco-button')).find(b=>b.innerText===${JSON.stringify(button)});if(!b||b.getAttribute('aria-disabled')==='true')return false;b.click();return true;})()`), true);
+          assert.equal(await clickFixtureDialog(request, dialog.text, button), true);
         }
         log.push({ ...intent, dialog, button: intent.action === 'cancel' ? 'Escape' : button, callsBeforeDecision: calls.length }); handled.add(intent.text);
       }
       if (intent.action === 'always') {
-        const selected = await evaluate(`(${fixtureGrantTarget.toString()})(${JSON.stringify(intent.tool)})`);
+        const selected = await callFixtureFunction(request, fixtureGrantTarget, intent.tool);
         if (selected?.point && (selected.state === 'expand' ? !expanded.has(intent.text) : !grants.has(intent.text))) {
           for (const type of ['mousePressed', 'mouseReleased']) ws.send(JSON.stringify({ id: ++serial, method: 'Input.dispatchMouseEvent', params: { type, ...selected.point, button: 'left', clickCount: 1 } }));
           if (selected.state === 'expand') expanded.add(intent.text);

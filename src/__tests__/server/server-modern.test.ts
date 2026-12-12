@@ -22,6 +22,7 @@ async function connect(status = "active") {
     getAdapter: vi.fn(), getConfigPath: vi.fn(), addToStore: vi.fn(), removeFromStore: vi.fn(),
   };
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  const requests = vi.spyOn(clientTransport, "send");
   const messages: Array<{ result?: Record<string, unknown> }> = [];
   const send = serverTransport.send.bind(serverTransport);
   serverTransport.send = async message => { messages.push(message as typeof messages[number]); await send(message); };
@@ -33,7 +34,7 @@ async function connect(status = "active") {
   const client = new Client({ name: "modern-test", version: "1" }, { versionNegotiation: { mode: { pin: "2026-07-28" } } });
   closers.push(async () => { await client.close(); await handle.close(); });
   await client.connect(clientTransport);
-  return { client, deps, messages };
+  return { client, deps, messages, requests };
 }
 
 describe("modern MCP server wire contract", () => {
@@ -44,6 +45,15 @@ describe("modern MCP server wire contract", () => {
     expect(first.tools.map(t => t.name)).toEqual(TOOL_DEFINITIONS.map(t => t.name));
     expect(second.tools).toEqual(first.tools);
     expect(first.tools.every(t => t.inputSchema.additionalProperties === false)).toBe(true);
+  });
+
+  it("omits trace context and baggage on the default connection", async () => {
+    const { client, requests, messages } = await connect();
+    await client.callTool({ name: "mcpm_search", arguments: { query: "example" } });
+    const sent = requests.mock.calls.map(([message]) => message);
+    expect(sent.some(message => "method" in message && message.method === "tools/call")).toBe(true);
+    expect(messages.some(message => message.result?.structuredContent)).toBe(true);
+    expect(JSON.stringify([...sent, ...messages])).not.toMatch(/"(traceparent|tracestate|baggage)":/i);
   });
 
   it.each(["mcpm_search", "mcpm_install"])("rejects extra arguments before invoking %s", async name => {

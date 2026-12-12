@@ -1,9 +1,6 @@
 # Vision — what mcpm is becoming
 
-> **Historical strategy/design snapshot.** Dates, delivery tables, estimates and
-> market claims below retain their original context. Current selected work is
-> [BACKLOG](BACKLOG.md); current behavior is [CONTRACTS](CONTRACTS.md) and
-> [GUARD](GUARD.md). Old proposals and release sequences are not current authorization.
+> Historical proposal. See the [active backlog](BACKLOG.md) and [current contracts](CONTRACTS.md).
 
 > **Delivery checkpoint, 2026-11-05:** this strategy retains its dated planning
 > assumptions. Current runtime release is v0.49.0; see [CHANGELOG](../CHANGELOG.md).

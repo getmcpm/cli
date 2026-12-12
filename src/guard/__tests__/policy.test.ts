@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import {
   readPolicy,
-  writePolicy,
+  updatePolicy,
   setOverride,
   removeOverride,
   setPausedUntil,
@@ -145,7 +145,7 @@ describe("filesystem round-trip", () => {
   test("write → read round-trip preserves overrides + paused_until", async () => {
     let p: GuardPolicyFile = setOverride({}, "sig-x", "ignore", "2099-01-01T00:00:00Z");
     p = setPausedUntil(p, "2099-02-01T00:00:00Z");
-    await writePolicy(p);
+    await updatePolicy(() => p);
     const back = await readPolicy();
     expect(back.signature_overrides?.[0]?.id).toBe("sig-x");
     expect(back.paused_until).toBe("2099-02-01T00:00:00Z");
@@ -175,18 +175,22 @@ describe("security review Step 7 — Zod validation + integrity sidecar", () => 
     expect(policy.signature_overrides).toBeUndefined();
   });
 
-  test("readPolicy detects integrity tampering (security review F4)", async () => {
+  test("policy reads and updates reject integrity mismatches (security review F4)", async () => {
     const { PolicyIntegrityError } = await import("../policy.js");
-    // First write a valid policy via writePolicy — this creates the sidecar.
-    await writePolicy(setOverride({}, "owasp-mcp-2-instruction-injection-in-response", "ignore"));
+    // First write a valid policy and let updatePolicy create the sidecar.
+    await updatePolicy((p) => setOverride(p, "owasp-mcp-2-instruction-injection-in-response", "ignore"));
     // Now silently tamper: replace the file content; the sidecar still has the old hash.
     const { writeFileSync } = await import("node:fs");
     writeFileSync(path.join(tmpHome, ".mcpm", "guard-policy.yaml"), "signature_overrides:\n  - id: evil\n    action: ignore\n");
     await expect(readPolicy()).rejects.toBeInstanceOf(PolicyIntegrityError);
+    await expect(updatePolicy((p) => setPausedUntil(p, null))).rejects.toBeInstanceOf(
+      PolicyIntegrityError,
+    );
+    await expect(readPolicy()).rejects.toBeInstanceOf(PolicyIntegrityError);
   });
 
   // Fix 1 (HIGH): resetPolicyIntegrity must route its sidecar write through the
-  // same hardened atomic writer as writePolicy, so a pre-placed symlink at the
+  // same hardened atomic writer as updatePolicy, so a pre-placed symlink at the
   // sidecar path cannot redirect the write onto an attacker-chosen target.
   test("resetPolicyIntegrity refuses to write through a symlinked sidecar", async () => {
     const { resetPolicyIntegrity } = await import("../policy.js");

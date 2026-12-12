@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import './plugin-lifecycle-self-check.mjs';
 import '../hook-confine/self-check.mjs';
-import { checkReport as checkVSCodeScopeReport, caseIds as vscodeScopeCases, fixtureFiles as vscodeScopeFiles, nativeFiles as vscodeNativeFiles, cliEnvironment as vscodeScopeEnv, sourceIdentities as vscodeScopeSources } from '../scope-vscode/check.mjs';
+import { assertScopeLockBinding, checkReport as checkVSCodeScopeReport, caseIds as vscodeScopeCases, fixtureFiles as vscodeScopeFiles, nativeFiles as vscodeNativeFiles, cliEnvironment as vscodeScopeEnv, sourceIdentities as vscodeScopeSources } from '../scope-vscode/check.mjs';
 import assert from 'node:assert/strict';
 import { fixtureMetadata, serverName } from './fixture-registry.mjs';
 import { assertEcho, assertNativeWire, assertGuestBoundary, assertConsentObservation, assertTrustObservation, trustCases, checkPayload, cliArtifact, evidenceFiles, validateReport } from './checks.mjs';
@@ -21,6 +21,44 @@ import { TerminalScreen } from './terminal.mjs';
 import { claudeConsent, claudeStartup, interactiveClaude, terminalChoices } from './consent-claude.mjs';
 import { vscodeTrustButton } from './trust-vscode.mjs';
 import { claudeProjectTrust, interactiveClaudeTrust } from './trust-claude.mjs';
+import { clickFixtureDialog } from './vscode-cdp.mjs';
+
+test('VS Code scope requires the exact prepared npm lock', () => {
+  const prepared = 'a'.repeat(64);
+  const inputs = { helpers: { 'package-lock.json': prepared } };
+  assert.doesNotThrow(() => assertScopeLockBinding(inputs, prepared));
+  assert.throws(() => assertScopeLockBinding(inputs, 'b'.repeat(64)), /prepared npm lock/);
+  assert.throws(() => assertScopeLockBinding({ helpers: {} }, prepared), /prepared npm lock/);
+});
+
+test('VS Code dialog text and button labels stay separate from renderer code', async () => {
+  const text = 'fixture "quoted"\nsecond line';
+  const label = 'Allow \\ "once"';
+  const calls = [];
+  let clicks = 0;
+  let disabled = false;
+  const button = { innerText: label, getAttribute: () => disabled ? 'true' : null, click: () => { clicks++; } };
+  const document = { querySelectorAll: () => [{ innerText: text, querySelectorAll: () => [button] }] };
+  const request = async (method, params) => {
+    calls.push({ method, params });
+    if (method === 'Runtime.evaluate') return { objectId: 'fixture-global' };
+    const invoke = runInNewContext(`(${params.functionDeclaration})`, { document });
+    return { value: invoke(...params.arguments.map(argument => argument.value)) };
+  };
+
+  assert.equal(await clickFixtureDialog(request, text, label, true), true);
+  disabled = true;
+  assert.equal(await clickFixtureDialog(request, text, label, true), false);
+  assert.equal(await clickFixtureDialog(request, text + ' changed', label, true), false);
+  assert.equal(clicks, 1);
+  assert.deepEqual(calls.slice(0, 2).map(call => call.method), ['Runtime.evaluate', 'Runtime.callFunctionOn']);
+  assert.deepEqual(calls[0].params, { expression: 'globalThis' });
+  const { params } = calls[1];
+  assert.equal(params.objectId, 'fixture-global');
+  assert.equal(params.returnByValue, true);
+  assert.deepEqual(params.arguments, [{ value: text }, { value: label }, { value: true }]);
+  assert.equal(calls[5].params.functionDeclaration, params.functionDeclaration);
+});
 
 // Authored unit projection only; native proof must come from the manual offline run.
 function vscodeScopeProjection() {

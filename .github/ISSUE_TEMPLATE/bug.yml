@@ -19,7 +19,7 @@ body:
       placeholder: |
         mcpm doctor --report (redacted — no server names or args)
         mcpm:            0.19.0
-        node:            v22.0.0
+        node:            v24.15.0
         os:              darwin arm64 24.5.0
         ...
     validations:

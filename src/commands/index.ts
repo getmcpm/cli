@@ -84,7 +84,7 @@ export { registerReviewArtifactsCommand } from "./review-artifacts.js";
 export { registerWhyCommand, handleWhy } from "./why.js";
 export type { WhyDeps, WhyOptions } from "./why.js";
 
-export function registerCommands(program: Command): void {
+export function registerCommands(program: Command, guardDisconnect?: AbortSignal): void {
   registerSearch(program);
   registerInstallCommand(program);
   registerInfo(program);
@@ -108,7 +108,7 @@ export function registerCommands(program: Command): void {
   registerSyncCommand(program);
   registerOutdatedCommand(program);
   registerPublishCommand(program);
-  registerGuardCommand(program);
+  registerGuardCommand(program, guardDisconnect);
   registerSecretsCommand(program);
   registerWhyCommand(program);
   registerScopeCommand(program);

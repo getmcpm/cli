@@ -55,7 +55,7 @@
     "url": "https://github.com/getmcpm/cli"
   },
   "engines": {
-    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+    "node": "^24.15.0 || >=26.0.0"
   },
   "pnpm": {
     "overrides": {
@@ -73,7 +73,7 @@
   "dependencies": {
     "@inquirer/prompts": "^8.8.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@modelcontextprotocol/server": "^2.4.0",
+    "@modelcontextprotocol/server": "^2.5.0",
     "@sigstore/bundle": "^5.0.0",
     "@sigstore/protobuf-specs": "^0.5.2",
     "@sigstore/verify": "^4.1.2",
@@ -90,8 +90,8 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "^2.4.0",
-    "@types/node": "^22.20.3",
+    "@modelcontextprotocol/client": "^2.5.0",
+    "@types/node": "^24.19.4",
     "@types/semver": "^7.8.0",
     "@vitest/coverage-v8": "^5.0.1",
     "fast-check": "^4.10.2",

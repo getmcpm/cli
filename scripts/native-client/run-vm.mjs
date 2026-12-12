@@ -48,7 +48,7 @@ const stage = `${output}/stage`; await mkdir(stage);
 // Whitelist public artifacts; never archive a checkout, home or host profile.
 for (const file of ['package.json', 'package-lock.json', 'pins.json', 'node.tar.gz', 'vscode.zip', ...(candidate ? ['candidate.tgz'] : [])]) await copyFile(`${payload}/${file}`, `${stage}/${file}`);
 await cp(`${payload}/node_modules`, `${stage}/node_modules`, { recursive: true, verbatimSymlinks: true });
-for (const file of ['doctor-peer.mjs', 'peer.mjs', 'launcher.mjs', 'fixture-registry.mjs', 'checks.mjs', 'gateway.mjs', 'approval.mjs', 'consent-vscode.mjs', 'consent-claude.mjs', 'trust-vscode.mjs', 'trust-claude.mjs', 'terminal.mjs', 'pty.tcl', 'run-guest.mjs']) await copyFile(`${here}/${file}`, `${stage}/${file}`);
+for (const file of ['doctor-peer.mjs', 'peer.mjs', 'launcher.mjs', 'fixture-registry.mjs', 'checks.mjs', 'gateway.mjs', 'approval.mjs', 'vscode-cdp.mjs', 'consent-vscode.mjs', 'consent-claude.mjs', 'trust-vscode.mjs', 'trust-claude.mjs', 'terminal.mjs', 'pty.tcl', 'run-guest.mjs']) await copyFile(`${here}/${file}`, `${stage}/${file}`);
 await cp(`${here}/vscode-extension`, `${stage}/vscode-extension`, { recursive: true });
 await copyFile(`${repo}/src/guard/__tests__/fixtures/mcptox/warn/quoted-attack-phrase-near-non-rgi-flag.json`, `${stage}/warn.json`);
 const archive = `${output}/payload.tar`;
