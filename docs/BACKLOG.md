@@ -274,10 +274,10 @@ or universal containment claim. [Hook kinds and lifecycle](https://code.claude.c
   fixed concurrent CLI mute, unmute and pause edits on main after v0.54.10.
   [PR #409](https://github.com/getmcpm/cli/pull/409) separately hardened snapshot
   and lockfile writes and MCP `mcpm_up` workspace handling. Neither closes project
-  transactions. The final-reply and reader-disconnect case is under
-  [review](https://github.com/getmcpm/cli/pull/411). Keep it separate from the
-  ordinary relay exchange above. Reproduce remaining pin and confinement cases
-  individually before scheduling fixes.
+  transactions. [PR #411](https://github.com/getmcpm/cli/pull/411) fixed the
+  final-reply and reader-disconnect case on main. The fix remains unreleased
+  and is separate from the ordinary relay exchange above. Reproduce
+  remaining pin and confinement cases individually before scheduling fixes.
 - `#142`: the [extension index](https://modelcontextprotocol.io/extensions/overview)
   lists Skills and Server Cards as Beta. The [Skills working group](https://github.com/modelcontextprotocol/ext-skills/blob/c040fe23ec084fbb540390f994a50c8c75e72f7b/README.md)
   distinguishes a Final proposal from a Beta extension. The [Server Cards repository](https://github.com/modelcontextprotocol/ext-server-card/blob/28db12c9b4a379489d46e49bf1bd4a991f05c9b7/README.md)
