@@ -18,6 +18,12 @@ the intersection of every runtime dependency's own `engines`, not a preference â
 `src/__tests__/engines-invariant.test.ts` fails the build if `package.json` promises
 a Node a dependency does not support.
 
+The [CI build matrix](.github/workflows/ci.yml) requests Node 24 and 26.
+With the default [`check-latest: false`](https://github.com/actions/setup-node/blob/8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce/docs/advanced-usage.md),
+`setup-node` can reuse a matching version from the runner cache. Check the
+Node version in each job's setup log before claiming coverage of a specific
+security patch or the minimum supported version.
+
 ```
 pnpm install --frozen-lockfile
 pnpm run typecheck      # tsc --noEmit + tooling configs (this is also `lint`)
