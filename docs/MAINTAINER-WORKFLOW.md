@@ -1,19 +1,25 @@
 # Maintainer workflow and context
 
-## Current checkpoint — 2026-12-09
+## Current checkpoint — 2026-12-12
 
-[**v0.54.9**](https://github.com/getmcpm/cli/releases/tag/v0.54.9) is the
-latest published CLI release. It ships terminal escape sanitization across
+[**v0.54.10**](https://github.com/getmcpm/cli/releases/tag/v0.54.10) was the
+latest published CLI at this checkpoint. It updated
+[documentation](../CHANGELOG.md#05410---2026-12-10) without changing runtime
+source. The [publish workflow](https://github.com/getmcpm/cli/actions/runs/48534466754)
+passed at commit `34959add390de6756f7bec58e99ebc9e88d0a0f4` (annotated
+tag `52c2c3dee7cbd0a07f54b6516900125ec0da5a4e`).
+[npm](https://www.npmjs.com/package/@getmcpm/cli/v/0.54.10) and the
+[MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.getmcpm%2Fcli/versions/0.54.10)
+both reported `0.54.10` as latest.
+
+[**v0.54.9**](https://github.com/getmcpm/cli/releases/tag/v0.54.9) shipped terminal escape sanitization across
 human output in `diff`, `update`, and `why` (`#405`), Node 22 deprecation with
 `engines.node: "^24.15.0 || >=26.0.0"` (`#404`), and source release invariant
 checks (`#402`). The
 [publish workflow](https://github.com/getmcpm/cli/actions/runs/48219483716)
 passed at tagged commit `fe339727443cba7cf7d576901fa80f45ea377b3d` (annotated
-tag `be72ff1012593e553a196ec78564486970b26f98`), and both
-[npm `@getmcpm/cli@0.54.9`](https://www.npmjs.com/package/@getmcpm/cli/v/0.54.9)
-and the
-[MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.getmcpm%2Fcli/versions/0.54.9)
-serve `0.54.9` as `latest` (see [the changelog](../CHANGELOG.md#0549---2026-12-09)).
+tag `be72ff1012593e553a196ec78564486970b26f98`).
+See [the changelog](../CHANGELOG.md#0549---2026-12-09).
 
 The prior [**v0.54.8**](https://github.com/getmcpm/cli/releases/tag/v0.54.8)
 release (`887317bf8d186e81804f41b586bebc2f9a1298da`) has aligned companion
@@ -22,7 +28,8 @@ baselines in [Playground #48](https://github.com/getmcpm/guard-playground/pull/4
 reports `v0.54.8`) and
 [Guardbench #35](https://github.com/getmcpm/mcp-guardbench/pull/35) (57/57
 cases, 86.49% recall, zero false positives, and 50 of 57 exact actions).
-Companion synchronization for `v0.54.9` is pending.
+The committed companion baselines still cover `v0.54.8`. Neither `v0.54.9` nor
+`v0.54.10` has a newer Playground pin or a committed Guardbench receipt.
 
 Earlier in the `0.54` line, `v0.54.6` shipped `mcpm export --preflight` (`#378`)
 and `mcpm scope --client codex` (`#379`). The bounded `#131`/`#149` report

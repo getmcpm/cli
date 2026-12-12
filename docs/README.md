@@ -32,7 +32,8 @@
 Measurements belong to their named archives, inputs and hosts; consult each
 record's current reproduction instructions and retained historical limits.
 
-- [Latest release: v0.54.9](../CHANGELOG.md#0549---2026-12-09),
+- [Latest GitHub release](https://github.com/getmcpm/cli/releases/latest),
+  [v0.54.10 documentation update](../CHANGELOG.md#05410---2026-12-10),
   [all release notes](../CHANGELOG.md) and
   [GitHub releases](https://github.com/getmcpm/cli/releases).
 - Dated release verification records:
