@@ -45,6 +45,7 @@ import { resolveEnvPlaceholders } from "../store/keychain.js";
 import type { InspectFinding, InspectResult, Severity } from "./types.js";
 
 export interface RunInnerArgs {
+  readonly disconnect?: AbortSignal;
   readonly serverName: string;
   readonly command: string;
   readonly args: readonly string[];
@@ -634,12 +635,18 @@ export async function runInner(parsed: RunInnerArgs): Promise<number> {
     persist(confineGuardEvent(confineDecision.event, confineDecision.reason, "warn", "high"));
   }
 
+  // A startup diagnostic can hit a closed stderr before a child exists.
+  if (parsed.disconnect?.aborted) {
+    await eventsPersisted;
+    return 1;
+  }
   const handle = startRelay({
     command: spawnCommand,
     args: spawnArgs,
     env: childEnv,
     parentIn: process.stdin,
     parentOut: process.stdout,
+    disconnect: parsed.disconnect,
     onChildExit: (code) => { process.exitCode = code; },
     inspectChildResponse: inspectChild,
     inspectParentRequest: inspectParent,

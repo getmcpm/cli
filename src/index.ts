@@ -10,12 +10,13 @@ process.on("warning", (w) => {
 // 'error' event. With no listener that is an unhandled 'error' — Node prints a
 // 29-line stack and exits 1, so a routine shell idiom looked like an mcpm crash.
 // EPIPE means "nobody is reading any more", which is a normal end, not a failure:
-// exit 0 quietly. Once guard run has recorded the child's status, let it
-// finish pending pin writes and return that status through normal shutdown.
+// exit 0 quietly. Guard run owns shutdown from startup through the last
+// pin commit, even if the pipe breaks before the child has exited.
+const guardDisconnect = new AbortController();
 for (const stream of [process.stdout, process.stderr]) {
   stream.on("error", (err: NodeJS.ErrnoException) => {
     if (err.code === "EPIPE") {
-      if (process.exitCode !== undefined && program.args[0] === "guard" && program.args[1] === "run") return;
+      if (program.args[0] === "guard" && program.args[1] === "run") return guardDisconnect.abort();
       process.exit(0);
     }
     throw err;
@@ -32,7 +33,7 @@ program
   .description("MCP package manager — search, install, and audit MCP servers")
   .version(__PKG_VERSION__);
 
-registerCommands(program);
+registerCommands(program, guardDisconnect.signal);
 
 program.parseAsync(process.argv).catch((error: unknown) => {
   const message = error instanceof Error ? error.message : String(error);

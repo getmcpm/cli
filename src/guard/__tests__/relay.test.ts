@@ -1070,9 +1070,13 @@ describe("fail-closed teardown closes the wrapped server like the SDK client (ba
     const fakeChild = makeFakeChild();
     const parentIn = new PassThrough();
     const parentOut = new PassThrough();
+    const disconnect = new AbortController();
     const events: GuardEvent[] = [];
-    const { exit } = startRelay({ command: "x", args: [], parentIn, parentOut, onEvent: (e) => events.push(e), spawnChild: () => fakeChild });
-    return { fakeChild, parentIn, parentOut, events, exit };
+    const { exit } = startRelay({
+      command: "x", args: [], parentIn, parentOut, disconnect: disconnect.signal,
+      onEvent: (e) => events.push(e), spawnChild: () => fakeChild,
+    });
+    return { fakeChild, parentIn, parentOut, disconnect, events, exit };
   };
   const tick = () => new Promise((r) => setImmediate(r));
 
@@ -1094,6 +1098,21 @@ describe("fail-closed teardown closes the wrapped server like the SDK client (ba
     expect(fakeChild.signals).toEqual(["SIGTERM", "SIGKILL"]);
     expect(parentOut.writableEnded).toBe(false);
     fakeChild.emit("exit", null, "SIGKILL");
+  });
+
+  test("a reader disconnect after stdout EOF bounds shutdown even if the child ignores stdin EOF", async () => {
+    const { fakeChild, disconnect, exit } = setup();
+    fakeChild.stdout.end();
+    await tick();
+    expect(fakeChild.stdin.writableEnded).toBe(false);
+    disconnect.abort();
+    expect(fakeChild.stdin.writableEnded).toBe(true);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(fakeChild.signals).toEqual(["SIGTERM"]);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(fakeChild.signals).toEqual(["SIGTERM", "SIGKILL"]);
+    fakeChild.emit("exit", null, "SIGKILL");
+    expect(await exit).toBe(1);
   });
 
   test("the child's stdout ending normally still never ends parentOut (targetEnd stays a no-op)", async () => {

@@ -20,7 +20,7 @@ async function readAllStdin(): Promise<string> {
   return Buffer.concat(chunks).toString("utf8");
 }
 
-export function registerGuardCommand(program: Command): void {
+export function registerGuardCommand(program: Command, disconnect?: AbortSignal): void {
   const guard = program
     .command("guard")
     .description("Runtime defense for MCP traffic")
@@ -419,6 +419,7 @@ export function registerGuardCommand(program: Command): void {
             : [];
         const { runInner } = await import("../guard/run-inner.js");
         const code = await runInner({
+          disconnect,
           serverName: opts.serverName,
           command,
           args,

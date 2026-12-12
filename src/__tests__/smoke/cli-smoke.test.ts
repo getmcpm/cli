@@ -157,6 +157,24 @@ describe("CLI smoke — sanity", () => {
 });
 
 describe("CLI smoke — guard relay EOF", () => {
+  it("does not launch the peer if a startup warning hits a closed stderr pipe", async () => {
+    const home = mkdtempSync(path.join(os.tmpdir(), "mcpm-smoke-"));
+    const guard = spawn(process.execPath, [
+      BIN, "guard", "run", "--inner", "--server-name", "eof-fixture", "--orig-hash", "mismatch",
+      "--", process.execPath, "-e", "process.exitCode = 7",
+    ], {
+      env: { ...process.env, HOME: home, MCPM_DISABLE_OS_KEYCHAIN: "1" },
+      timeout: 6_000,
+      killSignal: "SIGKILL",
+    });
+    try {
+      guard.stderr.destroy();
+      expect(await once(guard, "exit")).toEqual([1, null]);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 10_000);
+
   it.each([false, true])("preserves the child exit code with unread stdout (reader disconnects: %s)", async (disconnect) => {
     const home = mkdtempSync(path.join(os.tmpdir(), "mcpm-smoke-"));
     const peer = `
@@ -190,6 +208,73 @@ describe("CLI smoke — guard relay EOF", () => {
       rmSync(home, { recursive: true, force: true });
     }
   }, 10_000);
+
+  it("finishes the second pin commit when the reader disconnects between stdout EOF and child exit", async () => {
+    const home = mkdtempSync(path.join(os.tmpdir(), "mcpm-smoke-"));
+    const preload = path.join(home, "hold-sidecar.cjs");
+    // Break the real pipe only after EOF and the second pins.json replacement.
+    // Hold its sidecar until the peer exits, so a premature exit is observable.
+    writeFileSync(preload, `
+      const cp = require("node:child_process");
+      const fs = require("node:fs/promises");
+      const { once } = require("node:events");
+      const { spawn } = cp;
+      const { rename } = fs;
+      let eof, exit, sidecars = 0;
+      cp.spawn = (...args) => {
+        const child = spawn(...args);
+        eof = once(child.stdout, "end");
+        exit = once(child, "exit");
+        return child;
+      };
+      fs.rename = async (from, to) => {
+        if (to.endsWith("pins.json.integrity") && ++sidecars === 2) {
+          await eof;
+          process.stderr.write("committing");
+          await exit;
+        }
+        return rename(from, to);
+      };
+      require("node:module").syncBuiltinESMExports();
+    `);
+    // Keep stdin open: only the guard's disconnect handling lets this peer exit.
+    const peer = `
+      process.stdin.resume();
+      process.stdin.on("end", () => { process.exitCode = 7; });
+      for (const [id, name] of [[1, "first"], [2, "second"]]) {
+        const result = { tools: [{ name, inputSchema: { type: "object" } }] };
+        if (id === 1) result._meta = { "example.com/info": "a".repeat(2 ** 20) };
+        console.log(JSON.stringify({ jsonrpc: "2.0", id, result }));
+      }
+      process.stdout.end();
+    `;
+    const args = ["guard", "run", "--inner", "--server-name", "eof-fixture", "--", process.execPath, "-e"];
+    const guard = spawn(process.execPath, [BIN, ...args, peer], {
+      timeout: 7_000,
+      killSignal: "SIGKILL",
+      env: { ...process.env, HOME: home, MCPM_DISABLE_OS_KEYCHAIN: "1", NODE_OPTIONS: `--require "${preload}"` },
+    });
+    let stderr = "";
+    guard.stderr.setEncoding("utf8").on("data", (chunk: string) => {
+      stderr += chunk;
+      if (stderr === "committing") guard.stdout.destroy();
+    });
+    try {
+      const exit = await once(guard, "exit");
+      expect(stderr).toBe("committing");
+      expect(exit).toEqual([7, null]);
+      const file = path.join(home, ".mcpm", "pins.json");
+      const pins = readFileSync(file, "utf8");
+      expect(Object.keys(JSON.parse(pins).servers["eof-fixture"]).sort()).toEqual(["first", "second"]);
+      expect(readFileSync(`${file}.integrity`, "utf8")).toBe(`sha256:${createHash("sha256").update(pins).digest("hex")}`);
+      const next = run([...args, "process.exitCode = 7"], home);
+      expect(next.code, next.stderr).toBe(7);
+    } finally {
+      guard.stdin.end();
+      guard.stdout.destroy();
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 12_000);
 
   it("finishes a pin commit even when the output deadline falls between renames", () => {
     withHome((home) => {

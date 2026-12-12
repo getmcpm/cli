@@ -202,6 +202,8 @@ export interface RelayOptions {
   readonly env?: NodeJS.ProcessEnv;
   readonly parentIn: Readable;
   readonly parentOut: Writable;
+  /** The CLI's reader disconnected from stdout or stderr. */
+  readonly disconnect?: AbortSignal;
   /** Report the child's status before draining any queued output. */
   readonly onChildExit?: (code: number) => void;
   /** Inspects every message flowing from child → parent. */
@@ -342,7 +344,7 @@ export function startRelay(opts: RelayOptions): RelayHandle {
   // `forwardSignal`: its `!child.killed` guard would skip the SIGKILL.
   let closing = false;
   const closeServer = (): void => {
-    if (closing) return;
+    if (closing || settled) return;
     closing = true;
     child.stdin?.end();
     setTimeout(() => {
@@ -353,6 +355,11 @@ export function startRelay(opts: RelayOptions): RelayHandle {
       }, CLOSE_GRACE_MS).unref();
     }, CLOSE_GRACE_MS).unref();
   };
+
+  // A disconnected reader can precede child exit, even after stdout EOF.
+  // Use the same bounded close and let runInner finish pending pin writes.
+  opts.disconnect?.addEventListener("abort", closeServer, { once: true });
+  void exit.then(() => opts.disconnect?.removeEventListener("abort", closeServer));
 
   wireDirection({
     source: opts.parentIn,
@@ -396,10 +403,13 @@ export function startRelay(opts: RelayOptions): RelayHandle {
     settled = true;
     process.off("SIGTERM", forwardSignal);
     process.off("SIGINT", forwardSignal);
-    opts.onChildExit?.(code ?? 0);
+    // A signal during disconnect teardown supplies no exit code. Don't
+    // report a forced shutdown as success. Preserve normal signal handling.
+    const status = code ?? (opts.disconnect?.aborted ? 1 : 0);
+    opts.onChildExit?.(status);
     const finishOutput = (): void => {
       clearTimeout(outputDeadline);
-      resolveExit(code ?? 0);
+      resolveExit(status);
     };
     // Give EOF, ordered inspection and downstream writes one shared grace
     // period. Keep the timer referenced even if both input pipes have closed.
