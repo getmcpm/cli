@@ -43,27 +43,31 @@ you to expect from upstreams:
   GitHub Actions OIDC identity, without a stored npm token. Releases use
   `pnpm publish --provenance`, producing an npm/Sigstore build attestation that ties
   the published tarball to this repository and the GitHub Actions workflow that built
-  it. Verify it yourself:
+  it. Run the signature audit in the project where you installed the CLI.
+  The second command only locates the attestation for a specific release.
 
   ```
   npm audit signatures            # after installing @getmcpm/cli
-  npm view @getmcpm/cli dist.attestations
+  npm view @getmcpm/cli@0.54.10 dist.attestations
   ```
 
-- **Machine-readable SBOM.** A CycloneDX SBOM (`mcpm.cdx.json`) is generated from the
-  committed `pnpm-lock.yaml`. SBOM generation and keyless signing are best-effort
+- **Machine-readable SBOM.** The release workflow scans the source checkout
+  to generate a CycloneDX SBOM (`mcpm.cdx.json`). SBOM generation and keyless signing are best-effort
   release steps; when successful, the SBOM and `mcpm.cdx.json.sigstore.json` bundle
   are attached to the [GitHub release](https://github.com/getmcpm/cli/releases).
-  This describes the repository lock, not just production package contents.
-  After downloading both assets, verify their workflow identity:
+  The inventory can include fixture and development dependencies. A fresh npm
+  install can resolve different versions within the package's declared ranges.
+  Download both assets from the same release. Set the expected tag independently
+  (v0.54.10 in this example) and check the [exact workflow identity and issuer](https://docs.sigstore.dev/cosign/verifying/verify/).
 
   ```sh
-  cosign verify-blob --bundle mcpm.cdx.json.sigstore.json mcpm.cdx.json \
-    --certificate-identity-regexp '^https://github.com/getmcpm/cli/\.github/workflows/publish\.yml@refs/tags/v' \
+  tag=v0.54.10
+  cosign verify-blob mcpm.cdx.json --bundle mcpm.cdx.json.sigstore.json \
+    --certificate-identity "https://github.com/getmcpm/cli/.github/workflows/publish.yml@refs/tags/${tag}" \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
   ```
 
-  This signature covers the SBOM; npm provenance separately covers the tarball.
+  This signature covers the SBOM. npm provenance separately covers the tarball.
 - **Pinned, reviewed CI.** All GitHub Actions are pinned to full commit SHAs;
   `.github/workflows/` changes require review via `CODEOWNERS`. Dependencies are
   installed from a frozen lockfile and tracked by Dependabot.

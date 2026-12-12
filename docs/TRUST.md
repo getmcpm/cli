@@ -99,19 +99,24 @@ identity changed, it no longer verifies, or it can't be re-checked. This is
 evidence-gated, so a lock with no `verified` baselines (the common case) is unaffected.
 `mcpm up --frozen` runs the same integrity + provenance freeze before installing.
 
-`mcpm lock` also records each npm server's **published provenance identity** (the source
-repo + immutable GitHub repo/owner ids behind the build) and WARNs when it drifts across
-versions — a repo/owner change or a signed→unsigned drop, the shape of a
-hijacked-publish (Postmark) attack.
+`mcpm lock` warns about comparable repository or owner changes across versions
+and a transition from attested to unsigned. Read the [npm provenance snapshot](../src/registry/npm-provenance.ts)
+and its optional verification result separately.
 
-`mcpm lock` and `mcpm why` additionally **cryptographically verify** the provenance
-**offline** — the attestation's Sigstore bundle is checked against a vendored trust root
-(the cryptographic step is offline; fetching npm records still uses the network), and the attested subject digest is bound to the package's
-`dist.integrity`, so a valid attestation for a *different* tarball can't pass. When it
-holds, the record reads `verified`; otherwise `attested` — an *unverified* registry
-record — or `unsigned` (neutral). Report-only, and honest about scope: `verified` means
-the **build identity** is cryptographically attested by the CI's OIDC token — **not**
-that the code is safe (a same-repo CI compromise mints a valid attestation).
+- `status: attested` means mcpm parsed a recognizable attestation. Repository and
+  owner IDs in its payload are claims. A definitive 404 yields `unsigned`.
+  Unrecognized records can be `unsupported`, and a failed lookup can leave no snapshot.
+- With npm integrity data and SLSA v1 provenance, `mcpm lock` and `mcpm why` can
+  [verify the bundle](../src/registry/sigstore-verify.ts) offline after fetching it.
+  `verification.outcome: verified` requires a trusted signature, the GitHub Actions
+  issuer, a certificate subject alternative name (SAN) and a signed subject digest
+  matching every SHA-512 entry in `dist.integrity`. The snapshot still has
+  `status: attested`. Only a successful verification establishes the signer.
+- The first verified snapshot records the certificate identity. A reusable workflow
+  can sign from a different repository. Check the expected publisher and workflow
+  before accepting that baseline. Later [frozen checks](../src/stack/frozen-provenance.ts)
+  compare the recorded signer for the pinned version. Provenance alone cannot
+  establish code safety.
 
 The record checks compare published registry metadata; mcpm does not intercept the
 package bytes that npx/uvx download at launch. See [contracts](CONTRACTS.md) for

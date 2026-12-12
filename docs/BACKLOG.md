@@ -1,4 +1,4 @@
-# Active trust and DevX backlog — 2026-11-19
+# Active trust and DevX backlog — 2026-12-12
 
 This is the current, deliberately selected queue, aligned with the project
 Obsidian backlog. **#IDs are project backlog IDs, not GitHub issue numbers.** It
@@ -270,10 +270,18 @@ or universal containment claim. [Hook kinds and lifecycle](https://code.claude.c
   remain unchanged. This does not close broad audit,
   native/client discovery, installed-byte or project-ownership coverage.
 - `#150`: export preflight shipped in #378 (v0.54.6); #308 fixed earlier named import/export slices. Project ownership and transactional writes remain open.
-- `#112`/`#124`/`#125`/`#126`/`#127`: prior policy/concurrency, EPIPE/EOF, pin-property and
-  confinement hypotheses remain open; reproduce each before assigning scope.
-- `#142`: watch protocol/extension stages and pin revisions; current Skills is Beta.
-  Conflicting Server Card sources remain unresolved, not Stable.
+- `#112`/`#124`/`#125`/`#126`/`#127`: [PR #410](https://github.com/getmcpm/cli/pull/410)
+  fixed concurrent CLI mute, unmute and pause edits on main after v0.54.10.
+  [PR #409](https://github.com/getmcpm/cli/pull/409) separately hardened snapshot
+  and lockfile writes and MCP `mcpm_up` workspace handling. Neither closes project
+  transactions. The final-reply and reader-disconnect case is under
+  [review](https://github.com/getmcpm/cli/pull/411). Keep it separate from the
+  ordinary relay exchange above. Reproduce remaining pin and confinement cases
+  individually before scheduling fixes.
+- `#142`: the [extension index](https://modelcontextprotocol.io/extensions/overview)
+  lists Skills and Server Cards as Beta. The [Skills working group](https://github.com/modelcontextprotocol/ext-skills/blob/c040fe23ec084fbb540390f994a50c8c75e72f7b/README.md)
+  distinguishes a Final proposal from a Beta extension. The [Server Cards repository](https://github.com/modelcontextprotocol/ext-server-card/blob/28db12c9b4a379489d46e49bf1bd4a991f05c9b7/README.md)
+  still says Experimental. Retain the pinned Skills fixtures and defer any Stable claim.
 - E7: remote OAuth metadata diagnostics only after a real support case, with
   opt-in destination, DNS/redirect/size/time boundaries and no credentials/login.
 - Usage-skill behavioral eval: use existing native eval facilities for one concrete
@@ -285,10 +293,17 @@ or universal containment claim. [Hook kinds and lifecycle](https://code.claude.c
   promoting any of them.
 
 
-## Maintenance intake — checked 2026-11-20
+## Maintenance intake — checked 2026-12-12
 
-On November 20, the four CLI harness dependency PRs ([351](https://github.com/getmcpm/cli/pull/351), [352](https://github.com/getmcpm/cli/pull/352), [354](https://github.com/getmcpm/cli/pull/354), [355](https://github.com/getmcpm/cli/pull/355)) and [guard-playground 36](https://github.com/getmcpm/guard-playground/pull/36) were open. Each CLI rollup showed six successes and one neutral result. Both playground checks passed. Review paired changes to the same harness lockfile together and recheck the resulting head after either update.
+The November harness updates ([351](https://github.com/getmcpm/cli/pull/351), [352](https://github.com/getmcpm/cli/pull/352), [354](https://github.com/getmcpm/cli/pull/354), [355](https://github.com/getmcpm/cli/pull/355)),
+[Playground 36](https://github.com/getmcpm/guard-playground/pull/36) and the root
+updates ([331](https://github.com/getmcpm/cli/pull/331), [358](https://github.com/getmcpm/cli/pull/358), [359](https://github.com/getmcpm/cli/pull/359)) merged.
 
-The root dependency PRs ([331](https://github.com/getmcpm/cli/pull/331), [358](https://github.com/getmcpm/cli/pull/358), [359](https://github.com/getmcpm/cli/pull/359)) were open with failing and cancelled checks. Inspect each failure, supported engines and frozen lock overrides before scheduling an update. Treat the ora major separately. [Dependency update guidance](../CONTRIBUTING.md)
+Evaluate the [SDK 2.5.0 changes](https://github.com/modelcontextprotocol/typescript-sdk/releases/tag/v2.5.0)
+across [client](https://github.com/getmcpm/cli/pull/412) and
+[server](https://github.com/getmcpm/cli/pull/413) together. Both proposals
+initially dropped all nine lockfile overrides. Require a [frozen install](../CONTRIBUTING.md),
+default telemetry off and packed direct/guarded checks for both protocol eras,
+including structured and text tool results. Keep the existing fixture pins.
 
 The optional macOS closeout job for CLI PR 357 was cancelled before running a step. GitHub's annotations record that a hosted runner could not be acquired after multiple attempts and cite macOS arm64 capacity constraints. The diagnosis is complete. Revisit scheduling if capacity delays recur. [Check annotations](https://api.github.com/repos/getmcpm/cli/check-runs/132014957578/annotations) · [Workflow run](https://github.com/getmcpm/cli/actions/runs/43463105106)
