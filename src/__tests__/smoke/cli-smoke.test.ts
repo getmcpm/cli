@@ -14,7 +14,8 @@
  */
 
 import { describe, it, expect, beforeAll } from "vitest";
-import { spawnSync, execSync } from "node:child_process";
+import { spawn, spawnSync, execSync } from "node:child_process";
+import { once } from "node:events";
 import { chmodSync, mkdtempSync, rmSync, existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -155,6 +156,33 @@ describe("CLI smoke — sanity", () => {
 });
 
 describe("CLI smoke — guard relay EOF", () => {
+  it("preserves the child exit code when the client keeps stdout open without reading", async () => {
+    const home = mkdtempSync(path.join(os.tmpdir(), "mcpm-smoke-"));
+    const peer = `
+      process.stdout.write(JSON.stringify({
+        jsonrpc: "2.0", id: 1, result: { contents: [{ uri: "file:///example.txt", text: "a".repeat(2 ** 21) }] },
+      }) + "\\n");
+      process.exitCode = 7;
+    `;
+    const guard = spawn(process.execPath, [
+      BIN, "guard", "run", "--inner", "--server-name", "eof-fixture", "--", process.execPath, "-e", peer,
+    ], {
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout: 6_000,
+      killSignal: "SIGKILL",
+      env: { ...process.env, HOME: home, MCPM_DISABLE_OS_KEYCHAIN: "1" },
+    });
+    let stderr = "";
+    guard.stderr.setEncoding("utf8").on("data", (chunk: string) => { stderr += chunk; });
+    try {
+      // Wait for the process and leave its stdout open and unread until it exits.
+      expect(await once(guard, "exit"), stderr).toEqual([7, null]);
+    } finally {
+      guard.stdout.destroy();
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 10_000);
+
   it("delivers a first tools/list reply followed by the last reply and preserves the child exit code", () => {
     withHome((home) => {
       const tools = [{ name: "greet", description: "Returns a greeting", inputSchema: { type: "object" } }];

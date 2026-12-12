@@ -175,14 +175,10 @@ export async function runInner(parsed: RunInnerArgs): Promise<number> {
 
   // #232: the SAME "don't fire-and-forget past process exit" problem as
   // `eventsPersisted`, for pins.json writes. Every capture is tracked: the
-  // handshake (H5 never holds `initialize` for it), every tools/list past the
-  // first, and the #27-held first one too — holding a frame does not keep the
-  // process alive once the client closes its side of the pipe. Chained (not a
-  // bare Promise.all) for the same reason as eventsPersisted: each write
-  // never rejects (inspectForDrift/inspectHandshakeForDrift always resolve —
-  // see their own catch blocks), so chaining just sequences them onto one
-  // awaitable without needing per-call error handling.
+  // handshake (H5 never holds `initialize` for it) and each tools/list. Track
+  // the held write separately so it cannot restart a wait the relay timed out.
   let pinsPersisted: Promise<void> = Promise.resolve();
+  let heldPinWrite: Promise<void> | undefined;
   const trackPinWrite = (write: Promise<unknown>): void => {
     pinsPersisted = pinsPersisted.then(() => write).then(() => undefined);
   };
@@ -440,11 +436,8 @@ export async function runInner(parsed: RunInnerArgs): Promise<number> {
     // the one-shot opportunity (review finding).
     if (neverPinnedThisServer && !firstToolsListPinAwaited && canProducePin) {
       firstToolsListPinAwaited = true;
-      // Holding the frame does not hold the process: a client that closes stdin
-      // before this resolves ends the child, and exit must still wait for it.
-      const held = commitPin();
-      trackPinWrite(held);
-      return held.then(() => result);
+      heldPinWrite = commitPin();
+      return heldPinWrite.then(() => result);
     }
     trackPinWrite(commitPin());
     return result;
@@ -648,6 +641,7 @@ export async function runInner(parsed: RunInnerArgs): Promise<number> {
   // already awaited — otherwise a client that disconnects immediately after
   // its response arrives (the ordinary case: nothing about MCP requires it to
   // keep the pipe open) races the process exit against the write landing.
+  if (!handle.outputTimedOut) await heldPinWrite;
   await pinsPersisted;
   await eventsPersisted;
   return code;

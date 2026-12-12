@@ -219,6 +219,8 @@ export interface RelayOptions {
 export interface RelayHandle {
   readonly child: ChildProcess;
   readonly exit: Promise<number>;
+  /** Whether the output deadline expired before exit settled. */
+  readonly outputTimedOut: boolean;
 }
 
 export interface GuardEvent {
@@ -253,6 +255,7 @@ export function startRelay(opts: RelayOptions): RelayHandle {
   // bytes (none were exchanged), and resolve `exit` nonzero so the guard
   // process exits cleanly. A dead server cannot serve UNGUARDED.
   let settled = false;
+  let outputTimedOut = false;
   let resolveExit!: (code: number) => void;
   const exit = new Promise<number>((resolve) => {
     resolveExit = resolve;
@@ -364,7 +367,7 @@ export function startRelay(opts: RelayOptions): RelayHandle {
   });
 
   const childOutput = child.stdout;
-  const outputDrained = childOutput
+  const output = childOutput
     ? wireDirection({
         source: childOutput,
         target: (bytes) => opts.parentOut.write(bytes),
@@ -378,7 +381,7 @@ export function startRelay(opts: RelayOptions): RelayHandle {
         // back to the SERVER (child.stdin), not the client.
         replyToSource: writeToChild,
       })
-    : Promise.resolve();
+    : undefined;
 
   // Signal forwarding — IDE-originated SIGTERM / SIGINT propagates to child.
   // Use named handlers + explicit removal on exit so repeated startRelay calls
@@ -391,19 +394,38 @@ export function startRelay(opts: RelayOptions): RelayHandle {
     settled = true;
     process.off("SIGTERM", forwardSignal);
     process.off("SIGINT", forwardSignal);
-    // Child exit can precede stdout EOF and the final inspection verdict. A
-    // descendant may also inherit the pipe, so bound the wait for EOF itself.
-    const outputDeadline = setTimeout(() => {
-      if (!childOutput?.readableEnded) childOutput?.destroy();
-    }, CLOSE_GRACE_MS).unref();
-    void outputDrained.then(() => {
+    const finishOutput = (): void => {
       clearTimeout(outputDeadline);
       resolveExit(code ?? 0);
+    };
+    // Give EOF, ordered inspection and downstream writes one shared grace
+    // period. Keep the timer referenced even if both input pipes have closed.
+    const outputDeadline = setTimeout(() => {
+      outputTimedOut = true;
+      output?.stop();
+      childOutput?.destroy();
+      finishOutput();
+    }, CLOSE_GRACE_MS);
+    void (output?.drained ?? Promise.resolve()).then(() => {
+      if (outputTimedOut) return;
+      if (opts.parentOut.writableLength === 0 || !opts.parentOut.writable) {
+        finishOutput();
+        return;
+      }
+      // The callback runs after earlier writes, including writes still queued
+      // behind a client that has paused reading. The deadline stays armed.
+      opts.parentOut.write("", finishOutput);
     });
   });
   /* c8 ignore stop */
 
-  return { child, exit };
+  return {
+    child,
+    exit,
+    get outputTimedOut() {
+      return outputTimedOut;
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -558,7 +580,7 @@ interface DirectionWiring {
   readonly replyToSource: (bytes: string) => void;
 }
 
-function wireDirection(w: DirectionWiring): Promise<void> {
+function wireDirection(w: DirectionWiring): { drained: Promise<void>; stop: () => void } {
   // backlog #103: own the cap explicitly (not the SDK's implicit default) so
   // MAX_BUFFER_BYTES above is the ONE place that decides it.
   const buffer = new ReadBuffer({ maxBufferSize: MAX_BUFFER_BYTES });
@@ -576,6 +598,7 @@ function wireDirection(w: DirectionWiring): Promise<void> {
   });
   const stop = (): void => {
     stopped = true;
+    buffer.clear();
     resolveDrained();
   };
   // A Readable can auto-destroy after normal EOF. That still leaves complete
@@ -747,7 +770,7 @@ function wireDirection(w: DirectionWiring): Promise<void> {
   w.source.on("close", () => {
     if (!ended) stop();
   });
-  return drained;
+  return { drained, stop };
 }
 /* c8 ignore stop */
 

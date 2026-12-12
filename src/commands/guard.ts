@@ -431,10 +431,6 @@ export function registerGuardCommand(program: Command): void {
           confineProfileHash: opts.confineProfileHash,
           confineRequired: opts.confineRequired === true,
         });
-        // The relay can finish with writes still queued on a piped stdout.
-        await new Promise<void>((resolve) => {
-          process.stdout.write("", () => resolve());
-        });
         process.exit(code);
       },
     );
