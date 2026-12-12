@@ -204,6 +204,13 @@ command entries.
 With no installed servers, `mcpm update --json` and `mcpm outdated --json`
 exit 0 and write `[]` to stdout. Plain invocations print `No servers installed.`.
 
+Both commands compare the installed and latest registry **publication** versions.
+If the registry returns an older SemVer version, both commands report a per-server
+`error` and skip it even with `--yes`. Equal precedence (including build metadata changes) needs no
+update. Identical opaque labels are unchanged. Distinct opaque labels still count
+as drift with unknown ordering. Deleted and mismatched listings are ineligible.
+Check each row for errors before treating the inventory as current.
+
 ### `audit --report-json`, schema version 1
 
 The separate opt-in CLI report and new `mcpm_audit_report` tool share the stable

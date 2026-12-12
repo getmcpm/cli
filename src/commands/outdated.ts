@@ -21,7 +21,8 @@
 import { Command } from "commander";
 import chalk from "chalk";
 import ora from "ora";
-import semver from "semver";
+import { checkUpdate, type UpdateCheck } from "./update-check.js";
+import { assertPublication } from "../registry/package-coordinate.js";
 import type { InstalledServer } from "../store/servers.js";
 import type { ServerEntry } from "../registry/types.js";
 import type { Finding } from "../scanner/tier1.js";
@@ -48,7 +49,7 @@ export interface OutdatedDeps {
   output: (text: string) => void;
 }
 
-export interface DriftRow {
+export interface DriftRow extends UpdateCheck {
   name: string;
   installedVersion: string;
   latestVersion: string | null;
@@ -61,8 +62,6 @@ export interface DriftRow {
    * gets the honest verdict alongside instead of in place of it.
    */
   latestLevelLabel: string | null;
-  versionChange: "none" | "patch" | "minor" | "major" | "unknown";
-  error?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -84,6 +83,7 @@ async function checkVersionDrift(
       let entry: ServerEntry;
       try {
         entry = await getServer(s.name);
+        assertPublication(entry, s.name);
       } catch (err) {
         return {
           name: s.name,
@@ -99,13 +99,7 @@ async function checkVersionDrift(
       }
 
       const latest = entry.server.version;
-      // Normalise semver.diff pre* variants to their base type for display
-      const rawDiff = semver.valid(s.version) && semver.valid(latest)
-        ? (semver.diff(s.version, latest) ?? "none")
-        : "unknown";
-      const VALID_CHANGES = new Set(["none", "patch", "minor", "major"]);
-      const stripped = rawDiff.replace(/^pre/, "");
-      const versionChange = (VALID_CHANGES.has(stripped) ? stripped : "unknown") as DriftRow["versionChange"];
+      const check = checkUpdate(s.version, entry);
 
       let findings: Finding[] = [];
       let latestScore: TrustScore;
@@ -125,8 +119,8 @@ async function checkVersionDrift(
           latestTrustScore: null,
           latestLevel: null,
           latestLevelLabel: null,
-          versionChange,
-          error: "Trust assessment failed",
+          versionChange: check.versionChange,
+          error: check.error ?? "Trust assessment failed",
         };
       }
 
@@ -137,7 +131,7 @@ async function checkVersionDrift(
         latestTrustScore: latestScore.score,
         latestLevel: latestScore.level,
         latestLevelLabel: levelLabel(latestScore),
-        versionChange,
+        ...check,
       };
     })
   );
@@ -179,8 +173,7 @@ export async function handleOutdated(
   }
 
   if (outdated.length === 0) {
-    const clean = rows.filter((r) => !r.error);
-    if (clean.length > 0) output(chalk.green("All servers are up to date."));
+    if (errors.length === 0) output(chalk.green("All servers are up to date."));
     return;
   }
 

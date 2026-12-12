@@ -7,8 +7,8 @@
  *
  * Architecture:
  * - "Update" means: re-fetch registry metadata, compare version, update store record.
- * - For npm servers (npx -y package), the actual binary is fetched at runtime —
- *   so update mainly updates the stored version record and re-runs trust assessment.
+ * - Preserve user settings while replacing registry-generated launches, including
+ *   pinned npm package versions.
  * - Registry unavailability is graceful — skip that server with an error note.
  * - All external deps are injectable for hermetic testing.
  */
@@ -27,7 +27,7 @@ import { resolveInstallEntry } from "./install.js";
 import { stdoutOutput } from "../utils/output.js";
 import { sanitizeForTerminal } from "../guard/sanitize.js";
 import { describeRegistryError } from "../registry/errors.js";
-import { assessServerStatus } from "../scanner/registry-status.js";
+import { checkUpdate, type UpdateCheck } from "./update-check.js";
 import { isWrapped, unwrapEntry, rewrapEntry, assertUnambiguousWrap, classifyWrap } from "../guard/wrap.js";
 import { assertPublication } from "../registry/package-coordinate.js";
 
@@ -53,12 +53,12 @@ export interface UpdateDeps {
   output: (text: string) => void;
 }
 
-interface UpdateResult {
+interface UpdateResult extends UpdateCheck {
   name: string;
+  entry?: ServerEntry;
   oldVersion: string;
   newVersion: string;
   updated: boolean;
-  error?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -235,8 +235,7 @@ export async function handleUpdate(
     })
   );
 
-  // Build the entry map and initial results list from fetch outcomes
-  const entryMap = new Map<string, ServerEntry>();
+  // Keep each eligibility decision paired with the exact publication checked.
   const results: UpdateResult[] = fetchResults.map((outcome) => {
     if (outcome.kind === "error") {
       return {
@@ -244,31 +243,25 @@ export async function handleUpdate(
         oldVersion: outcome.installed.version,
         newVersion: outcome.installed.version,
         updated: false,
+        versionChange: "unknown",
         error: outcome.error,
       };
     }
     const { installed, entry } = outcome;
-    const status = assessServerStatus(entry);
-    if (status.blocks) {
-      return {
-        name: installed.name, oldVersion: installed.version, newVersion: entry.server.version, updated: false,
-        error: `Deleted from the MCP registry${status.statusMessage ? ` (${sanitizeForTerminal(status.statusMessage)})` : ""}; update refused`,
-      };
-    }
-    entryMap.set(installed.name, entry);
     return {
       name: installed.name,
+      entry,
       oldVersion: installed.version,
       newVersion: entry.server.version,
       updated: false,
-      error: undefined,
+      ...checkUpdate(installed.version, entry),
     };
   });
 
   spinner.stop();
 
   // Filter to those with updates available
-  const withUpdates = results.filter((r) => r.newVersion !== r.oldVersion && !r.error);
+  const withUpdates = results.filter((r) => r.versionChange !== "none" && !r.error);
 
   const isJson = options.json === true;
 
@@ -281,8 +274,7 @@ export async function handleUpdate(
 
   if (withUpdates.length === 0) {
     if (!isJson) {
-      // Show up-to-date message unless all were errors
-      if (results.filter((r) => !r.error).length > 0) {
+      if (results.every((r) => !r.error)) {
         output(chalk.green("All servers are up to date."));
       }
     } else {
@@ -356,7 +348,7 @@ export async function handleUpdate(
   const writtenPairs = new Set<string>();
 
   for (const r of withUpdates) {
-    const entry = entryMap.get(r.name);
+    const entry = r.entry;
 
     if (!entry) continue;
 

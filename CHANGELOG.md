@@ -14,6 +14,7 @@ published section (it happened to #170).
 
 ### Fixed
 
+- Keep `mcpm update` and `mcpm outdated` from offering older or equivalent SemVer publications. Skip deleted or mismatched listings and avoid claiming all servers are current when a check fails.
 - Preserve concurrent `mcpm guard mute`, `unmute`, and `pause` edits by locking the policy read and write together.
 
 ## [0.54.10] - 2026-12-10

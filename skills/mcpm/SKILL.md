@@ -2,7 +2,7 @@
 name: mcpm
 description: Discover, assess, verify and manage MCP servers with the @getmcpm/cli package. Use when working with mcpm evidence, project locks or AI client MCP configuration.
 metadata:
-  version: "1.3.4"
+  version: "1.3.5"
   evidence-contract: "mcpm_search, mcpm_info, advertised mcpm_doctor, verify --json and advertised mcpm_audit_report/audit --report-json schemaVersion 1"
 ---
 
@@ -119,6 +119,11 @@ execution is authorized. Keep activation unknown or use documented non-executing
 evidence; do not silently substitute another client command that can launch it.
 
 ## Apply only the intended change
+
+Before `mcpm update`, inspect `mcpm outdated --json`. Check each row for errors
+and compare publication versions. Older CLIs can offer downgrades. Distinct
+non-SemVer labels can still appear as updates with unknown ordering, so verify
+the intended publication before accepting a change.
 
 Honor authorization already given for the requested action. If configuration,
 locks or secrets would change beyond that scope, show the concrete proposal and
