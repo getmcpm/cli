@@ -352,10 +352,114 @@ describe("handleUpdate — no servers installed", () => {
 });
 
 // ---------------------------------------------------------------------------
-// All up to date
+// Update eligibility
 // ---------------------------------------------------------------------------
 
+describe("handleUpdate — duplicate installations", () => {
+  it.each(["cursor", "windsurf"])("skips both records with --yes when %s is first", async (first) => {
+    const cursor = makeInstalledServer({ clients: ["cursor"], version: "2.0.0" });
+    const windsurf = makeInstalledServer({ clients: ["windsurf"], version: "1.0.0" });
+    const installed = first === "cursor" ? [cursor, windsurf] : [windsurf, cursor];
+    const lines: string[] = [];
+    const deps = makeDeps({
+      getInstalledServers: async () => installed,
+      getServer: vi.fn(async (name: string, version?: string) => makeServerEntry(name, version ?? "1.9.9")),
+      output: (text) => lines.push(text),
+    });
+
+    await handleUpdate({ yes: true, json: true }, deps);
+
+    expect(deps.getAdapter).not.toHaveBeenCalled();
+    expect(deps.removeInstalledServer).not.toHaveBeenCalled();
+    expect(deps.addInstalledServer).not.toHaveBeenCalled();
+    expect(deps.getServer).not.toHaveBeenCalled();
+    expect(JSON.parse(lines.join(""))).toEqual(installed.map(({ name, version }) =>
+      expect.objectContaining({ name, oldVersion: version, updated: false, error: expect.stringMatching(/duplicate/i) })
+    ));
+  });
+
+  it("updates only the unique name when duplicate records have the same version", async () => {
+    const other = makeInstalledServer({ name: "io.github.test/server-b" });
+    const deps = makeDeps({
+      getInstalledServers: async () => [
+        makeInstalledServer({ clients: ["cursor"] }), other, makeInstalledServer({ clients: ["windsurf"] }),
+      ],
+      getServer: async (name, version?: string) => makeServerEntry(name, version ?? "2.0.0"),
+    });
+    await handleUpdate({}, deps);
+    expect(deps.output).toHaveBeenCalledWith(expect.stringMatching(/server-a.*duplicate/i));
+    expect(deps.confirm).toHaveBeenCalledWith("Update 1 server?");
+    expect(deps.removeInstalledServer).toHaveBeenCalledExactlyOnceWith(other.name);
+    expect(deps.addInstalledServer).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      name: other.name, version: "2.0.0", clients: other.clients,
+    }));
+  });
+});
+
 describe("handleUpdate — all up to date", () => {
+  it("refuses an older publication with a large patch before rewriting a valid npm pin", async () => {
+    const installed = makeInstalledServer({ version: "2.0.0" });
+    const latest = makeServerEntry(installed.name, "1.9.9");
+    latest.server.version = "1.0.20261211150000000";
+    const deps = makeDeps({
+      getInstalledServers: async () => [installed],
+      getServer: async (name, version?: string) => version ? makeServerEntry(name, version) : latest,
+    });
+
+    await handleUpdate({ yes: true }, deps);
+
+    expect(deps.getAdapter).not.toHaveBeenCalled();
+    expect(deps.removeInstalledServer).not.toHaveBeenCalled();
+    expect(deps.addInstalledServer).not.toHaveBeenCalled();
+    expect(deps.output).toHaveBeenCalledWith(expect.stringMatching(/older/i));
+  });
+
+  it.each([
+    ["2.0.0", "1.9.9", expect.stringMatching(/older/i)],
+    ["2.0.0", "2.0.0-rc.1", expect.stringMatching(/older/i)],
+    ["1.0.0-rc.20261212150000001", "1.0.0-rc.20261212150000000", expect.stringMatching(/older/i)],
+    ["1.0.0+local", "1.0.0+other", null],
+  ] as const)("does not rewrite %s to %s, even with --yes", async (installed, latest, error) => {
+    const deps = makeDeps({
+      getInstalledServers: async () => [makeInstalledServer({ version: installed })],
+      getServer: async (name, version?: string) => makeServerEntry(name, version ?? latest),
+    });
+    const lines: string[] = [];
+    await handleUpdate({ yes: true, json: true }, { ...deps, output: (t) => lines.push(t) });
+    expect(deps.scanTier1).not.toHaveBeenCalled();
+    expect(deps.getAdapter).not.toHaveBeenCalled();
+    expect(deps.removeInstalledServer).not.toHaveBeenCalled();
+    expect(deps.addInstalledServer).not.toHaveBeenCalled();
+    expect(JSON.parse(lines.join(""))).toEqual([
+      expect.objectContaining({ oldVersion: installed, newVersion: latest, updated: false, error }),
+    ]);
+  });
+
+  it("offers only the upgrade when another server is ahead of the registry", async () => {
+    const deps = makeDeps({
+      getInstalledServers: async () => [
+        makeInstalledServer({ version: "2.0.0-rc.1" }),
+        makeInstalledServer({ name: "io.github.test/server-b", version: "3.0.0" }),
+      ],
+      getServer: async (name) => makeServerEntry(name, "2.0.0"),
+      confirm: vi.fn().mockResolvedValue(false),
+    });
+    await handleUpdate({}, deps);
+    expect(deps.confirm).toHaveBeenCalledWith("Update 1 server?");
+    expect(deps.output).toHaveBeenCalledWith(expect.stringMatching(/server-b.*older/i));
+  });
+
+  it("does not claim every server is current if one lookup failed", async () => {
+    const deps = makeDeps({
+      getInstalledServers: async () => [makeInstalledServer(), makeInstalledServer({ name: "io.github.test/server-b" })],
+      getServer: vi.fn().mockResolvedValueOnce(makeServerEntry("io.github.test/server-a"))
+        .mockRejectedValueOnce(new NotFoundError("io.github.test/server-b")),
+    });
+    await handleUpdate({}, deps);
+    expect(deps.output).not.toHaveBeenCalledWith(expect.stringMatching(/all servers are up to date/i));
+    expect(deps.confirm).not.toHaveBeenCalled();
+  });
+
   it("outputs 'all servers are up to date' when no version changes", async () => {
     // Installed version matches registry version
     const deps = makeDeps({
@@ -391,6 +495,23 @@ describe("handleUpdate — all up to date", () => {
 // ---------------------------------------------------------------------------
 
 describe("handleUpdate — one update available", () => {
+  it("installs the next numeric prerelease even above the safe integer limit", async () => {
+    const installed = makeInstalledServer({ version: "1.0.0-rc.20261212150000000" });
+    const latest = "1.0.0-rc.20261212150000001";
+    const adapter = makeAdapter("claude-desktop");
+    const deps = makeDeps({
+      getInstalledServers: async () => [installed],
+      getServer: async (name, version?: string) => makeServerEntry(name, version ?? latest),
+      getAdapter: () => adapter,
+    });
+
+    await handleUpdate({ yes: true }, deps);
+
+    expect(adapter.addServer).toHaveBeenCalledWith(expect.any(String), installed.name,
+      expect.objectContaining({ args: ["-y", `@test/server@${latest}`] }), { force: true });
+    expect(deps.addInstalledServer).toHaveBeenCalledWith(expect.objectContaining({ version: latest }));
+  });
+
   function makeUpdateDeps() {
     return makeDeps({
       getInstalledServers: vi.fn().mockResolvedValue([

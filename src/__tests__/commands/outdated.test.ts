@@ -115,6 +115,92 @@ describe("handleOutdated", () => {
     expect(text).toContain("io.github.a/srv");
   });
 
+  it("does not offer an update for either record of a duplicate name", async () => {
+    const name = "io.github.a/srv";
+    getInstalledServers.mockResolvedValue([makeInstalled(name, "2.0.0"), makeInstalled(name, "1.0.0")]);
+    getServer.mockResolvedValue(makeEntry(name, "1.9.9"));
+    await run();
+    expect(output.join("")).toMatch(/duplicate/i);
+    expect(output.join("")).not.toMatch(/mcpm update|up to date/);
+    output = [];
+    await run({ json: true });
+    expect(getServer).not.toHaveBeenCalled();
+    expect(JSON.parse(output.join(""))).toMatchObject([
+      { installedVersion: "2.0.0", error: expect.stringMatching(/duplicate/i) },
+      { installedVersion: "1.0.0", error: expect.stringMatching(/duplicate/i) },
+    ]);
+  });
+
+  it.each([
+    ["2.0.0", "1.9.9"],
+    ["2.0.0", "1.0.20261211150000000"],
+    ["1.20261212150000001.0", "1.20261212150000000.0"],
+    ["1.0.0-rc.20261212150000001.a", "1.0.0-rc.20261212150000000.z"],
+    ["1.0.0-rc.alpha", "1.0.0-rc.20261212150000001"],
+    ["1.0.0-rc.1", "1.0.0-rc"],
+  ])("reports %s to %s without suggesting a downgrade", async (installed, latest) => {
+    getInstalledServers.mockResolvedValue([makeInstalled("io.github.a/srv", installed)]);
+    getServer.mockResolvedValue(makeEntry("io.github.a/srv", latest));
+    await run();
+    expect(output.join("")).toMatch(/older/i);
+    expect(output.join("")).not.toMatch(/mcpm update|up to date/);
+    output = [];
+    await run({ json: true });
+    expect(JSON.parse(output.join(""))[0]).toMatchObject({
+      latestVersion: latest, error: expect.stringMatching(/older/i),
+    });
+  });
+
+  it.each([
+    ["stable", "stable", "none"],
+    ["stable", "beta", "unknown"],
+    ["1.0.0+abc", "1.0.0", "none"],
+    ["1.0.0", "1.0.0-rc.01", "unknown"],
+    ["1.0.0", "01.0.0", "unknown"],
+    ["v1.0.0-rc.1", "1.0.0", "major"],
+    ["1.2.0-rc.1", "1.2.0", "minor"],
+    ["1.2.3-rc.1", "1.2.3", "patch"],
+    ["1.0.0-alpha", "1.0.0-beta", "unknown"],
+    ["1.0.0-rc.20261212150000000", "1.0.0-rc.20261212150000001", "unknown"],
+    ["9999999999999999.0.0", "10000000000000000.0.0", "major"],
+    ["1.0.20261211150000000+abc", "1.0.20261211150000000+def", "none"],
+  ])(
+    "classifies %s to %s as %s", async (installed, latest, change) => {
+      getInstalledServers.mockResolvedValue([makeInstalled("io.github.a/srv", installed)]);
+      getServer.mockResolvedValue(makeEntry("io.github.a/srv", latest));
+      await run({ json: true });
+      const row = JSON.parse(output.join(""))[0];
+      expect(row.versionChange).toBe(change);
+      expect(row.error).toBeUndefined();
+    }
+  );
+
+  it("does not advertise a deleted or mismatched registry publication", async () => {
+    getInstalledServers.mockResolvedValue([
+      makeInstalled("io.github.a/srv", "1.0.0"),
+      makeInstalled("io.github.b/srv", "1.0.0"),
+    ]);
+    getServer.mockResolvedValueOnce({
+      ...makeEntry("io.github.a/srv", "2.0.0"),
+      _meta: { "io.modelcontextprotocol.registry/official": { status: "deleted" } },
+    }).mockResolvedValueOnce(makeEntry("io.github.c/srv", "2.0.0"));
+    await run();
+    expect(output.join("")).toMatch(/deleted/i);
+    expect(output.join("")).toMatch(/identity/i);
+    expect(output.join("")).not.toMatch(/mcpm update|up to date/);
+  });
+
+  it("does not claim all servers are current after a partial lookup failure", async () => {
+    getInstalledServers.mockResolvedValue([
+      makeInstalled("io.github.a/srv", "1.0.0"),
+      makeInstalled("io.github.b/srv", "1.0.0"),
+    ]);
+    getServer.mockResolvedValueOnce(makeEntry("io.github.a/srv", "1.0.0"))
+      .mockRejectedValueOnce(new NotFoundError("io.github.b/srv"));
+    await run();
+    expect(output.join("")).not.toContain("All servers are up to date");
+  });
+
   it("shows error row when registry is unavailable for one server but continues others", async () => {
     getInstalledServers.mockResolvedValue([
       makeInstalled("io.github.a/srv", "1.0.0"),
