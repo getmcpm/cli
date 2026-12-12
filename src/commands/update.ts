@@ -27,9 +27,8 @@ import { resolveInstallEntry } from "./install.js";
 import { stdoutOutput } from "../utils/output.js";
 import { sanitizeForTerminal } from "../guard/sanitize.js";
 import { describeRegistryError } from "../registry/errors.js";
-import { checkUpdate, type UpdateCheck } from "./update-check.js";
+import { checkUpdate, fetchUpdateEntries, type UpdateCheck } from "./update-check.js";
 import { isWrapped, unwrapEntry, rewrapEntry, assertUnambiguousWrap, classifyWrap } from "../guard/wrap.js";
-import { assertPublication } from "../registry/package-coordinate.js";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -55,6 +54,7 @@ export interface UpdateDeps {
 
 interface UpdateResult extends UpdateCheck {
   name: string;
+  clients: ClientId[];
   entry?: ServerEntry;
   oldVersion: string;
   newVersion: string;
@@ -217,29 +217,14 @@ export async function handleUpdate(
 
   const spinner = ora({ text: "Checking for updates...", isSilent: !process.stdout.isTTY }).start();
 
-  // Fetch current metadata from registry for all servers — in parallel
-  type FetchOutcome =
-    | { kind: "ok"; installed: InstalledServer; entry: ServerEntry }
-    | { kind: "error"; installed: InstalledServer; error: string };
-
-  const fetchResults = await Promise.all(
-    servers.map(async (installed): Promise<FetchOutcome> => {
-      try {
-        const entry = await getServer(installed.name);
-        assertPublication(entry, installed.name);
-        return { kind: "ok", installed, entry };
-      } catch (err) {
-        // #92: a 404 (delisted) and an unparseable response are not "unavailable".
-        return { kind: "error", installed, error: describeRegistryError(err).message };
-      }
-    })
-  );
+  const fetchResults = await fetchUpdateEntries(servers, getServer);
 
   // Keep each eligibility decision paired with the exact publication checked.
   const results: UpdateResult[] = fetchResults.map((outcome) => {
     if (outcome.kind === "error") {
       return {
         name: outcome.installed.name,
+        clients: outcome.installed.clients,
         oldVersion: outcome.installed.version,
         newVersion: outcome.installed.version,
         updated: false,
@@ -250,6 +235,7 @@ export async function handleUpdate(
     const { installed, entry } = outcome;
     return {
       name: installed.name,
+      clients: installed.clients,
       entry,
       oldVersion: installed.version,
       newVersion: entry.server.version,
@@ -265,7 +251,7 @@ export async function handleUpdate(
 
   const isJson = options.json === true;
 
-  // Show registry errors (non-JSON mode only)
+  // Show eligibility errors (non-JSON mode only)
   if (!isJson) {
     for (const r of results.filter((r) => r.error)) {
       output(chalk.yellow(`  ${sanitizeForTerminal(r.name)}: ${sanitizeForTerminal(r.error ?? "")}`));
@@ -364,9 +350,7 @@ export async function handleUpdate(
       },
     });
 
-    // Preserve original clients from installed server list (servers fetched once before this loop)
-    const original = servers.find((s) => s.name === r.name);
-    const originalClients = original?.clients ?? [];
+    const originalClients = r.clients;
 
     // Re-resolve the server entry for the new version and write it back to each
     // client config. Without this the store record advances but the client
@@ -413,11 +397,11 @@ export async function handleUpdate(
         if ((existing.command !== undefined || existing.url !== undefined) &&
             (existing.command !== rawEntry.command || existing.url !== rawEntry.url ||
              JSON.stringify(existing.args ?? []) !== JSON.stringify(rawEntry.args ?? []))) {
-          previousMetadata ??= getServer(r.name, original!.version).catch((err: unknown) => {
-            throw new Error(`Could not load installed registry version ${original!.version} to preserve launch arguments: ${describeRegistryError(err).message}`);
+          previousMetadata ??= getServer(r.name, r.oldVersion).catch((err: unknown) => {
+            throw new Error(`Could not load installed registry version ${r.oldVersion} to preserve launch arguments: ${describeRegistryError(err).message}`);
           });
           const old = await previousMetadata;
-          if (old.server.name !== r.name || old.server.version !== original!.version) {
+          if (old.server.name !== r.name || old.server.version !== r.oldVersion) {
             throw new Error("Registry did not return the installed version; cannot safely preserve custom launch arguments");
           }
           // Pre-#120 entries used the unversioned generated prefix. Match it

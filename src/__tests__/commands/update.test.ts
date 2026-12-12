@@ -352,8 +352,49 @@ describe("handleUpdate — no servers installed", () => {
 });
 
 // ---------------------------------------------------------------------------
-// All up to date
+// Update eligibility
 // ---------------------------------------------------------------------------
+
+describe("handleUpdate — duplicate installations", () => {
+  it.each(["cursor", "windsurf"])("skips both records with --yes when %s is first", async (first) => {
+    const cursor = makeInstalledServer({ clients: ["cursor"], version: "2.0.0" });
+    const windsurf = makeInstalledServer({ clients: ["windsurf"], version: "1.0.0" });
+    const installed = first === "cursor" ? [cursor, windsurf] : [windsurf, cursor];
+    const lines: string[] = [];
+    const deps = makeDeps({
+      getInstalledServers: async () => installed,
+      getServer: vi.fn(async (name: string, version?: string) => makeServerEntry(name, version ?? "1.9.9")),
+      output: (text) => lines.push(text),
+    });
+
+    await handleUpdate({ yes: true, json: true }, deps);
+
+    expect(deps.getAdapter).not.toHaveBeenCalled();
+    expect(deps.removeInstalledServer).not.toHaveBeenCalled();
+    expect(deps.addInstalledServer).not.toHaveBeenCalled();
+    expect(deps.getServer).not.toHaveBeenCalled();
+    expect(JSON.parse(lines.join(""))).toEqual(installed.map(({ name, version }) =>
+      expect.objectContaining({ name, oldVersion: version, updated: false, error: expect.stringMatching(/duplicate/i) })
+    ));
+  });
+
+  it("updates only the unique name when duplicate records have the same version", async () => {
+    const other = makeInstalledServer({ name: "io.github.test/server-b" });
+    const deps = makeDeps({
+      getInstalledServers: async () => [
+        makeInstalledServer({ clients: ["cursor"] }), other, makeInstalledServer({ clients: ["windsurf"] }),
+      ],
+      getServer: async (name, version?: string) => makeServerEntry(name, version ?? "2.0.0"),
+    });
+    await handleUpdate({}, deps);
+    expect(deps.output).toHaveBeenCalledWith(expect.stringMatching(/server-a.*duplicate/i));
+    expect(deps.confirm).toHaveBeenCalledWith("Update 1 server?");
+    expect(deps.removeInstalledServer).toHaveBeenCalledExactlyOnceWith(other.name);
+    expect(deps.addInstalledServer).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      name: other.name, version: "2.0.0", clients: other.clients,
+    }));
+  });
+});
 
 describe("handleUpdate — all up to date", () => {
   it.each([

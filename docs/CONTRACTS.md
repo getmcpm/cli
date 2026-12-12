@@ -204,7 +204,12 @@ command entries.
 With no installed servers, `mcpm update --json` and `mcpm outdated --json`
 exit 0 and write `[]` to stdout. Plain invocations print `No servers installed.`.
 
-Both commands compare the installed and latest registry **publication** versions.
+If multiple installation records share a server name, both commands report an
+`error` for each of those records and skip that name before registry lookup.
+`update` leaves those installations unchanged even with `--yes`. A single
+record listing multiple clients remains eligible.
+
+For unique names, both commands compare the installed and latest registry **publication** versions.
 If the registry returns an older SemVer version, both commands report a per-server
 `error` and skip it even with `--yes`. Equal precedence (including build metadata changes) needs no
 update. Identical opaque labels are unchanged. Distinct opaque labels still count

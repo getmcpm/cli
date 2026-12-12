@@ -115,6 +115,22 @@ describe("handleOutdated", () => {
     expect(text).toContain("io.github.a/srv");
   });
 
+  it("does not offer an update for either record of a duplicate name", async () => {
+    const name = "io.github.a/srv";
+    getInstalledServers.mockResolvedValue([makeInstalled(name, "2.0.0"), makeInstalled(name, "1.0.0")]);
+    getServer.mockResolvedValue(makeEntry(name, "1.9.9"));
+    await run();
+    expect(output.join("")).toMatch(/duplicate/i);
+    expect(output.join("")).not.toMatch(/mcpm update|up to date/);
+    output = [];
+    await run({ json: true });
+    expect(getServer).not.toHaveBeenCalled();
+    expect(JSON.parse(output.join(""))).toMatchObject([
+      { installedVersion: "2.0.0", error: expect.stringMatching(/duplicate/i) },
+      { installedVersion: "1.0.0", error: expect.stringMatching(/duplicate/i) },
+    ]);
+  });
+
   it("reports an older registry version without suggesting a downgrade", async () => {
     getInstalledServers.mockResolvedValue([makeInstalled("io.github.a/srv", "2.0.0")]);
     getServer.mockResolvedValue(makeEntry("io.github.a/srv", "1.9.9"));

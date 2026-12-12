@@ -21,15 +21,13 @@
 import { Command } from "commander";
 import chalk from "chalk";
 import ora from "ora";
-import { checkUpdate, type UpdateCheck } from "./update-check.js";
-import { assertPublication } from "../registry/package-coordinate.js";
+import { checkUpdate, fetchUpdateEntries, type UpdateCheck } from "./update-check.js";
 import type { InstalledServer } from "../store/servers.js";
 import type { ServerEntry } from "../registry/types.js";
 import type { Finding } from "../scanner/tier1.js";
 import type { TrustScore, TrustScoreInput } from "../scanner/trust-score.js";
 import { levelColor, levelLabel, extractRegistryMeta } from "../utils/format-trust.js";
 import { stdoutOutput } from "../utils/output.js";
-import { describeRegistryError } from "../registry/errors.js";
 import { sanitizeForTerminal } from "../guard/sanitize.js";
 
 // ---------------------------------------------------------------------------
@@ -78,13 +76,11 @@ async function checkVersionDrift(
   scanTier1: OutdatedDeps["scanTier1"],
   computeTrustScore: OutdatedDeps["computeTrustScore"]
 ): Promise<DriftRow[]> {
-  const rows = await Promise.all(
-    installed.map(async (s): Promise<DriftRow> => {
-      let entry: ServerEntry;
-      try {
-        entry = await getServer(s.name);
-        assertPublication(entry, s.name);
-      } catch (err) {
+  const results = await fetchUpdateEntries(installed, getServer);
+  return results.map(
+    (outcome): DriftRow => {
+      const { installed: s } = outcome;
+      if (outcome.kind === "error") {
         return {
           name: s.name,
           installedVersion: s.version,
@@ -93,11 +89,11 @@ async function checkVersionDrift(
           latestLevel: null,
           latestLevelLabel: null,
           versionChange: "unknown",
-          // #92: a 404 (delisted) and an unparseable response are not "unavailable".
-          error: describeRegistryError(err).message,
+          error: outcome.error,
         };
       }
 
+      const { entry } = outcome;
       const latest = entry.server.version;
       const check = checkUpdate(s.version, entry);
 
@@ -133,10 +129,8 @@ async function checkVersionDrift(
         latestLevelLabel: levelLabel(latestScore),
         ...check,
       };
-    })
+    }
   );
-
-  return rows;
 }
 
 // ---------------------------------------------------------------------------
