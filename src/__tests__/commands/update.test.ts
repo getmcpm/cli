@@ -397,9 +397,27 @@ describe("handleUpdate — duplicate installations", () => {
 });
 
 describe("handleUpdate — all up to date", () => {
+  it("refuses an older publication with a large patch before rewriting a valid npm pin", async () => {
+    const installed = makeInstalledServer({ version: "2.0.0" });
+    const latest = makeServerEntry(installed.name, "1.9.9");
+    latest.server.version = "1.0.20261211150000000";
+    const deps = makeDeps({
+      getInstalledServers: async () => [installed],
+      getServer: async (name, version?: string) => version ? makeServerEntry(name, version) : latest,
+    });
+
+    await handleUpdate({ yes: true }, deps);
+
+    expect(deps.getAdapter).not.toHaveBeenCalled();
+    expect(deps.removeInstalledServer).not.toHaveBeenCalled();
+    expect(deps.addInstalledServer).not.toHaveBeenCalled();
+    expect(deps.output).toHaveBeenCalledWith(expect.stringMatching(/older/i));
+  });
+
   it.each([
     ["2.0.0", "1.9.9", expect.stringMatching(/older/i)],
     ["2.0.0", "2.0.0-rc.1", expect.stringMatching(/older/i)],
+    ["1.0.0-rc.20261212150000001", "1.0.0-rc.20261212150000000", expect.stringMatching(/older/i)],
     ["1.0.0+local", "1.0.0+other", null],
   ] as const)("does not rewrite %s to %s, even with --yes", async (installed, latest, error) => {
     const deps = makeDeps({
@@ -477,6 +495,23 @@ describe("handleUpdate — all up to date", () => {
 // ---------------------------------------------------------------------------
 
 describe("handleUpdate — one update available", () => {
+  it("installs the next numeric prerelease even above the safe integer limit", async () => {
+    const installed = makeInstalledServer({ version: "1.0.0-rc.20261212150000000" });
+    const latest = "1.0.0-rc.20261212150000001";
+    const adapter = makeAdapter("claude-desktop");
+    const deps = makeDeps({
+      getInstalledServers: async () => [installed],
+      getServer: async (name, version?: string) => makeServerEntry(name, version ?? latest),
+      getAdapter: () => adapter,
+    });
+
+    await handleUpdate({ yes: true }, deps);
+
+    expect(adapter.addServer).toHaveBeenCalledWith(expect.any(String), installed.name,
+      expect.objectContaining({ args: ["-y", `@test/server@${latest}`] }), { force: true });
+    expect(deps.addInstalledServer).toHaveBeenCalledWith(expect.objectContaining({ version: latest }));
+  });
+
   function makeUpdateDeps() {
     return makeDeps({
       getInstalledServers: vi.fn().mockResolvedValue([

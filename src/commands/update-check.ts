@@ -1,4 +1,3 @@
-import semver from "semver";
 import { sanitizeForTerminal } from "../guard/sanitize.js";
 import { describeRegistryError } from "../registry/errors.js";
 import { assertPublication } from "../registry/package-coordinate.js";
@@ -45,6 +44,38 @@ export async function fetchUpdateEntries(
   );
 }
 
+// Keep node-semver's optional v prefix and whitespace handling, but retain the
+// digits: it rejects large core numbers and can round prerelease identifiers.
+function parsePublicationVersion(version: string) {
+  const match = typeof version === "string" && version.trim().match(
+    /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/
+  );
+  if (!match) return;
+  const [, major, minor, patch, pre] = match;
+  const prerelease = pre?.split(".") ?? [];
+  if (prerelease.some((id) => /^0\d+$/.test(id))) return;
+  return { major, minor, patch, prerelease };
+}
+
+function compareIdentifiers(a: string, b: string): number {
+  if (a === b) return 0;
+  const aNumeric = /^\d+$/.test(a);
+  const bNumeric = /^\d+$/.test(b);
+  if (aNumeric !== bNumeric) return aNumeric ? -1 : 1;
+  // Without leading zeroes, digit count resolves unequal lengths exactly.
+  if (aNumeric && a.length !== b.length) return a.length - b.length;
+  return a < b ? -1 : 1;
+}
+
+function comparePrereleases(a: string[], b: string[]): number {
+  if (!a.length || !b.length) return b.length - a.length; // A release outranks any prerelease.
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    const order = compareIdentifiers(a[i], b[i]);
+    if (order) return order;
+  }
+  return a.length - b.length;
+}
+
 /** Compare publication versions, which can differ from the package versions. */
 export function checkUpdate(installed: string, entry: ServerEntry): UpdateCheck {
   const status = assessServerStatus(entry);
@@ -58,15 +89,24 @@ export function checkUpdate(installed: string, entry: ServerEntry): UpdateCheck 
   const latest = entry.server.version;
   if (installed === latest) return { versionChange: "none" };
   // Registry labels need not be SemVer. Keep showing distinct opaque labels as drift.
-  if (!semver.valid(installed) || !semver.valid(latest)) return { versionChange: "unknown" };
-  if (semver.lt(latest, installed)) {
+  const current = parsePublicationVersion(installed);
+  const next = parsePublicationVersion(latest);
+  if (!current || !next) return { versionChange: "unknown" };
+  const change = (["major", "minor", "patch"] as const).find((key) => current[key] !== next[key]);
+  const order = change
+    ? compareIdentifiers(next[change], current[change])
+    : comparePrereleases(next.prerelease, current.prerelease);
+  if (order < 0) {
     return {
       versionChange: "unknown",
       error: `Registry version ${latest} is older than installed version ${installed}; downgrade skipped`,
     };
   }
-  const diff = semver.diff(installed, latest);
-  if (!diff) return { versionChange: "none" };
-  const change = diff.replace(/^pre/, "");
-  return { versionChange: change === "major" || change === "minor" || change === "patch" ? change : "unknown" };
+  if (order === 0) return { versionChange: "none" };
+  // Preserve node-semver's change labels when a prerelease becomes stable.
+  if (current.prerelease.length && !next.prerelease.length) {
+    if (current.minor === "0" && current.patch === "0") return { versionChange: "major" };
+    if (!change) return { versionChange: current.patch === "0" ? "minor" : "patch" };
+  }
+  return { versionChange: change ?? "unknown" };
 }

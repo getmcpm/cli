@@ -131,25 +131,47 @@ describe("handleOutdated", () => {
     ]);
   });
 
-  it("reports an older registry version without suggesting a downgrade", async () => {
-    getInstalledServers.mockResolvedValue([makeInstalled("io.github.a/srv", "2.0.0")]);
-    getServer.mockResolvedValue(makeEntry("io.github.a/srv", "1.9.9"));
+  it.each([
+    ["2.0.0", "1.9.9"],
+    ["2.0.0", "1.0.20261211150000000"],
+    ["1.20261212150000001.0", "1.20261212150000000.0"],
+    ["1.0.0-rc.20261212150000001.a", "1.0.0-rc.20261212150000000.z"],
+    ["1.0.0-rc.alpha", "1.0.0-rc.20261212150000001"],
+    ["1.0.0-rc.1", "1.0.0-rc"],
+  ])("reports %s to %s without suggesting a downgrade", async (installed, latest) => {
+    getInstalledServers.mockResolvedValue([makeInstalled("io.github.a/srv", installed)]);
+    getServer.mockResolvedValue(makeEntry("io.github.a/srv", latest));
     await run();
     expect(output.join("")).toMatch(/older/i);
     expect(output.join("")).not.toMatch(/mcpm update|up to date/);
     output = [];
     await run({ json: true });
     expect(JSON.parse(output.join(""))[0]).toMatchObject({
-      latestVersion: "1.9.9", error: expect.stringMatching(/older/i),
+      latestVersion: latest, error: expect.stringMatching(/older/i),
     });
   });
 
-  it.each([["stable", "stable", "none"], ["stable", "beta", "unknown"], ["1.0.0+abc", "1.0.0", "none"]])(
+  it.each([
+    ["stable", "stable", "none"],
+    ["stable", "beta", "unknown"],
+    ["1.0.0+abc", "1.0.0", "none"],
+    ["1.0.0", "1.0.0-rc.01", "unknown"],
+    ["1.0.0", "01.0.0", "unknown"],
+    ["v1.0.0-rc.1", "1.0.0", "major"],
+    ["1.2.0-rc.1", "1.2.0", "minor"],
+    ["1.2.3-rc.1", "1.2.3", "patch"],
+    ["1.0.0-alpha", "1.0.0-beta", "unknown"],
+    ["1.0.0-rc.20261212150000000", "1.0.0-rc.20261212150000001", "unknown"],
+    ["9999999999999999.0.0", "10000000000000000.0.0", "major"],
+    ["1.0.20261211150000000+abc", "1.0.20261211150000000+def", "none"],
+  ])(
     "classifies %s to %s as %s", async (installed, latest, change) => {
       getInstalledServers.mockResolvedValue([makeInstalled("io.github.a/srv", installed)]);
       getServer.mockResolvedValue(makeEntry("io.github.a/srv", latest));
       await run({ json: true });
-      expect(JSON.parse(output.join(""))[0].versionChange).toBe(change);
+      const row = JSON.parse(output.join(""))[0];
+      expect(row.versionChange).toBe(change);
+      expect(row.error).toBeUndefined();
     }
   );
 
