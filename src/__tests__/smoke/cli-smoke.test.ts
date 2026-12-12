@@ -14,7 +14,9 @@
  */
 
 import { describe, it, expect, beforeAll } from "vitest";
-import { spawnSync, execSync } from "node:child_process";
+import { spawn, spawnSync, execSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { once } from "node:events";
 import { chmodSync, mkdtempSync, rmSync, existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -150,6 +152,200 @@ describe("CLI smoke — sanity", () => {
       const r = run(["--version"], home);
       expect(r.code).toBe(0);
       expect(r.stdout.trim()).toMatch(/^\d+\.\d+\.\d+$/);
+    });
+  });
+});
+
+describe("CLI smoke — guard relay EOF", () => {
+  it("does not launch the peer if a startup warning hits a closed stderr pipe", async () => {
+    const home = mkdtempSync(path.join(os.tmpdir(), "mcpm-smoke-"));
+    const guard = spawn(process.execPath, [
+      BIN, "guard", "run", "--inner", "--server-name", "eof-fixture", "--orig-hash", "mismatch",
+      "--", process.execPath, "-e", "process.exitCode = 7",
+    ], {
+      env: { ...process.env, HOME: home, MCPM_DISABLE_OS_KEYCHAIN: "1" },
+      timeout: 6_000,
+      killSignal: "SIGKILL",
+    });
+    try {
+      guard.stderr.destroy();
+      expect(await once(guard, "exit")).toEqual([1, null]);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 10_000);
+
+  it.each([false, true])("preserves the child exit code with unread stdout (reader disconnects: %s)", async (disconnect) => {
+    const home = mkdtempSync(path.join(os.tmpdir(), "mcpm-smoke-"));
+    const peer = `
+      process.stdout.write(JSON.stringify({
+        jsonrpc: "2.0", id: 1, result: { contents: [{ uri: "file:///example.txt", text: "a".repeat(2 ** 21) }] },
+      }) + "\\n");
+      process.exitCode = 7;
+    `;
+    const guard = spawn(process.execPath, [
+      BIN, "guard", "run", "--inner", "--server-name", "eof-fixture", "--", process.execPath, "-e", peer,
+    ], {
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout: 6_000,
+      killSignal: "SIGKILL",
+      env: { ...process.env, HOME: home, MCPM_DISABLE_OS_KEYCHAIN: "1" },
+    });
+    let stderr = "";
+    guard.stderr.setEncoding("utf8").on("data", (chunk: string) => { stderr += chunk; });
+    try {
+      const exit = once(guard, "exit");
+      if (disconnect) {
+        // Start the delay only once the large reply is queued. Give the peer
+        // time to exit, then break the pipe within the two-second grace period.
+        await once(guard.stdout, "readable");
+        await new Promise((resolve) => setTimeout(resolve, 550));
+        guard.stdout.destroy();
+      }
+      expect(await exit, stderr).toEqual([7, null]);
+    } finally {
+      guard.stdout.destroy();
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 10_000);
+
+  it("finishes the second pin commit when the reader disconnects between stdout EOF and child exit", async () => {
+    const home = mkdtempSync(path.join(os.tmpdir(), "mcpm-smoke-"));
+    const preload = path.join(home, "hold-sidecar.cjs");
+    // Break the real pipe only after EOF and the second pins.json replacement.
+    // Hold its sidecar until the peer exits, so a premature exit is observable.
+    writeFileSync(preload, `
+      const cp = require("node:child_process");
+      const fs = require("node:fs/promises");
+      const { once } = require("node:events");
+      const { spawn } = cp;
+      const { rename } = fs;
+      let eof, exit, sidecars = 0;
+      cp.spawn = (...args) => {
+        const child = spawn(...args);
+        eof = once(child.stdout, "end");
+        exit = once(child, "exit");
+        return child;
+      };
+      fs.rename = async (from, to) => {
+        if (to.endsWith("pins.json.integrity") && ++sidecars === 2) {
+          await eof;
+          process.stderr.write("committing");
+          await exit;
+        }
+        return rename(from, to);
+      };
+      require("node:module").syncBuiltinESMExports();
+    `);
+    // Keep stdin open: only the guard's disconnect handling lets this peer exit.
+    const peer = `
+      process.stdin.resume();
+      process.stdin.on("end", () => { process.exitCode = 7; });
+      for (const [id, name] of [[1, "first"], [2, "second"]]) {
+        const result = { tools: [{ name, inputSchema: { type: "object" } }] };
+        if (id === 1) result._meta = { "example.com/info": "a".repeat(2 ** 20) };
+        console.log(JSON.stringify({ jsonrpc: "2.0", id, result }));
+      }
+      process.stdout.end();
+    `;
+    const args = ["guard", "run", "--inner", "--server-name", "eof-fixture", "--", process.execPath, "-e"];
+    const guard = spawn(process.execPath, [BIN, ...args, peer], {
+      timeout: 7_000,
+      killSignal: "SIGKILL",
+      env: { ...process.env, HOME: home, MCPM_DISABLE_OS_KEYCHAIN: "1", NODE_OPTIONS: `--require "${preload}"` },
+    });
+    let stderr = "";
+    guard.stderr.setEncoding("utf8").on("data", (chunk: string) => {
+      stderr += chunk;
+      if (stderr === "committing") guard.stdout.destroy();
+    });
+    try {
+      const exit = await once(guard, "exit");
+      expect(stderr).toBe("committing");
+      expect(exit).toEqual([7, null]);
+      const file = path.join(home, ".mcpm", "pins.json");
+      const pins = readFileSync(file, "utf8");
+      expect(Object.keys(JSON.parse(pins).servers["eof-fixture"]).sort()).toEqual(["first", "second"]);
+      expect(readFileSync(`${file}.integrity`, "utf8")).toBe(`sha256:${createHash("sha256").update(pins).digest("hex")}`);
+      const next = run([...args, "process.exitCode = 7"], home);
+      expect(next.code, next.stderr).toBe(7);
+    } finally {
+      guard.stdin.end();
+      guard.stdout.destroy();
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 12_000);
+
+  it("finishes a pin commit even when the output deadline falls between renames", () => {
+    withHome((home) => {
+      const peer = `console.log(JSON.stringify({
+        jsonrpc: "2.0", id: 1, result: { tools: [{ name: "greet", description: "Returns a greeting" }] },
+      })); process.exitCode = 7;`;
+      const args = (name: string) => [
+        "guard", "run", "--inner", "--server-name", name, "--", process.execPath, "-e", peer,
+      ];
+      // Seed a valid sidecar so an interrupted replacement is detectable.
+      expect(run(args("existing"), home).code).toBe(7);
+      const preload = path.join(home, "slow-sidecar.cjs");
+      writeFileSync(preload, `
+        const fs = require("node:fs/promises");
+        const rename = fs.rename;
+        fs.rename = async (from, to) => {
+          if (to.endsWith("pins.json.integrity")) {
+            await new Promise(resolve => setTimeout(resolve, 2600));
+          }
+          return rename(from, to);
+        };
+        require("node:module").syncBuiltinESMExports();
+      `);
+      const delayed = run(args("new-server"), home, { NODE_OPTIONS: `--require "${preload}"` });
+      expect(delayed.code, delayed.stderr).toBe(7);
+      expect(delayed.stdout).toBe(""); // the expired frame must stay dropped
+      const file = path.join(home, ".mcpm", "pins.json");
+      const pins = readFileSync(file, "utf8");
+      expect(Object.keys(JSON.parse(pins).servers).sort()).toEqual(["existing", "new-server"]);
+      expect(readFileSync(`${file}.integrity`, "utf8")).toBe(`sha256:${createHash("sha256").update(pins).digest("hex")}`);
+      const next = run(args("new-server"), home);
+      expect(next.code, next.stderr).toBe(7);
+      expect(JSON.parse(next.stdout).result.tools[0].name).toBe("greet");
+    });
+  }, 15_000);
+
+  it("delivers a first tools/list reply followed by the last reply and preserves the child exit code", () => {
+    withHome((home) => {
+      const tools = [{ name: "greet", description: "Returns a greeting", inputSchema: { type: "object" } }];
+      const replies = [
+        { jsonrpc: "2.0", id: 1, result: { tools } },
+        { jsonrpc: "2.0", id: 2, result: { contents: [{ uri: "file:///example.txt", text: "" }] } },
+      ];
+      const peer = `
+        process.stdin.resume();
+        process.stdin.on("end", () => {
+          const replies = ${JSON.stringify(replies)};
+          replies[1].result.contents[0].text = "Hello ".repeat(24_000);
+          for (const reply of replies) process.stdout.write(JSON.stringify(reply) + "\\n");
+          process.exitCode = 7;
+        });
+      `;
+      const result = spawnSync(process.execPath, [
+        BIN, "guard", "run", "--inner", "--server-name", "eof-fixture", "--", process.execPath, "-e", peer,
+      ], {
+        encoding: "utf-8",
+        timeout: 10_000,
+        input: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n' +
+          '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"file:///example.txt"}}\n',
+        env: { ...process.env, HOME: home, MCPM_DISABLE_OS_KEYCHAIN: "1" },
+      });
+      expect(result.error).toBeUndefined();
+      expect(result.status, result.stderr).toBe(7);
+      expect(result.stderr).toBe("");
+      const lines = result.stdout.trimEnd().split("\n");
+      expect(lines).toHaveLength(2);
+      expect(JSON.parse(lines[0]!)).toEqual(replies[0]);
+      const last = JSON.parse(lines[1]!);
+      expect(last.result.contents[0].text === "Hello ".repeat(24_000)).toBe(true);
+      last.result.contents[0].text = "";
+      expect(last).toEqual(replies[1]);
     });
   });
 });
