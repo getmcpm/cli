@@ -24,9 +24,9 @@
  * raising the 22.x floor to 22.22.2 and newly excluding 23.x, 24.0–24.14 and
  * 25.x — it did not create it.
  *
- * CI could not catch it: the matrix is `[22, 24, 26]` and `setup-node` resolves
- * the LATEST minor of each major, which satisfies the dep ranges. The declared
- * FLOOR is never the Node that runs. So this test checks the declaration
+ * The then-current CI matrix `[22, 24, 26]` requested majors. A runner could
+ * satisfy the dependency ranges without exercising the declared floor.
+ * So this test checks the declaration
  * against the dependency tree directly, independent of the Node executing it —
  * the same failure shape as the tier-2 scanner in v0.28.0, where the tests
  * covered the code but never the dependency the code named.
@@ -185,9 +185,8 @@ describe("engines.node ↔ dependency engines", () => {
   });
 
   it("admits every node major the CI matrix builds against", () => {
-    // setup-node resolves each matrix entry to the latest minor of that major. If a
-    // narrowing excluded a whole major, CI would keep passing while shipping a
-    // package it cannot install there.
+    // Check the majors requested by CI. The synthetic version below says
+    // nothing about the actual minor or patch selected by setup-node.
     //
     // `satisfies` against a very high minor is the whole check. An earlier version
     // also accepted a substring match on the rendered range, which could report a

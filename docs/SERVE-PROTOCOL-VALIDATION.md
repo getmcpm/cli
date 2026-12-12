@@ -1,6 +1,6 @@
 # Modern and legacy `mcpm serve`
 
-`mcpm serve` uses `@modelcontextprotocol/server` 2.4.0 with the SDK's explicit
+`mcpm serve` uses `@modelcontextprotocol/server` 2.5.0 with the SDK's explicit
 `serveStdio(factory, { legacy: "serve" })` entry. Modern `2026-07-28` peers use
 `server/discover` and per-request metadata; legacy peers retain initialization.
 Current source and v0.54.0 serve ten tools, including `mcpm_audit_report`;

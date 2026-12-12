@@ -164,7 +164,7 @@ export async function handleWhy(
       // invocation, the same condition `install`/`remove` already exit 1 for, and
       // docs/CONTRACTS.md says a command exits 1 when it cannot do what was asked.
       // The message and its stream (stdout) are unchanged.
-      output(`Server '${name}' not found`);
+      output(`Server '${sanitizeForTerminal(name)}' not found`);
       return 1;
     }
     throw err;
@@ -246,7 +246,7 @@ export async function handleWhy(
   const { score, maxPossible, breakdown } = trust;
   const lines: string[] = [];
 
-  lines.push(`${chalk.bold.white(entry.server.name)}  ${chalk.dim(`v${entry.server.version}`)}`);
+  lines.push(`${chalk.bold.white(sanitizeForTerminal(entry.server.name))}  ${chalk.dim(`v${sanitizeForTerminal(entry.server.version)}`)}`);
   lines.push("");
   lines.push(
     `${scoreBar(score, maxPossible)}  ${score}/${maxPossible}  (${levelColor(levelLabel(trust))})`
@@ -293,7 +293,7 @@ export async function handleWhy(
         ev.isRequired === true ? chalk.red("required") : chalk.dim("optional"),
         ...(ev.isSecret === true ? [chalk.yellow("secret")] : []),
       ].join(" ");
-      lines.push(`  ${chalk.white(ev.name)}  [${tags}]`);
+      lines.push(`  ${chalk.white(sanitizeForTerminal(ev.name))}  [${tags}]`);
     }
   }
 

@@ -83,9 +83,9 @@ runtime protection are the product. Keep changes small, deterministic and scoped
 
 ## Toolchain and delivery
 
-- Node.js `^22.22.2 || ^24.15.0 || >=26.0.0`, pnpm 10; use
-  `pnpm install --frozen-lockfile`. CI tests Node 22/24/26, with matching typings;
-  local `@types/node` is pinned to the Node 22 floor.
+- Node.js `^24.15.0 || >=26.0.0`, pnpm 10; use
+  `pnpm install --frozen-lockfile`. CI tests Node 24/26, with matching typings;
+  local `@types/node` is pinned to the Node 24 floor.
 - Preserve all nine `pnpm.overrides` when updating dependencies/lockfiles.
   Dependabot lock regeneration can omit them; follow CONTRIBUTING rather than
   dropping the overrides to make installation pass.

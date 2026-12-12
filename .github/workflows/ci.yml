@@ -14,20 +14,24 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node-version: [22, 24, 26]
+        node-version: [24, 26]
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node-version }}
           cache: pnpm
 
+      - name: Check tracked release placeholder
+        run: node -e "require('node:assert/strict').equal(require('./package.json').version, '0.15.0')"
       - run: pnpm install --frozen-lockfile
 
       - run: pnpm run typecheck
@@ -41,11 +45,11 @@ jobs:
 
       - run: bash scripts/probe-coverage-thresholds.sh
 
-      # `@types/node` is pinned to the engines.node FLOOR (22), so the typecheck
-      # above describes Node 22's API on every leg — including the legs running 24
-      # and 26. Anything whose signature CHANGED in a later major goes unchecked;
-      # that is how a WebCrypto `BufferSource` narrowing reached main unnoticed —
-      # measured invisible under @types/node 22 and 24, caught under 25 and 26.
+      # `@types/node` is pinned to the engines.node FLOOR (24), so the typecheck
+      # above describes Node 24's API on every leg — including the leg running 26.
+      # Anything whose signature CHANGED in a later major goes unchecked; that is how
+      # a WebCrypto `BufferSource` narrowing reached main unnoticed — measured
+      # invisible under @types/node 22 and 24, caught under 25 and 26.
       # Re-run the typecheck against the typings for the Node THIS leg runs, so
       # the matrix stays the single source of which majors get checked.
       #
@@ -78,12 +82,14 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -98,8 +104,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26.11.1
 

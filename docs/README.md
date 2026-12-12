@@ -32,9 +32,13 @@
 Measurements belong to their named archives, inputs and hosts; consult each
 record's current reproduction instructions and retained historical limits.
 
-- [Latest release: v0.54.4](RELEASE-2026-11-20-v0.54.4.md) and
-  [all release notes](../CHANGELOG.md).
-- [v0.54.3 release verification](RELEASE-2026-11-20-v0.54.3.md).
+- [Latest GitHub release](https://github.com/getmcpm/cli/releases/latest),
+  [v0.54.10 documentation update](../CHANGELOG.md#05410---2026-12-10),
+  [all release notes](../CHANGELOG.md) and
+  [GitHub releases](https://github.com/getmcpm/cli/releases).
+- Dated release verification records:
+  [v0.54.4](RELEASE-2026-11-20-v0.54.4.md) and
+  [v0.54.3](RELEASE-2026-11-20-v0.54.3.md).
 - [Protocol baseline](PROTOCOL-VALIDATION.md), [serve](SERVE-PROTOCOL-VALIDATION.md),
   [Skills metadata](SKILLS-GUARD-VALIDATION.md) and [doctor](DOCTOR-EVIDENCE-VALIDATION.md).
 - [Native clients](NATIVE-CLIENT-VALIDATION.md), [Cursor](CURSOR-CLIENT-VALIDATION.md),

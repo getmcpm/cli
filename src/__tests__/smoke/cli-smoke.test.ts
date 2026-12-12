@@ -14,7 +14,9 @@
  */
 
 import { describe, it, expect, beforeAll } from "vitest";
-import { spawnSync, execSync } from "node:child_process";
+import { spawn, spawnSync, execSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { once } from "node:events";
 import { chmodSync, mkdtempSync, rmSync, existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -207,6 +209,200 @@ describe("CLI smoke — sanity", () => {
       const r = run(["--version"], home);
       expect(r.code).toBe(0);
       expect(r.stdout.trim()).toMatch(/^\d+\.\d+\.\d+$/);
+    });
+  });
+});
+
+describe("CLI smoke — guard relay EOF", () => {
+  it("does not launch the peer if a startup warning hits a closed stderr pipe", async () => {
+    const home = mkdtempSync(path.join(os.tmpdir(), "mcpm-smoke-"));
+    const guard = spawn(process.execPath, [
+      BIN, "guard", "run", "--inner", "--server-name", "eof-fixture", "--orig-hash", "mismatch",
+      "--", process.execPath, "-e", "process.exitCode = 7",
+    ], {
+      env: { ...process.env, HOME: home, MCPM_DISABLE_OS_KEYCHAIN: "1" },
+      timeout: 6_000,
+      killSignal: "SIGKILL",
+    });
+    try {
+      guard.stderr.destroy();
+      expect(await once(guard, "exit")).toEqual([1, null]);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 10_000);
+
+  it.each([false, true])("preserves the child exit code with unread stdout (reader disconnects: %s)", async (disconnect) => {
+    const home = mkdtempSync(path.join(os.tmpdir(), "mcpm-smoke-"));
+    const peer = `
+      process.stdout.write(JSON.stringify({
+        jsonrpc: "2.0", id: 1, result: { contents: [{ uri: "file:///example.txt", text: "a".repeat(2 ** 21) }] },
+      }) + "\\n");
+      process.exitCode = 7;
+    `;
+    const guard = spawn(process.execPath, [
+      BIN, "guard", "run", "--inner", "--server-name", "eof-fixture", "--", process.execPath, "-e", peer,
+    ], {
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout: 6_000,
+      killSignal: "SIGKILL",
+      env: { ...process.env, HOME: home, MCPM_DISABLE_OS_KEYCHAIN: "1" },
+    });
+    let stderr = "";
+    guard.stderr.setEncoding("utf8").on("data", (chunk: string) => { stderr += chunk; });
+    try {
+      const exit = once(guard, "exit");
+      if (disconnect) {
+        // Start the delay only once the large reply is queued. Give the peer
+        // time to exit, then break the pipe within the two-second grace period.
+        await once(guard.stdout, "readable");
+        await new Promise((resolve) => setTimeout(resolve, 550));
+        guard.stdout.destroy();
+      }
+      expect(await exit, stderr).toEqual([7, null]);
+    } finally {
+      guard.stdout.destroy();
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 10_000);
+
+  it("finishes the second pin commit when the reader disconnects between stdout EOF and child exit", async () => {
+    const home = mkdtempSync(path.join(os.tmpdir(), "mcpm-smoke-"));
+    const preload = path.join(home, "hold-sidecar.cjs");
+    // Break the real pipe only after EOF and the second pins.json replacement.
+    // Hold its sidecar until the peer exits, so a premature exit is observable.
+    writeFileSync(preload, `
+      const cp = require("node:child_process");
+      const fs = require("node:fs/promises");
+      const { once } = require("node:events");
+      const { spawn } = cp;
+      const { rename } = fs;
+      let eof, exit, sidecars = 0;
+      cp.spawn = (...args) => {
+        const child = spawn(...args);
+        eof = once(child.stdout, "end");
+        exit = once(child, "exit");
+        return child;
+      };
+      fs.rename = async (from, to) => {
+        if (to.endsWith("pins.json.integrity") && ++sidecars === 2) {
+          await eof;
+          process.stderr.write("committing");
+          await exit;
+        }
+        return rename(from, to);
+      };
+      require("node:module").syncBuiltinESMExports();
+    `);
+    // Keep stdin open: only the guard's disconnect handling lets this peer exit.
+    const peer = `
+      process.stdin.resume();
+      process.stdin.on("end", () => { process.exitCode = 7; });
+      for (const [id, name] of [[1, "first"], [2, "second"]]) {
+        const result = { tools: [{ name, inputSchema: { type: "object" } }] };
+        if (id === 1) result._meta = { "example.com/info": "a".repeat(2 ** 20) };
+        console.log(JSON.stringify({ jsonrpc: "2.0", id, result }));
+      }
+      process.stdout.end();
+    `;
+    const args = ["guard", "run", "--inner", "--server-name", "eof-fixture", "--", process.execPath, "-e"];
+    const guard = spawn(process.execPath, [BIN, ...args, peer], {
+      timeout: 7_000,
+      killSignal: "SIGKILL",
+      env: { ...process.env, HOME: home, MCPM_DISABLE_OS_KEYCHAIN: "1", NODE_OPTIONS: `--require "${preload}"` },
+    });
+    let stderr = "";
+    guard.stderr.setEncoding("utf8").on("data", (chunk: string) => {
+      stderr += chunk;
+      if (stderr === "committing") guard.stdout.destroy();
+    });
+    try {
+      const exit = await once(guard, "exit");
+      expect(stderr).toBe("committing");
+      expect(exit).toEqual([7, null]);
+      const file = path.join(home, ".mcpm", "pins.json");
+      const pins = readFileSync(file, "utf8");
+      expect(Object.keys(JSON.parse(pins).servers["eof-fixture"]).sort()).toEqual(["first", "second"]);
+      expect(readFileSync(`${file}.integrity`, "utf8")).toBe(`sha256:${createHash("sha256").update(pins).digest("hex")}`);
+      const next = run([...args, "process.exitCode = 7"], home);
+      expect(next.code, next.stderr).toBe(7);
+    } finally {
+      guard.stdin.end();
+      guard.stdout.destroy();
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 12_000);
+
+  it("finishes a pin commit even when the output deadline falls between renames", () => {
+    withHome((home) => {
+      const peer = `console.log(JSON.stringify({
+        jsonrpc: "2.0", id: 1, result: { tools: [{ name: "greet", description: "Returns a greeting" }] },
+      })); process.exitCode = 7;`;
+      const args = (name: string) => [
+        "guard", "run", "--inner", "--server-name", name, "--", process.execPath, "-e", peer,
+      ];
+      // Seed a valid sidecar so an interrupted replacement is detectable.
+      expect(run(args("existing"), home).code).toBe(7);
+      const preload = path.join(home, "slow-sidecar.cjs");
+      writeFileSync(preload, `
+        const fs = require("node:fs/promises");
+        const rename = fs.rename;
+        fs.rename = async (from, to) => {
+          if (to.endsWith("pins.json.integrity")) {
+            await new Promise(resolve => setTimeout(resolve, 2600));
+          }
+          return rename(from, to);
+        };
+        require("node:module").syncBuiltinESMExports();
+      `);
+      const delayed = run(args("new-server"), home, { NODE_OPTIONS: `--require "${preload}"` });
+      expect(delayed.code, delayed.stderr).toBe(7);
+      expect(delayed.stdout).toBe(""); // the expired frame must stay dropped
+      const file = path.join(home, ".mcpm", "pins.json");
+      const pins = readFileSync(file, "utf8");
+      expect(Object.keys(JSON.parse(pins).servers).sort()).toEqual(["existing", "new-server"]);
+      expect(readFileSync(`${file}.integrity`, "utf8")).toBe(`sha256:${createHash("sha256").update(pins).digest("hex")}`);
+      const next = run(args("new-server"), home);
+      expect(next.code, next.stderr).toBe(7);
+      expect(JSON.parse(next.stdout).result.tools[0].name).toBe("greet");
+    });
+  }, 15_000);
+
+  it("delivers a first tools/list reply followed by the last reply and preserves the child exit code", () => {
+    withHome((home) => {
+      const tools = [{ name: "greet", description: "Returns a greeting", inputSchema: { type: "object" } }];
+      const replies = [
+        { jsonrpc: "2.0", id: 1, result: { tools } },
+        { jsonrpc: "2.0", id: 2, result: { contents: [{ uri: "file:///example.txt", text: "" }] } },
+      ];
+      const peer = `
+        process.stdin.resume();
+        process.stdin.on("end", () => {
+          const replies = ${JSON.stringify(replies)};
+          replies[1].result.contents[0].text = "Hello ".repeat(24_000);
+          for (const reply of replies) process.stdout.write(JSON.stringify(reply) + "\\n");
+          process.exitCode = 7;
+        });
+      `;
+      const result = spawnSync(process.execPath, [
+        BIN, "guard", "run", "--inner", "--server-name", "eof-fixture", "--", process.execPath, "-e", peer,
+      ], {
+        encoding: "utf-8",
+        timeout: 10_000,
+        input: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n' +
+          '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"file:///example.txt"}}\n',
+        env: { ...process.env, HOME: home, MCPM_DISABLE_OS_KEYCHAIN: "1" },
+      });
+      expect(result.error).toBeUndefined();
+      expect(result.status, result.stderr).toBe(7);
+      expect(result.stderr).toBe("");
+      const lines = result.stdout.trimEnd().split("\n");
+      expect(lines).toHaveLength(2);
+      expect(JSON.parse(lines[0]!)).toEqual(replies[0]);
+      const last = JSON.parse(lines[1]!);
+      expect(last.result.contents[0].text === "Hello ".repeat(24_000)).toBe(true);
+      last.result.contents[0].text = "";
+      expect(last).toEqual(replies[1]);
     });
   });
 });
@@ -416,6 +612,226 @@ describe("CLI smoke — generated completions", () => {
       const check = spawnSync("bash", ["-n"], { input: script, encoding: "utf-8", timeout: 10_000 });
       if (check.error && (check.error as NodeJS.ErrnoException).code === "ENOENT") return; // bash absent — skip
       expect(check.status, `bash -n rejected the script:\n${check.stderr}`).toBe(0);
+    });
+  });
+});
+
+describe("CLI smoke — export preflight", () => {
+  const a = { command: "fixture-one", args: ["fixture-alpha"] };
+  const b = { command: "fixture-two", args: ["fixture-beta"] };
+  const malformed = { command: "fixture-malformed", args: 42 };
+  const clients = ["claude-desktop", "claude-code", "cursor", "vscode", "windsurf", "gemini-cli"];
+
+  function claude(home: string) {
+    return path.join(home, ".claude.json");
+  }
+
+  function cursor(home: string) {
+    return path.join(home, ".cursor", "mcp.json");
+  }
+
+  function configure(file: string, entries: Record<string, unknown>) {
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify({ mcpServers: entries }));
+  }
+
+  function exportCli(home: string, args: string[] = [], extraEnv: NodeJS.ProcessEnv = {}) {
+    return run(["export", ...args], home, { USERPROFILE: home, APPDATA: home, ...extraEnv });
+  }
+
+  function preflight(home: string, ready: boolean, extraEnv?: NodeJS.ProcessEnv) {
+    const result = exportCli(home, ["--preflight"], extraEnv);
+    expect(result.code).toBe(0);
+    expect(result.stderr).toBe("");
+    const report = JSON.parse(result.stdout);
+    expect(report).toMatchObject({ schemaVersion: 1, ready });
+    expect(report.sources.map((source: { client: string }) => source.client)).toEqual(clients);
+    expect(result.stdout).not.toContain(home);
+    expect(result.stdout).not.toContain("fixture-");
+    return report;
+  }
+
+  function legacy(home: string, present: boolean, warning = false) {
+    const result = exportCli(home);
+    expect(result.code).toBe(0);
+    const stack = parseYaml(result.stdout);
+    expect(stack.version).toBe("1");
+    expect(stack.servers).toEqual(present ? { sample: { version: "latest" } } : {});
+    if (warning) expect(result.stderr).toContain("could not be read");
+    else expect(result.stderr).toBe("");
+  }
+
+  it.each([
+    { label: "no config", ready: true },
+    { label: "one definition", left: a, ready: true },
+    { label: "equivalent duplicates", left: a, right: a, ready: true },
+    { label: "different definitions", left: a, right: b, ready: false },
+    { label: "different definitions swapped", left: b, right: a, ready: false },
+    { label: "malformed entry", left: malformed, ready: false },
+    { label: "malformed entry with readable sibling", left: malformed, right: a, ready: false },
+  ])("$label", ({ left, right, ready }) => {
+    withHome((home) => {
+      if (left) configure(claude(home), { sample: left });
+      if (right) configure(cursor(home), { sample: right });
+      const report = preflight(home, ready);
+      expect(report.sources[1]).toEqual({
+        client: "claude-code",
+        status: left ? "readable" : "absent",
+        omitted: left === malformed ? [{ name: "sample", reason: "malformed-entry" }] : [],
+      });
+      expect(report.sources[2]).toEqual({
+        client: "cursor",
+        status: right ? "readable" : "absent",
+        omitted: [],
+      });
+      expect(report.duplicates).toEqual(left && right && left !== malformed ? [{
+        name: "sample",
+        clients: ["claude-code", "cursor"],
+        status: ready ? "equivalent" : "conflicting",
+        differingFields: ready ? [] : ["args", "command"],
+      }] : []);
+      legacy(home, Boolean((left && left !== malformed) || right), left === malformed && !right);
+    });
+  });
+
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0).each([
+    { kind: "file", index: 1 },
+    { kind: "directory", index: 2 },
+  ])("reports permission denied on a $kind", ({ index }) => {
+    withHome((home) => {
+      const file = index === 1 ? claude(home) : cursor(home);
+      configure(file, { sample: a });
+      const denied = index === 1 ? file : path.dirname(file);
+      chmodSync(denied, 0o000);
+      try {
+        expect(preflight(home, false).sources[index].status).toBe("unreadable");
+        legacy(home, false, index === 1);
+      } finally {
+        chmodSync(denied, 0o700);
+      }
+    });
+  });
+
+  it("marks a malformed config unreadable", () => {
+    withHome((home) => {
+      writeFileSync(claude(home), "{broken");
+      expect(preflight(home, false).sources[1].status).toBe("unreadable");
+      legacy(home, false, true);
+    });
+  });
+
+  it.each([
+    { client: "claude-code", file: claude, index: 1 },
+    { client: "cursor", file: cursor, index: 2 },
+  ])("records $client config disappearance after discovery", ({ file, index }) => {
+    withHome((home) => {
+      const target = file(home);
+      configure(target, { sample: a });
+      const preload = path.join(home, "remove-after-probe.cjs");
+      writeFileSync(preload, `
+        const fs = require("node:fs/promises");
+        const lstat = fs.lstat;
+        fs.lstat = async (file, ...args) => {
+          const stat = await lstat(file, ...args);
+          if (file === process.env.MCPM_FIXTURE_TARGET) await fs.unlink(file);
+          return stat;
+        };
+        require("node:module").syncBuiltinESMExports();
+      `);
+      expect(preflight(home, false, {
+        NODE_OPTIONS: `--require "${preload}"`,
+        MCPM_FIXTURE_TARGET: target,
+      }).sources[index].status).toBe("unreadable");
+      expect(existsSync(target)).toBe(false);
+    });
+  });
+
+  it("sorts groups, compares map keys independently of insertion order, and withholds values", () => {
+    withHome((home) => {
+      configure(claude(home), {
+        z: { url: "https://fixture-one.invalid", headers: { x: "fixture-header-a" } },
+        a: { ...a, args: ["fixture-one", "fixture-two"], env: { x: "fixture-x", y: "fixture-y" } },
+        m: { ...a, env: { x: "fixture-x", y: "fixture-y" } },
+      });
+      configure(cursor(home), {
+        m: { ...a, env: { y: "fixture-y", x: "fixture-x" } },
+        z: { url: "https://fixture-two.invalid", headers: { x: "fixture-header-b" } },
+        a: { ...a, args: ["fixture-two", "fixture-one"], env: { y: "fixture-y", x: "fixture-x" } },
+      });
+      const report = preflight(home, false);
+      expect(report.duplicates.map(({ name, status, differingFields }: {
+        name: string; status: string; differingFields: string[];
+      }) => [name, status, differingFields])).toEqual([
+        ["a", "conflicting", ["args"]],
+        ["m", "equivalent", []],
+        ["z", "conflicting", ["headers", "url"]],
+      ]);
+    });
+  });
+
+  it("reports a conflict even when one parsed definition cannot be exported", () => {
+    withHome((home) => {
+      configure(claude(home), { sample: { url: "https://fixture-valid.invalid" } });
+      configure(cursor(home), { sample: { url: "fixture-invalid-url" } });
+      const report = preflight(home, false);
+      expect(report.sources[1].omitted).toEqual([]);
+      expect(report.sources[2]).toEqual({
+        client: "cursor",
+        status: "readable",
+        omitted: [{ name: "sample", reason: "unrepresentable-entry" }],
+      });
+      expect(report.duplicates).toEqual([{
+        name: "sample",
+        clients: ["claude-code", "cursor"],
+        status: "conflicting",
+        differingFields: ["url"],
+      }]);
+    });
+  });
+
+  it("reports entries that the stack schema cannot represent", () => {
+    withHome((home) => {
+      configure(claude(home), { invalid: { url: "fixture-invalid-url" } });
+      expect(preflight(home, false).sources[1].omitted).toEqual([
+        { name: "invalid", reason: "unrepresentable-entry" },
+      ]);
+    });
+  });
+
+  it("returns an error when the preflight report cannot be written", () => {
+    withHome((home) => {
+      const preload = path.join(home, "fail-output.cjs");
+      writeFileSync(preload, `
+        process.stdout.write = (_chunk, callback) => {
+          const error = Object.assign(new Error("fixture-write-error"), { code: "EPIPE" });
+          process.nextTick(() => {
+            callback(error);
+            process.stdout.emit("error", error);
+          });
+          return false;
+        };
+      `);
+      const result = exportCli(home, ["--preflight"], { NODE_OPTIONS: `--require "${preload}"` });
+      expect(result.code).toBe(1);
+      expect(result.stdout).toBe("");
+      expect(result.stderr).toContain("Could not write export preflight report.");
+      expect(result.stderr).not.toContain("fixture-write-error");
+    });
+  });
+
+  it("rejects preflight with --output and preserves plain file export", () => {
+    withHome((home) => {
+      configure(claude(home), { sample: a });
+      const file = path.join(home, "stack.yaml");
+      const invalid = exportCli(home, ["--preflight", "--output", file]);
+      expect(invalid.code).toBe(1);
+      expect(invalid.stdout).toBe("");
+      expect(invalid.stderr).toContain("--preflight cannot be combined with --output");
+      expect(existsSync(file)).toBe(false);
+      const plain = exportCli(home, ["--output", file]);
+      expect(plain.code).toBe(0);
+      expect(plain.stderr).toBe("");
+      expect(readFileSync(file, "utf8").trimEnd()).toBe(exportCli(home).stdout.trimEnd());
     });
   });
 });

@@ -14,7 +14,7 @@
  * Pure orchestration — no I/O outside the adapter calls.
  */
 
-import { copyFile } from "node:fs/promises";
+import { readRegularFileNoFollow, writeFileAtomic } from "../utils/fs.js";
 import type { ClientId } from "../config/paths.js";
 import type { ConfigAdapter, McpServerEntry } from "../config/adapters/index.js";
 import { describeClaudePolicyPlan, type ClaudePolicyPlan } from "../config/claude-policy.js";
@@ -134,7 +134,13 @@ async function runAcrossClients(
   for (const plan of plans) {
     if (plan.transforms.length === 0) continue;
     const configPath = deps.getConfigPath(plan.clientId);
-    await copyFile(configPath, `${configPath}.guard-${action}.bak`).catch(() => undefined);
+    const content = await readRegularFileNoFollow(configPath).catch(() => null);
+    if (content === null) continue;
+    await writeFileAtomic(
+      `${configPath}.guard-${action}.bak`,
+      content,
+      "guard backup",
+    ).catch(() => undefined);
   }
 
   // Phase 2: apply each plan (sequential — each adapter already uses

@@ -1,15 +1,42 @@
 # Maintainer workflow and context
 
-## Current checkpoint — 2026-11-20
+## Current checkpoint — 2026-12-12
 
-The latest published CLI is **v0.54.4**. Read-only `sync`, `list` and `diff`
-report unreadable client configs and retain results from readable configs. The
-[release record](RELEASE-2026-11-20-v0.54.4.md) includes package and protocol
-verification and links to the companion updates.
+[**v0.54.10**](https://github.com/getmcpm/cli/releases/tag/v0.54.10) was the
+latest published CLI at this checkpoint. It updated
+[documentation](../CHANGELOG.md#05410---2026-12-10) without changing runtime
+source. The [publish workflow](https://github.com/getmcpm/cli/actions/runs/48534466754)
+passed at commit `34959add390de6756f7bec58e99ebc9e88d0a0f4` (annotated
+tag `52c2c3dee7cbd0a07f54b6516900125ec0da5a4e`).
+[npm](https://www.npmjs.com/package/@getmcpm/cli/v/0.54.10) and the
+[MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.getmcpm%2Fcli/versions/0.54.10)
+both reported `0.54.10` as latest.
 
-The bounded `#131`/`#149` report slice shipped; broader audit and host coverage
-remain open. Earlier VS Code/Copilot `scope` evidence remains bound to its named
-release/client; Claude Code remains the default and broader `#141` stays open.
+[**v0.54.9**](https://github.com/getmcpm/cli/releases/tag/v0.54.9) shipped terminal escape sanitization across
+human output in `diff`, `update`, and `why` (`#405`), Node 22 deprecation with
+`engines.node: "^24.15.0 || >=26.0.0"` (`#404`), and source release invariant
+checks (`#402`). The
+[publish workflow](https://github.com/getmcpm/cli/actions/runs/48219483716)
+passed at tagged commit `fe339727443cba7cf7d576901fa80f45ea377b3d` (annotated
+tag `be72ff1012593e553a196ec78564486970b26f98`).
+See [the changelog](../CHANGELOG.md#0549---2026-12-09).
+
+The prior [**v0.54.8**](https://github.com/getmcpm/cli/releases/tag/v0.54.8)
+release (`887317bf8d186e81804f41b586bebc2f9a1298da`) has aligned companion
+baselines in [Playground #48](https://github.com/getmcpm/guard-playground/pull/48)
+(the [live metadata](https://getmcpm.github.io/guard-playground/engine-meta.json)
+reports `v0.54.8`) and
+[Guardbench #35](https://github.com/getmcpm/mcp-guardbench/pull/35) (57/57
+cases, 86.49% recall, zero false positives, and 50 of 57 exact actions).
+The committed companion baselines still cover `v0.54.8`. Neither `v0.54.9` nor
+`v0.54.10` has a newer Playground pin or a committed Guardbench receipt.
+
+Earlier in the `0.54` line, `v0.54.6` shipped `mcpm export --preflight` (`#378`)
+and `mcpm scope --client codex` (`#379`). The bounded `#131`/`#149` report
+slice shipped; broader audit and host coverage remain open. Earlier VS
+Code/Copilot and Codex `scope` slices remain bound to their documented sources;
+Claude Code remains the default and broader `#141` and `#150` follow-ups stay
+open.
 
 The [active backlog](BACKLOG.md) owns selected work and acceptance. Recent bounded
 MVP/decision records cover [archive review](ARTIFACT-REVIEW.md),
@@ -19,9 +46,7 @@ MVP/decision records cover [archive review](ARTIFACT-REVIEW.md),
 [external evidence deferral](EXTERNAL-EVIDENCE-DECISION.md) and
 [ACP trace deferral](ACP-TRACE-DECISION.md). Their measurements remain bound to
 named inputs/hosts, rather than transferring to every subsequent package.
-The v0.54.5 candidate includes the merged Ora update (#331), other dependency
-updates, and corrected `mcpm init` completion help. Contributor skills remain
-repo-only.
+Contributor skills remain repo-only.
 
 ## Delivery tracking
 

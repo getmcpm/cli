@@ -60,6 +60,7 @@ export interface LockDeps {
   computeTrustScore: (input: TrustScoreInput) => TrustScore;
   /** Epoch-ms clock for release-age assessment; defaults to Date.now at the CLI boundary. */
   now?: () => number;
+  readStackFile?: (path: string) => Promise<StackFile>;
   writeLockFile: (path: string, content: string) => Promise<void>;
   output: (text: string) => void;
   /**
@@ -119,7 +120,7 @@ export async function handleLock(
 ): Promise<void> {
   const stackPath = options.stackFile ?? "mcpm.yaml";
   const lockPath = lockPathFor(stackPath);
-  const stackFile = await parseStackFile(stackPath);
+  const stackFile = await (deps.readStackFile ?? parseStackFile)(stackPath);
 
   const scannerAvailable = await deps.checkScannerAvailable();
   const entries = Object.entries(stackFile.servers);
@@ -522,7 +523,7 @@ async function resolveServer(
 // ---------------------------------------------------------------------------
 
 import { Command } from "commander";
-import { writeFile } from "fs/promises";
+import { writeFileAtomic } from "../utils/fs.js";
 import { RegistryClient } from "../registry/client.js";
 import { scanTier1 as _scanTier1 } from "../scanner/tier1.js";
 import {
@@ -559,7 +560,7 @@ export function registerLockCommand(program: Command): void {
             computeTrustScore: _computeTrustScore,
             now: () => Date.now(),
             writeLockFile: (path, content) =>
-              writeFile(path, content, { encoding: "utf-8", mode: 0o600 }),
+              writeFileAtomic(path, content, "lock file"),
             fetchNpmIntegrity: _fetchNpmIntegrity,
             fetchNpmProvenance: (id, ver, sri) => _fetchNpmProvenance(id, ver, { integritySri: sri }),
             readExistingLock: (p) => parseLockFile(p),

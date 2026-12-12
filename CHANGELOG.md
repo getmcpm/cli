@@ -8,11 +8,72 @@ _Add entries here, never under a stamped version_ — a release commit renames t
 heading, and a branch that wrote beneath it merges without conflict straight into a
 published section (it happened to #170).
 
-### Added
-- Report fixed Codex project and user MCP declarations with `mcpm scope --client codex`.
+### Security
+
+- Harden `mcpm up`, `mcpm lock`, `mcpm guard enable`/`disable`, and MCP `mcpm_up` with verified regular-file reads for snapshots and MCP lockfiles, and private staging files for atomic writes. `mcpm up` publishes its first complete `.bak` snapshot without replacing an existing backup and stops before client writes when snapshot I/O fails. Guard recovery snapshots preserve the original bytes. MCP `mcpm_up` binds stack and lockfile access to a verified directory and uses the same parsed stack for auto-lock. MCP `mcpm_up` refuses symlinked workspace path components and reports an error on Windows, where this directory binding is unavailable.
 
 ### Fixed
+
 - Check only recorded lock entries when calculating `mcpm verify` coverage.
+- Keep `mcpm update` and `mcpm outdated` from offering older or equivalent SemVer publications. Skip names with duplicate installation records and deleted or mismatched listings. Avoid claiming all servers are current when a check fails.
+- Preserve concurrent `mcpm guard mute`, `unmute`, and `pause` edits by locking the policy read and write together.
+- Preserve final inspected stdio replies when a guarded MCP server exits, including its first tool list. Allow up to two seconds after child exit for inspection and delivery. If the reader disconnects before or after child exit, finish pin commits already underway and return the child's exit code. Report failure if disconnect cleanup ends the child by signal.
+
+## [0.54.10] - 2026-12-10
+
+### Documentation
+
+- Reconcile `README.md`, `docs/README.md`, `docs/USAGE.md`, `docs/MAINTAINER-WORKFLOW.md`, `docs/BACKLOG.md`, `docs/SECURITY-HARDENING.md`, and `docs/owasp-mcp-mapping.md` with shipped CLI commands, guard signatures, and `v0.54.9` release state (#407).
+
+## [0.54.9] - 2026-12-09
+
+### Security
+
+- Sanitize config-supplied and registry-supplied strings with `sanitizeForTerminal` across human terminal output in `diff`, `update`, and `why` while keeping `--json` byte-faithful (#405).
+
+### Changed
+
+- Drop Node.js 22 support (`engines.node` is now `^24.15.0 || >=26.0.0`, CI and release dogfood matrices run Node 24 and 26, and the `@types/node` floor pin moves to `^24.19.4`) (#404).
+- Verify source release invariants (`0.15.0` placeholder and `pnpm.overrides`) in CI and tests and trim duplicated architecture documentation (#402).
+
+## [0.54.8] - 2026-12-07
+
+### Security
+
+- Sanitize config-supplied and registry-supplied strings with `sanitizeForTerminal` across human terminal output in `list`, `import`, `audit`, `search`, `info`, and `outdated` while keeping `--json` and `--sarif` byte-faithful (#401).
+
+### Changed
+
+- Update `@types/node`, `vitest`, and `@vitest/coverage-v8` in the development lockfile (#400).
+- Update `actions/setup-node` to 7.2.0 in GitHub Actions workflows (#399).
+- Record the v0.54.7 release and companion verification (#398).
+
+## [0.54.7] - 2026-12-03
+
+### Security
+
+- Refresh the frozen source lock to Hono 4.13.23 and `@hono/node-server` 2.1.11 (#391).
+- Update `ws` to 8.23.1 in the protocol validation harness (#394).
+
+### Changed
+
+- Pass VS Code validation fixture values as structured CDP arguments and bind the fixture to its final npm lock (#395, #396).
+- Record the v0.54.6 release and companion verification (#393).
+
+## [0.54.6] - 2026-12-01
+
+### Security
+
+- Update the CLI build and validation lockfiles to `cross-spawn` 7.1.2 for [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m), a Windows batch-file command injection vulnerability in earlier versions.
+
+### Added
+- Add read-only `mcpm export --preflight` JSON reporting for client coverage and conflicting server definitions.
+- Report fixed Codex project and user MCP declarations with `mcpm scope --client codex`.
+
+### Changed
+
+- Update Vitest, its V8 coverage provider, and fast-check in the development lockfile.
+- Update the SBOM action and Scorecard's SARIF uploader in GitHub Actions.
 
 ## [0.54.5] - 2026-11-25
 

@@ -505,4 +505,57 @@ describe("handleDiff — malformed in one client, VALID in another", () => {
     expect(text).toContain("PWNED"); // the name is still shown...
     expect(text).not.toContain("\u001b"); // ...but the escape is gone
   });
+
+  it("sanitizes names and details across missing, extra, mismatched, and matched human output while keeping --json raw", async () => {
+    const ESC = "\u001b";
+    const BEL = "\u0007";
+    const evilMissing = `miss${ESC}]0;MISS${BEL}`;
+    const evilMatch = `ok${ESC}]0;MATCH${BEL}`;
+    const evilMismatch = `mis${ESC}]0;CHG${BEL}`;
+    const evilExtra = `ext${ESC}]0;EXT${BEL}`;
+    const evilVer = `1.0.0${ESC}]0;VER${BEL}`;
+
+    const trustBlock = 'trust: { score: 75, maxPossible: 80, level: safe, assessedAt: "2026-04-05T10:00:00Z" }';
+    const stackYaml = [
+      'version: "1"',
+      "servers:",
+      `  ${JSON.stringify(evilMissing)}: { version: "^1.0.0" }`,
+      `  ${JSON.stringify(evilMatch)}: { version: "^1.0.0" }`,
+      `  ${JSON.stringify(evilMismatch)}: { version: "^1.0.0" }`,
+    ].join("\n");
+    const lockYaml = [
+      "lockfileVersion: 1",
+      'lockedAt: "2026-04-05T10:00:00Z"',
+      "servers:",
+      `  ${JSON.stringify(evilMissing)}: { version: "1.0.0", registryType: npm, identifier: "@test/miss", ${trustBlock} }`,
+      `  ${JSON.stringify(evilMatch)}: { version: "1.0.0", registryType: npm, identifier: "@test/match", ${trustBlock} }`,
+      `  ${JSON.stringify(evilMismatch)}: { version: "2.0.0", registryType: npm, identifier: "@test/mis", ${trustBlock} }`,
+    ].join("\n");
+    const stackPath = await writeStackAndLock(stackYaml, lockYaml);
+
+    const installed = {
+      [evilMatch]: { command: "npx", args: ["-y", "@test/match@1.0.0"] },
+      [evilMismatch]: { command: "npx", args: ["-y", `@test/mis@${evilVer}`] },
+      [evilExtra]: { command: "npx", args: ["-y", "@test/extra"] },
+    };
+
+    const humanDeps = makeDeps({ getAdapter: vi.fn().mockReturnValue(makeAdapter(installed)) });
+    await handleDiff({ stackFile: stackPath }, humanDeps);
+    const text = (humanDeps.output as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0]).join("\n");
+    expect(text).toContain("MISS");
+    expect(text).toContain("MATCH");
+    expect(text).toContain("CHG");
+    expect(text).toContain("EXT");
+    expect(text).toContain("VER");
+    expect(text).not.toContain(ESC);
+    expect(text).not.toContain(BEL);
+
+    const jsonDeps = makeDeps({ getAdapter: vi.fn().mockReturnValue(makeAdapter(installed)) });
+    await handleDiff({ stackFile: stackPath, json: true }, jsonDeps);
+    const jsonRows = JSON.parse(
+      (jsonDeps.output as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0]).join("\n")
+    ) as Array<{ name: string; status: string }>;
+    expect(jsonRows.some((r) => r.name === evilMissing && r.status === "missing")).toBe(true);
+    expect(jsonRows.some((r) => r.name === evilExtra && r.status === "extra")).toBe(true);
+  });
 });

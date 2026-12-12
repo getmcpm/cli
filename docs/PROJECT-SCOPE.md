@@ -213,9 +213,13 @@ Use explicit public inputs and a fresh context; preparation never builds or runs
 the client. Use the [official pinned Linux arm64 archive](https://vscode.download.prss.microsoft.com/dbazure/download/stable/2a59476c9bfcb90b3ddc372c36762471b7dfad1c/code-stable-arm64-1791276594.tar.gz)
 (349,562,023 bytes). Its SHA-256 is
 `3b6ea238a2aa9000bab0137c19f06d4e8edcb5587438a3afc9dc9739e793e934`.
-Preparation checks that identity and archive paths, copies only four helper files,
-the existing protocol manifest/lock with a candidate overlay, the candidate and
-its runtime-JavaScript manifest, and inventories the extracted Code files.
+Preparation checks that identity and archive paths, copies four helper files,
+the existing protocol manifest/lock, the candidate and its runtime-JavaScript
+manifest, and inventories the extracted Code files. Use npm 11 for preparation.
+It resolves the candidate overlay for Linux arm64 against the public npm registry
+with lifecycle scripts disabled, then records the prepared lock's SHA-256. The
+image installs that frozen lock with `npm ci`. The runtime checks the lock hash
+before executing the fixture.
 
 ```sh
 node scripts/scope-vscode/run.mjs --prepare /path/to/candidate.tgz /path/to/vscode-linux-arm64.tar.gz /private/tmp/mcpm-vscode-context

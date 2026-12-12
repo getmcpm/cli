@@ -304,7 +304,7 @@ describe("handleUp", () => {
     });
 
     await handleUp({ stackFile: stackPath }, deps);
-    expect(deps.runLock).toHaveBeenCalledWith(stackPath);
+    expect(deps.runLock).toHaveBeenCalledWith(stackPath, expect.objectContaining({ servers: expect.any(Object) }));
   });
 
   it("blocks server when trust score is below policy minTrustScore", async () => {

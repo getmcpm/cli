@@ -24,7 +24,7 @@ do-not-proceed.
 | `mcpm doctor` | no blocking issues | `1` | health check; the cross-client advisory section never changes the exit code |
 | `mcpm install` | installed | `1` | non-zero on a policy/trust block (`--min-trust`, `--min-release-age`, a registry-**deleted** server) or any failure |
 | `mcpm guard enable` / `disable` | no Claude Code file-policy refusal | `1` on a denied or unknown Claude Code file-policy transformation, including enable `--dry-run` | file-policy projection only; overall host policy stays unknown. Policy refusals count as errors and do not create config backups or confine profiles; unrelated servers may have succeeded |
-| `mcpm guard run` (relay) | child exit `0` | child's code; `1` | propagates the wrapped child's exit; **fails closed with `1`** on a confine hash mismatch, a stripped required marker, or a pins-integrity error |
+| `mcpm guard run` (relay) | child exit `0` | child's code; `1` | propagates the wrapped child's exit, including after a reader disconnect. Returns `1` if a broken pipe prevents startup or the child dies by signal during disconnect cleanup. **Fails closed with `1`** on a confine hash mismatch, a stripped required marker, or a pins-integrity error |
 | `mcpm guard cleanup` | ran: pruned, a dry run, or nothing to prune | `1` when it refuses | refuses when `pins.json` cannot be read or fails its integrity check, and when a pin is held by no readable client config while some detected client's config cannot be read (the servers there are unknown, so the pin cannot be proven orphaned). **Changed in 0.43.0 (#236):** every refusal exited **`0`**, so `mcpm guard cleanup --yes && <next step>` read a refusal as success |
 | `mcpm info` / `mcpm why` | found | `1` when the named server is not in the registry | **Changed in 0.42.0:** both printed `Server '<name>' not found` and exited **`0`**, so `mcpm info X && <next step>` ran the next step on a server that is not there. The message and its stream (stdout) are unchanged; only the code moved, to match `install`/`remove` and the general rule below |
 
@@ -204,6 +204,18 @@ command entries.
 With no installed servers, `mcpm update --json` and `mcpm outdated --json`
 exit 0 and write `[]` to stdout. Plain invocations print `No servers installed.`.
 
+If multiple installation records share a server name, both commands report an
+`error` for each of those records and skip that name before registry lookup.
+`update` leaves those installations unchanged even with `--yes`. A single
+record listing multiple clients remains eligible.
+
+For unique names, both commands compare the installed and latest registry **publication** versions.
+If the registry returns an older SemVer version, both commands report a per-server
+`error` and skip it even with `--yes`. Equal precedence (including build metadata changes) needs no
+update. Identical opaque labels are unchanged. Distinct opaque labels still count
+as drift with unknown ordering. Deleted and mismatched listings are ineligible.
+Check each row for errors before treating the inventory as current.
+
 ### `audit --report-json`, schema version 1
 
 The separate opt-in CLI report and new `mcpm_audit_report` tool share the stable
@@ -213,6 +225,25 @@ outcome, per-item check states and findings together. Accept additive fields and
 reason codes; stop on unknown versions. Existing audit `--json` (including its
 legacy empty-inventory text), SARIF, fix and `mcpm_audit` shapes/semantics are
 unchanged. The new report is incompatible with their output/mutation flags.
+
+### `export --preflight`, schema version 1
+
+This mode checks the supported user-level client paths without writing a stack.
+It emits one JSON report and exits 0 when the report is emitted. CI should
+require `schemaVersion === 1` and `ready === true` before exporting.
+Combining it with `--output` is an invocation error (exit 1).
+
+- `sources` lists each client in supported client order. Each record has
+  `client`, `status` (`absent`, `readable`, or `unreadable`), and `omitted`.
+  Omission records contain a server `name` and a `reason` of
+  `malformed-entry` or `unrepresentable-entry`.
+- `duplicates` lists duplicate server names in sorted order. Each record has
+  `name`, `clients`, `status` (`equivalent` or `conflicting`), and
+  `differingFields`. Comparison uses parsed client definitions, preserving
+  array order and ignoring object key order. The report omits config values,
+  absolute paths, and exception text.
+- `ready` is false for unreadable sources, omissions, or conflicts. An absent
+  source and equivalent duplicate definitions are compatible with a ready report.
 
 ### `verify --json`, schema version 1
 

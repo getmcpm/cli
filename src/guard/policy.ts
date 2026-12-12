@@ -15,7 +15,7 @@
  *   - mcpm guard unmute <id>
  *   - mcpm guard pause [--for <duration>]
  *
- * Pure load/save here; subcommand handlers in cli.ts compose these helpers.
+ * Guard commands apply their edits through updatePolicy.
  */
 
 import { mkdir, readFile, writeFile, unlink } from "node:fs/promises";
@@ -117,13 +117,13 @@ export async function readPolicy(): Promise<GuardPolicyFile> {
   return GuardPolicyFileSchema.parse(parsed);
 }
 
-export async function writePolicy(policy: GuardPolicyFile): Promise<void> {
+export async function updatePolicy(
+  update: (current: GuardPolicyFile) => GuardPolicyFile,
+): Promise<void> {
   const p = await policyPath();
   const sidecarP = await integrityPath();
   await mkdir(path.dirname(p), { recursive: true, mode: 0o700 });
 
-  // SECURITY F6: lock around the write — concurrent `mcpm guard mute` invocations
-  // otherwise lose the second update silently.
   try {
     await writeFile(p, "", { flag: "wx", mode: 0o600 });
   } catch (err) {
@@ -134,7 +134,10 @@ export async function writePolicy(policy: GuardPolicyFile): Promise<void> {
     stale: 5_000,
   });
   try {
-    const serialized = stringifyYaml(policy);
+    // Read under the same lock as the write so each command edits the latest
+    // policy and sees the corresponding integrity sidecar.
+    const current = await readPolicy();
+    const serialized = stringifyYaml(update(current));
     await writeFileAtomic(p, serialized, "policy");
     await writeFileAtomic(sidecarP, fileSha(serialized), "policy");
   } finally {
@@ -157,7 +160,7 @@ export async function resetPolicyIntegrity(): Promise<boolean> {
     throw err;
   }
   // Route the sidecar write through the same hardened atomic writer used by
-  // writePolicy (assertNotSymlink + stale-.tmp unlink + {flag:"wx"}). A bare
+  // updatePolicy (assertNotSymlink + stale-.tmp unlink + {flag:"wx"}). A bare
   // writeFile(`${sidecarP}.tmp`) + rename would follow a pre-placed symlink at
   // the sidecar (or its .tmp), redirecting the write onto an attacker-chosen
   // path — the exact gap the PR closed for the main pins/policy writes.

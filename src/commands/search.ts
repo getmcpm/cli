@@ -137,16 +137,18 @@ export async function handleSearch(
   for (const entry of entries) {
     const { server, _meta } = entry;
     const official = _meta?.[OFFICIAL_META_KEY] ?? {};
-    const transport = resolveTransport(entry);
-    const status = official?.status === "active" ? chalk.green("active") : (official?.status ?? "-");
+    const transport = sanitizeForTerminal(resolveTransport(entry));
+    const status = official?.status === "active"
+      ? chalk.green("active")
+      : (official?.status ? sanitizeForTerminal(official.status) : "-");
     // Registry-controlled free text — strip ANSI/OSC/control chars before it
     // reaches the terminal (cli-table3 does not sanitize). See guard/sanitize.
     const description = sanitizeForTerminal(server.description ?? "");
 
     table.push([
-      chalk.white(server.name),
+      chalk.white(sanitizeForTerminal(server.name, 1024)),
       description,
-      server.version,
+      sanitizeForTerminal(server.version),
       transport,
       status,
     ]);

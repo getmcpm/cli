@@ -1070,9 +1070,13 @@ describe("fail-closed teardown closes the wrapped server like the SDK client (ba
     const fakeChild = makeFakeChild();
     const parentIn = new PassThrough();
     const parentOut = new PassThrough();
+    const disconnect = new AbortController();
     const events: GuardEvent[] = [];
-    startRelay({ command: "x", args: [], parentIn, parentOut, onEvent: (e) => events.push(e), spawnChild: () => fakeChild });
-    return { fakeChild, parentIn, parentOut, events };
+    const { exit } = startRelay({
+      command: "x", args: [], parentIn, parentOut, disconnect: disconnect.signal,
+      onEvent: (e) => events.push(e), spawnChild: () => fakeChild,
+    });
+    return { fakeChild, parentIn, parentOut, disconnect, events, exit };
   };
   const tick = () => new Promise((r) => setImmediate(r));
 
@@ -1096,12 +1100,43 @@ describe("fail-closed teardown closes the wrapped server like the SDK client (ba
     fakeChild.emit("exit", null, "SIGKILL");
   });
 
+  test("a reader disconnect after stdout EOF bounds shutdown even if the child ignores stdin EOF", async () => {
+    const { fakeChild, disconnect, exit } = setup();
+    fakeChild.stdout.end();
+    await tick();
+    expect(fakeChild.stdin.writableEnded).toBe(false);
+    disconnect.abort();
+    expect(fakeChild.stdin.writableEnded).toBe(true);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(fakeChild.signals).toEqual(["SIGTERM"]);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(fakeChild.signals).toEqual(["SIGTERM", "SIGKILL"]);
+    fakeChild.emit("exit", null, "SIGKILL");
+    expect(await exit).toBe(1);
+  });
+
   test("the child's stdout ending normally still never ends parentOut (targetEnd stays a no-op)", async () => {
     const { fakeChild, parentOut } = setup();
     fakeChild.stdout.end();
     await tick();
     expect(parentOut.writableEnded).toBe(false);
     fakeChild.emit("exit", 0, null);
+  });
+
+  test("bounds the wait for stdout when another process still holds the pipe", async () => {
+    const { fakeChild, exit } = setup();
+    const exited = vi.fn();
+    void exit.then(exited);
+    fakeChild.emit("exit", 7, null);
+
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(exited).not.toHaveBeenCalled();
+    expect(fakeChild.stdout.destroyed).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await exit).toBe(7);
+    expect(fakeChild.stdout.destroyed).toBe(true);
+    expect(fakeChild.signals).toEqual([]);
   });
 
   test("child->parent malformed (a startup banner): stdin ended; a child that exits in the grace window is never signalled", async () => {
@@ -1166,6 +1201,46 @@ describe("fail-closed teardown closes the wrapped server like the SDK client (ba
 // frame tests above — proving the relay actually withholds the frame, and that
 // a later message can't jump ahead of one still awaiting its verdict.
 describe("wireDirection — Promise-returning inspect (issue #27)", () => {
+  test("exits at the deadline when inspection is still pending after stdout EOF", async () => {
+    vi.useFakeTimers();
+    try {
+      const fakeChild = makeFakeChild();
+      const parentOut = new PassThrough();
+      const { promise: verdict, resolve } = Promise.withResolvers<InspectResult>();
+      const inspectChildResponse = vi.fn(() => verdict);
+      const { exit } = startRelay({
+        command: "x",
+        args: [],
+        parentIn: new PassThrough(),
+        parentOut,
+        spawnChild: () => fakeChild,
+        inspectChildResponse,
+      });
+      const exited = vi.fn();
+      void exit.then(exited);
+      fakeChild.emit("exit", 7);
+      fakeChild.stdout.end(
+        serializeMessage(makeResponse(1, "held")) + serializeMessage(makeResponse(2, "queued")),
+      );
+
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(fakeChild.stdout.readableEnded).toBe(true);
+      expect(inspectChildResponse).toHaveBeenCalledTimes(1);
+      expect(exited).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(exited).toHaveBeenCalledWith(7);
+      expect(parentOut.readableLength).toBe(0);
+
+      resolve({ action: "pass", findings: [] });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(inspectChildResponse).toHaveBeenCalledTimes(1);
+      expect(parentOut.readableLength).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test("a child response is held until its Promise-returning inspect resolves", async () => {
     const fakeChild = makeFakeChild();
     const parentOut = new PassThrough();
@@ -1213,7 +1288,7 @@ describe("wireDirection — Promise-returning inspect (issue #27)", () => {
     expect(received).toEqual([msg]);
   });
 
-  test("a message arriving while a prior one still awaits inspect is never forwarded ahead of it", async () => {
+  test.each(["open", "EOF"])("preserves frame order with stdout %s while an inspection is pending", async (stdout) => {
     const fakeChild = makeFakeChild();
     const parentOut = new PassThrough();
     const outBuffer = new ReadBuffer();
@@ -1233,7 +1308,7 @@ describe("wireDirection — Promise-returning inspect (issue #27)", () => {
     });
     let calls = 0;
 
-    startRelay({
+    const { exit } = startRelay({
       command: "x",
       args: [],
       parentIn: new PassThrough(),
@@ -1256,6 +1331,12 @@ describe("wireDirection — Promise-returning inspect (issue #27)", () => {
     const second = makeResponse(2, "second");
     fakeChild.stdout.write(serializeMessage(first));
     fakeChild.stdout.write(serializeMessage(second));
+    const exited = vi.fn();
+    void exit.then(exited);
+    if (stdout === "EOF") {
+      fakeChild.emit("exit", 7);
+      fakeChild.stdout.end();
+    }
 
     await new Promise((r) => setImmediate(r));
     await new Promise((r) => setImmediate(r));
@@ -1263,11 +1344,17 @@ describe("wireDirection — Promise-returning inspect (issue #27)", () => {
     // otherwise a later message could race ahead of the one still pending.
     expect(received).toEqual([]);
     expect(calls).toBe(1);
+    expect(exited).not.toHaveBeenCalled();
 
     release!();
     await new Promise((r) => setImmediate(r));
     await new Promise((r) => setImmediate(r));
     expect(received).toEqual([first, second]);
+    if (stdout === "open") {
+      fakeChild.stdout.end();
+      fakeChild.emit("exit", 7);
+    }
+    expect(await exit).toBe(7);
   });
 });
 
