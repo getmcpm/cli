@@ -15,6 +15,7 @@
 
 import { describe, it, expect, beforeAll } from "vitest";
 import { spawn, spawnSync, execSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { chmodSync, mkdtempSync, rmSync, existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -156,7 +157,7 @@ describe("CLI smoke — sanity", () => {
 });
 
 describe("CLI smoke — guard relay EOF", () => {
-  it("preserves the child exit code when the client keeps stdout open without reading", async () => {
+  it.each([false, true])("preserves the child exit code with unread stdout (reader disconnects: %s)", async (disconnect) => {
     const home = mkdtempSync(path.join(os.tmpdir(), "mcpm-smoke-"));
     const peer = `
       process.stdout.write(JSON.stringify({
@@ -175,13 +176,55 @@ describe("CLI smoke — guard relay EOF", () => {
     let stderr = "";
     guard.stderr.setEncoding("utf8").on("data", (chunk: string) => { stderr += chunk; });
     try {
-      // Wait for the process and leave its stdout open and unread until it exits.
-      expect(await once(guard, "exit"), stderr).toEqual([7, null]);
+      const exit = once(guard, "exit");
+      if (disconnect) {
+        // Start the delay only once the large reply is queued. Give the peer
+        // time to exit, then break the pipe within the two-second grace period.
+        await once(guard.stdout, "readable");
+        await new Promise((resolve) => setTimeout(resolve, 550));
+        guard.stdout.destroy();
+      }
+      expect(await exit, stderr).toEqual([7, null]);
     } finally {
       guard.stdout.destroy();
       rmSync(home, { recursive: true, force: true });
     }
   }, 10_000);
+
+  it("finishes a pin commit even when the output deadline falls between renames", () => {
+    withHome((home) => {
+      const peer = `console.log(JSON.stringify({
+        jsonrpc: "2.0", id: 1, result: { tools: [{ name: "greet", description: "Returns a greeting" }] },
+      })); process.exitCode = 7;`;
+      const args = (name: string) => [
+        "guard", "run", "--inner", "--server-name", name, "--", process.execPath, "-e", peer,
+      ];
+      // Seed a valid sidecar so an interrupted replacement is detectable.
+      expect(run(args("existing"), home).code).toBe(7);
+      const preload = path.join(home, "slow-sidecar.cjs");
+      writeFileSync(preload, `
+        const fs = require("node:fs/promises");
+        const rename = fs.rename;
+        fs.rename = async (from, to) => {
+          if (to.endsWith("pins.json.integrity")) {
+            await new Promise(resolve => setTimeout(resolve, 2600));
+          }
+          return rename(from, to);
+        };
+        require("node:module").syncBuiltinESMExports();
+      `);
+      const delayed = run(args("new-server"), home, { NODE_OPTIONS: `--require "${preload}"` });
+      expect(delayed.code, delayed.stderr).toBe(7);
+      expect(delayed.stdout).toBe(""); // the expired frame must stay dropped
+      const file = path.join(home, ".mcpm", "pins.json");
+      const pins = readFileSync(file, "utf8");
+      expect(Object.keys(JSON.parse(pins).servers).sort()).toEqual(["existing", "new-server"]);
+      expect(readFileSync(`${file}.integrity`, "utf8")).toBe(`sha256:${createHash("sha256").update(pins).digest("hex")}`);
+      const next = run(args("new-server"), home);
+      expect(next.code, next.stderr).toBe(7);
+      expect(JSON.parse(next.stdout).result.tools[0].name).toBe("greet");
+    });
+  }, 15_000);
 
   it("delivers a first tools/list reply followed by the last reply and preserves the child exit code", () => {
     withHome((home) => {

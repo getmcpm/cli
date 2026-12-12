@@ -1242,6 +1242,7 @@ describe("runInner — inspectChildResponse pin-commit wait (issue #27)", () => 
   let writePinsCalls: PinsFile[];
   let releaseWrite: (() => void) | undefined;
   let writeGate: Promise<void>;
+  let waitForLock: boolean;
 
   const toolsList = (name: string, description: string): JSONRPCMessage =>
     ({
@@ -1254,6 +1255,7 @@ describe("runInner — inspectChildResponse pin-commit wait (issue #27)", () => 
     vi.resetModules();
     capturedInspectChildResponse = undefined;
     writePinsCalls = [];
+    waitForLock = false;
     writeGate = new Promise((resolve) => {
       releaseWrite = resolve;
     });
@@ -1269,7 +1271,10 @@ describe("runInner — inspectChildResponse pin-commit wait (issue #27)", () => 
         // baseline `readPins` reports, and keep the same writeGate so the
         // test can still hold the write open to prove the #27 wait.
         updatePins: async (fn: (current: PinsFile) => PinsFile): Promise<PinsFile> => {
-          const next = fn(actual.emptyPinsFile());
+          if (waitForLock) await writeGate;
+          const current = actual.emptyPinsFile();
+          const next = fn(current);
+          if (next === current) return current;
           writePinsCalls.push(next);
           await writeGate;
           return next;
@@ -1419,7 +1424,13 @@ describe("runInner — inspectChildResponse pin-commit wait (issue #27)", () => 
   // #232: holding the frame does not hold the process. A client that hangs up
   // right after sending tools/list ends the child while the pin write is still
   // pending; the exit must wait for it or the first-session pin is lost.
-  test.each([false, true])("the guard exits with a held pin write only if output timed out (%s)", async (outputTimedOut) => {
+  test.each([
+    { timeout: false, beforeLock: false },
+    { timeout: true, beforeLock: false },
+    { timeout: true, beforeLock: true },
+  ])("shutdown during a held pin write (timeout=$timeout, beforeLock=$beforeLock)", async ({ timeout, beforeLock }) => {
+    waitForLock = beforeLock;
+    let outputTimedOut = false;
     let endChild!: (code: number) => void;
     vi.doMock("../relay.js", async () => {
       const actual = await vi.importActual<typeof import("../relay.js")>("../relay.js");
@@ -1432,7 +1443,7 @@ describe("runInner — inspectChildResponse pin-commit wait (issue #27)", () => 
           return {
             child: {} as never,
             exit: new Promise<number>((resolve) => (endChild = resolve)),
-            outputTimedOut,
+            get outputTimedOut() { return outputTimedOut; },
           };
         },
       };
@@ -1445,13 +1456,18 @@ describe("runInner — inspectChildResponse pin-commit wait (issue #27)", () => 
     });
     await vi.waitFor(() => expect(capturedInspectChildResponse).toBeDefined());
 
-    void capturedInspectChildResponse!(toolsList("read", "v1"));
+    const inspection = capturedInspectChildResponse!(toolsList("read", "v1"));
+    outputTimedOut = timeout;
     endChild(7);
     await new Promise((resolve) => setImmediate(resolve));
+    // A timed-out lock wait must neither hold exit open nor start a late
+    // commit. Once replacement has begun, both renames must finish.
+    const abandoned = timeout && beforeLock;
     releaseWrite!();
-    expect(exited).toBe(outputTimedOut);
+    expect(exited).toBe(abandoned);
     expect(await done).toBe(7);
-    expect(writePinsCalls).toHaveLength(1);
+    await inspection;
+    expect(writePinsCalls).toHaveLength(abandoned ? 0 : 1);
   });
 });
 

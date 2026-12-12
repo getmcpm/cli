@@ -10,11 +10,14 @@ process.on("warning", (w) => {
 // 'error' event. With no listener that is an unhandled 'error' — Node prints a
 // 29-line stack and exits 1, so a routine shell idiom looked like an mcpm crash.
 // EPIPE means "nobody is reading any more", which is a normal end, not a failure:
-// exit 0 quietly. Anything else is a real I/O failure and is rethrown unchanged,
-// preserving the previous behaviour for every non-EPIPE case.
+// exit 0 quietly. Once guard run has recorded the child's status, let it
+// finish pending pin writes and return that status through normal shutdown.
 for (const stream of [process.stdout, process.stderr]) {
   stream.on("error", (err: NodeJS.ErrnoException) => {
-    if (err.code === "EPIPE") process.exit(0);
+    if (err.code === "EPIPE") {
+      if (process.exitCode !== undefined && program.args[0] === "guard" && program.args[1] === "run") return;
+      process.exit(0);
+    }
     throw err;
   });
 }

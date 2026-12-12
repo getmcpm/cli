@@ -176,9 +176,11 @@ export async function runInner(parsed: RunInnerArgs): Promise<number> {
   // #232: the SAME "don't fire-and-forget past process exit" problem as
   // `eventsPersisted`, for pins.json writes. Every capture is tracked: the
   // handshake (H5 never holds `initialize` for it) and each tools/list. Track
-  // the held write separately so it cannot restart a wait the relay timed out.
+  // the held write separately: a timeout may abandon inspection or a lock
+  // wait, but must not interrupt a commit between the two renames.
   let pinsPersisted: Promise<void> = Promise.resolve();
   let heldPinWrite: Promise<void> | undefined;
+  let heldPinCommitting = false;
   const trackPinWrite = (write: Promise<unknown>): void => {
     pinsPersisted = pinsPersisted.then(() => write).then(() => undefined);
   };
@@ -363,11 +365,12 @@ export async function runInner(parsed: RunInnerArgs): Promise<number> {
     // allowed to consume the one-shot hold below; otherwise a malformed or
     // slow-starting server's first frame would burn it and the REAL list that
     // follows would go straight back to fire-and-forget.
-    let canProducePin = false;
+    let holdForPin = false;
 
     if (hasToolsList(msg)) {
       driftResult = inspectForDriftSync(msg, parsed.serverName, baselineForDrift, sessionState);
-      canProducePin = hasNameableTool(msg);
+      const canProducePin = hasNameableTool(msg);
+      holdForPin = neverPinnedThisServer && !firstToolsListPinAwaited && canProducePin;
 
       // #232: `committed` captures whatever updatePins actually wrote (or
       // determined was already correct) — a truthful confirmation, not a
@@ -379,7 +382,14 @@ export async function runInner(parsed: RunInnerArgs): Promise<number> {
       commitPin = async () => {
         await inspectForDrift(msg, parsed.serverName, {
           update: async (fn) => {
-            committed = await updatePins(fn);
+            committed = await updatePins((current) => {
+              // This transform runs synchronously under the writer lock. Returning
+              // the same object skips both writes if the deadline won the race.
+              if (holdForPin && handle.outputTimedOut) return current;
+              const next = fn(current);
+              if (holdForPin && next !== current) heldPinCommitting = true;
+              return next;
+            });
             return committed;
           },
           signatureListVersion: SIGNATURE_LIST_VERSION,
@@ -434,7 +444,7 @@ export async function runInner(parsed: RunInnerArgs): Promise<number> {
     // once per session per server. `firstToolsListPinAwaited` is set ONLY on
     // the branch that actually holds — an empty/nameless list must not burn
     // the one-shot opportunity (review finding).
-    if (neverPinnedThisServer && !firstToolsListPinAwaited && canProducePin) {
+    if (holdForPin) {
       firstToolsListPinAwaited = true;
       heldPinWrite = commitPin();
       return heldPinWrite.then(() => result);
@@ -630,6 +640,7 @@ export async function runInner(parsed: RunInnerArgs): Promise<number> {
     env: childEnv,
     parentIn: process.stdin,
     parentOut: process.stdout,
+    onChildExit: (code) => { process.exitCode = code; },
     inspectChildResponse: inspectChild,
     inspectParentRequest: inspectParent,
     onEvent: logEvent,
@@ -641,7 +652,7 @@ export async function runInner(parsed: RunInnerArgs): Promise<number> {
   // already awaited — otherwise a client that disconnects immediately after
   // its response arrives (the ordinary case: nothing about MCP requires it to
   // keep the pipe open) races the process exit against the write landing.
-  if (!handle.outputTimedOut) await heldPinWrite;
+  if (!handle.outputTimedOut || heldPinCommitting) await heldPinWrite;
   await pinsPersisted;
   await eventsPersisted;
   return code;

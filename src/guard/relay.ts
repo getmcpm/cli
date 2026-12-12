@@ -202,6 +202,8 @@ export interface RelayOptions {
   readonly env?: NodeJS.ProcessEnv;
   readonly parentIn: Readable;
   readonly parentOut: Writable;
+  /** Report the child's status before draining any queued output. */
+  readonly onChildExit?: (code: number) => void;
   /** Inspects every message flowing from child → parent. */
   readonly inspectChildResponse?: InspectFn;
   /** Inspects every message flowing from parent → child. */
@@ -394,6 +396,7 @@ export function startRelay(opts: RelayOptions): RelayHandle {
     settled = true;
     process.off("SIGTERM", forwardSignal);
     process.off("SIGINT", forwardSignal);
+    opts.onChildExit?.(code ?? 0);
     const finishOutput = (): void => {
       clearTimeout(outputDeadline);
       resolveExit(code ?? 0);
