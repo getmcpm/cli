@@ -153,8 +153,10 @@ published artifact, compatibility and synchronized companion evidence.
 
 `init` scaffolds an empty stack; it does not install curated starter packs. To
 check client coverage and duplicates before sharing an existing setup, run
-`mcpm export --preflight`, then `mcpm export > mcpm.yaml`, review the declaration,
-and lock it. Locks distinguish MCP publication versions from actual package versions;
+`mcpm export --preflight` and inspect the report. Treat `mcpm export` as a
+draft. Command entries use `latest` and omit launch arguments. Review names,
+versions, URLs and environment declarations before locking the stack.
+Locks distinguish MCP publication versions from actual package versions;
 OCI tags remain mutable. See [stack examples and the command index](docs/USAGE.md)
 and use `mcpm <command> --help` for flags.
 

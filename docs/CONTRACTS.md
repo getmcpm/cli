@@ -52,8 +52,10 @@ create `~/.mcpm` while looking for pins.
 - For a custom stack, the lock path inserts `-lock` before a final `.yaml` or
   `.yml` (case-insensitive). Otherwise it appends `-lock`, so `team.yaml.bak`
   maps to `team.yaml.bak-lock`.
-- **`mcpm-lock.yaml`** carries `lockfileVersion: 1`. The `integrity` block is
-  additive/optional (older locks still parse); a breaking change bumps the number.
+- **`mcpm-lock.yaml`** carries `lockfileVersion: 1`. A locked npm server can
+  include an optional `npmIntegrity` snapshot containing `npmVersion` and
+  `integrity` (the registry's published SRI string). Older locks without
+  the snapshot still parse. A breaking change bumps the format number.
 
 Registry locks distinguish the MCP publication `version` from the actual
 `packageVersion`. Launches use npm `identifier@version`, PyPI `identifier===version`,
@@ -297,6 +299,9 @@ Combining it with `--output` is an invocation error (exit 1).
   absolute paths, and exception text.
 - `ready` is false for unreadable sources, omissions, or conflicts. An absent
   source and equivalent duplicate definitions are compatible with a ready report.
+  Readiness does not establish that the exported stack can recreate a launch.
+  Command entries use `version: latest` and omit the command and arguments.
+  Environment declarations omit values. See [Stacks and CI](USAGE.md#stacks-and-ci).
 
 ### `verify --json`, schema version 1
 
@@ -383,17 +388,20 @@ removal failure still produces exit 1.
 
 ## Semver-exempt internals (may change any release)
 
-These are implementation details, guarded by their own `format_version` fields and
-in-place migrations — they are **not** part of the public contract:
+These implementation details can change without a public format migration.
 
 - `mcpm guard run --inner …` — the internal relay argv and its wrap-marker tokens
   (`--orig-hash`, `--confine-profile-hash`, `--confine-required`).
-- The `~/.mcpm/` store files — `pins.json` (`PINS_FORMAT_VERSION`),
-  `guard-policy.yaml`, `guard-confine.yaml` (`CONFINE_FORMAT_VERSION`), and their
-  `.integrity` sidecars.
-- `~/.mcpm/guard-events.jsonl` — append-only; fields may be *added*. A stable,
-  documented event schema is planned (see the adoption roadmap's SIEM item); until
-  then, parse defensively (unknown fields, best-effort writes).
+- Under `~/.mcpm/`, the readers for `pins.json` and `guard-confine.yaml`
+  check `format_version` against `PINS_FORMAT_VERSION` and
+  `CONFINE_FORMAT_VERSION`, respectively. They reject mismatches. Neither
+  reader currently migrates older formats in place.
+- `~/.mcpm/guard-policy.yaml` has no required `format_version`. The
+  `.integrity` sidecars for the policy, pins and confinement files store
+  checksums.
+- `~/.mcpm/guard-events.jsonl` contains event records without a
+  `format_version` field. Writes are best-effort. Allow for missing events
+  and unknown fields when parsing the log.
 
 ## Platform support
 
