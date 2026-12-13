@@ -15,7 +15,7 @@ all navigation and disclosures work without JavaScript.
 
 Publish only the staged `website/dist/` directory. The chosen address is
 `https://mcpm.m1ngshum.com/`, also used as the canonical URL. Hosting, DNS and
-publication are managed in the dedicated Netlify project below.
+publication are managed in the existing Netlify project.
 
 The logo is copied from `assets/logo-64.svg` in the repository. Command and
 security copy comes from README.md and docs/{USAGE,GUARD,TRUST,PROJECT-SCOPE}.md;
@@ -35,14 +35,13 @@ universal native-client enforcement. Command previews contain no invented result
 ## Production deployment
 
 - Public URL: https://mcpm.m1ngshum.com/
-- First published deploy: `6af2fe455c35c5307d7a2854` (2026-11-10).
-- Acceptance: six public asset SHA-256 hashes matched the uploaded source; valid
-  HTTPS, HTTP 301 redirect, seven responsive widths, clipboard states and
-  no-JavaScript disclosures verified on the custom domain.
-- Netlify team/project: `wwwdycg` / `mcpm-homepage`
-- Site ID: `c627d7aa-2df6-4c5c-aeef-51c2501f117f`
-- Dashboard: https://app.netlify.com/projects/mcpm-homepage
-- Cloudflare DNS: DNS-only CNAME `mcpm` to `mcpm-homepage.netlify.app`.
+- Initial acceptance (2026-11-10): six public asset SHA-256 hashes matched
+  the uploaded source. HTTPS, HTTP 301 redirect, seven responsive widths,
+  clipboard states and no-JavaScript disclosures were verified on the custom domain.
+- Resolve the Netlify operator team, project name, site ID and DNS target from
+  the private deployment record. Keep these values, dashboard links and deploy
+  IDs out of the repository.
+- Cloudflare DNS: use a DNS-only CNAME for `mcpm`.
 - Public visitor access; preserve managed HTTPS and HTTP-to-HTTPS redirects.
 - Connected GitHub repository: `getmcpm/cli`, using the Netlify GitHub App.
 - Production branch: `main`; pushes to `main` automatically build and publish.
