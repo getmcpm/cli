@@ -238,6 +238,20 @@ describe("handleInfo — happy path", () => {
     expect(lines.join("\n")).toContain("active");
   });
 
+  it.each(["deleted", " DELETED "])("omits installation advice for status %s", async status => {
+    const client = makeMockClient({
+      ...FULL_SERVER_ENTRY,
+      _meta: { "io.modelcontextprotocol.registry/official": { status } },
+    });
+    const lines: string[] = [];
+    const deps = { registryClient: client as any, output: (text: string) => lines.push(text) };
+    expect(await handleInfo(FULL_SERVER_ENTRY.server.name, {}, deps)).toBe(0);
+    expect(lines.join("")).toContain(status);
+    expect(lines.join("")).not.toContain("mcpm install");
+    expect(await handleInfo(FULL_SERVER_ENTRY.server.name, { json: true }, deps)).toBe(0);
+    expect(JSON.parse(lines.at(-1)!)).toMatchObject({ status });
+  });
+
   it("displays install footer with the server name", async () => {
     const client = makeMockClient();
     const lines: string[] = [];

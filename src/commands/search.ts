@@ -116,8 +116,8 @@ export async function handleSearch(
       chalk.cyan("Version"),
       chalk.cyan("Transport"),
       // Registry lifecycle status, NOT a trust score — search is a fast discovery
-      // list and does not run the scanner per result. Computed trust lives in
-      // `mcpm why` / `info` / `install` / `audit`. (header was mislabeled "Trust Score")
+      // list and does not run the scanner per result. CLI `info` also shows
+      // metadata. For scored evidence see `mcpm why` or the MCP tool `mcpm_info`.
       chalk.cyan("Status"),
     ],
     style: { head: [], border: [] },

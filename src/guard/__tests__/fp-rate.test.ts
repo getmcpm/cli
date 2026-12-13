@@ -5,8 +5,7 @@
  * Loads every .jsonl session under fixtures/legitimate-corpus/, replays each
  * message through inspectMessage(), and:
  *   - per-session: asserts the session-local FP rate is below threshold
- *   - aggregate:   emits a structured FP-RATE-REPORT line that CI parses
- *                  and surfaces in release notes
+ *   - aggregate:   checks the same threshold and logs a JSON summary
  *
  * The seed corpus is 5 synthetic-but-realistic sessions modeled on real
  * MCP server behaviors (filesystem, github, slack, postgres, fetch).
@@ -118,7 +117,7 @@ describe(`FP-rate corpus (${sessions.length} sessions, ${sessions.reduce((n, s) 
     const total = sessions.reduce((n, s) => n + s.totalMessages, 0);
     const fp = sessions.reduce((n, s) => n + s.falsePositives, 0);
     const aggregate = total > 0 ? fp / total : 0;
-    // Emit the structured line CI parses + surfaces in release notes.
+    // The JSON summary is test output. The release workflow generates notes separately.
     // eslint-disable-next-line no-console
     console.log(JSON.stringify({
       fp_rate_report: "v0.5.0",

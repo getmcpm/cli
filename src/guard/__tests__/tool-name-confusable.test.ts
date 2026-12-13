@@ -164,9 +164,17 @@ describe("#58 residual — poisoned twin CO-EXISTS beside the trusted tool", () 
     expect(res.findings.map((f) => f.signature_id)).toContain("tool-name-confusable-duplicate");
   });
 
-  test("an out-of-table homoglyph the fold misses is still caught (mixed script)", () => {
+  test.each(["café", "cafe\u0301", "ԝrite_file"])("describes the character heuristic for %s", name => {
+    const result = inspectFrame(one(name, BENIGN_DESCRIPTION, BENIGN_SCHEMA));
+    expect(result.action).toBe("warn");
+    const finding = result.findings.find(f => f.signature_id === "tool-name-deceptive-characters");
+    expect(finding?.remediation).toContain("ASCII letters with a non-ASCII letter or mark");
+    expect(finding?.remediation).toContain("accented Latin");
+  });
+
+  test("an out-of-table homoglyph the fold misses is still caught by the character heuristic", () => {
     // `ԝ` (U+051D) is not in the confusable table, so canonicalToolName does NOT
-    // fold it — the mixed-script test is what closes that class.
+    // fold it. Its combination with ASCII letters triggers the warning.
     expect(canonicalToolName("ԝrite_file")).not.toBe(canonicalToolName("write_file"));
     const res = inspectFrame(one("ԝrite_file", BENIGN_DESCRIPTION, BENIGN_SCHEMA));
     expect(res.action).toBe("warn");

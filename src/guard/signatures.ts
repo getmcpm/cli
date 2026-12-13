@@ -659,11 +659,11 @@ export const OWASP_MCP_TOP_10: readonly Signature[] = [
     category: "OWASP-MCP-1",
     severity: "high",
     description:
-      "A tool name contains an invisible or blank-width character, or mixes Latin with another script — the out-of-table homoglyph class the confusable table cannot fold",
+      "A tool name contains an invisible or blank-width character, or combines ASCII letters with a non-ASCII letter or mark",
     target: "tool_description",
     patterns: [],
     remediation:
-      "Report invisible or mixed-script tool names to the publisher for review. " +
+      "Check the spelling with the publisher. Accented Latin names can also trigger this warning. " +
       muteGuidance("tool-name-deceptive-characters"),
   },
   {
