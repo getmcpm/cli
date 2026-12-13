@@ -13,10 +13,11 @@ CLI consumers; installing the npm package does not install contributor skills.
 
 ## Development setup
 
-Requires **Node.js `^24.15.0 || >=26.0.0`** and **pnpm 10**. That range is
-the intersection of every runtime dependency's own `engines`, not a preference —
-`src/__tests__/engines-invariant.test.ts` fails the build if `package.json` promises
-a Node a dependency does not support.
+Requires **Node.js `^24.15.0 || >=26.0.0`** and **pnpm 10**. The project sets
+its supported range in `package.json`. The [engine compatibility test](src/__tests__/engines-invariant.test.ts)
+checks that this range is a subset of each installed runtime dependency's
+declared Node range. The project can support fewer versions than its dependencies
+allow. For example, [v0.54.9](CHANGELOG.md#0549---2026-12-09) dropped Node 22.
 
 The [CI build matrix](.github/workflows/ci.yml) requests Node 24 and 26.
 With the default [`check-latest: false`](https://github.com/actions/setup-node/blob/8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce/docs/advanced-usage.md),

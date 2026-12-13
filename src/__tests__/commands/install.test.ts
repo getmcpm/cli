@@ -557,7 +557,7 @@ describe("handleInstall — --force flag", () => {
     });
     await expect(
       handleInstall("io.github.test/my-server", {}, deps)
-    ).rejects.toThrow(/already install/i);
+    ).rejects.toThrow(/already installed.*--client claude-desktop.*--force/i);
   });
 
   it("overwrites existing server when --force is set", async () => {

@@ -10,6 +10,8 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Clarify custom registry selection after a local preview, client scope
+  for duplicate installs, Node support and per-leaf signature matches.
 - Keep missing-manifest recovery in preview mode, explain the MCP install
   score floor and scope confinement setup to individual stdio entries.
 - Explain which environment sources `mcpm_up` excludes, when the CLI skips

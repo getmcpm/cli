@@ -1,4 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { CursorAdapter } from "../../config/adapters/cursor.js";
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport, McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
@@ -79,6 +83,25 @@ describe("modern MCP server wire contract", () => {
     expect(messages.find(m => m.result?.structuredContent)?.result?.resultType).toBe("complete");
     expect((name === "mcpm_search" ? SearchOutput : InfoOutput).safeParse(result.structuredContent).success).toBe(true);
     expect(result.structuredContent).toEqual(JSON.parse((result.content[0] as { text: string }).text));
+  });
+
+  it.each(["mcpm_install", "mcpm_setup"])("keeps duplicate recovery scoped and outside %s", async name => {
+    const { client, deps } = await connect();
+    const dir = await mkdtemp(join(tmpdir(), "mcpm-duplicate-"));
+    closers.push(() => rm(dir, { recursive: true, force: true }));
+    const file = join(dir, "mcp.json");
+    const original = JSON.stringify({ mcpServers: { "io.github.acme/example": { command: "fixture" } } });
+    await writeFile(file, original);
+    vi.mocked(deps.detectClients).mockResolvedValue(["cursor", "vscode"]);
+    vi.mocked(deps.getConfigPath).mockReturnValue(file);
+    vi.mocked(deps.getAdapter).mockReturnValue(new CursorAdapter());
+    const args = name === "mcpm_install" ? { name: "io.github.acme/example" } : { description: "example" };
+    const result = await client.callTool({ name, arguments: { ...args, client: "cursor" } });
+    const text = (result.content[0] as { text: string }).text;
+    expect(text).toMatch(/already exists.*CLI.*--client cursor.*--force/i);
+    expect((await client.callTool({ name, arguments: { ...args, client: "cursor", force: true } })).isError).toBe(true);
+    expect(deps.addToStore).not.toHaveBeenCalled();
+    expect(await readFile(file, "utf8")).toBe(original);
   });
 
   it("keeps deleted-server install refusal ahead of configuration or store writes", async () => {

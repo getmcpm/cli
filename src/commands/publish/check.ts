@@ -157,5 +157,9 @@ export async function handlePublishCheck(
   output(`  Trust score: ${levelColor(score.level)} (${score.score}/${score.maxPossible})`);
   output(`\nRequest body (POST /v0.1/publish):`);
   output(JSON.stringify(serverJson, null, 2));
-  output(chalk.green("\nReady to publish. Run 'mcpm publish' to submit."));
+  output(chalk.green(
+    "\nLocal preview complete. Nothing was submitted. " +
+    "For a separately authorized submission to a custom registry, specify --registry <url> again. " +
+    "Omitting it selects the official registry."
+  ));
 }

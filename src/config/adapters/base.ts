@@ -276,7 +276,9 @@ export abstract class BaseAdapter implements ConfigAdapter {
 
     if (Object.prototype.hasOwnProperty.call(existing, name) && !options?.force) {
       throw new Error(
-        `Server "${name}" already exists in ${this.clientId} config. Use --force to overwrite.`
+        `Server "${name}" already exists in ${this.clientId} config. mcpm_install and mcpm_setup cannot overwrite it. ` +
+        `Review the existing entry first. Replacement requires a separately authorized CLI operation: ` +
+        `mcpm install <name> --client ${this.clientId} --force.`
       );
     }
 

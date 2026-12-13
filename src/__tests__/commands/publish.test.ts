@@ -80,9 +80,14 @@ describe("handlePublishCheck", () => {
     await expect(runCheck()).rejects.toThrow(/critical|high|blocked/i);
   });
 
-  it("shows 'ready to publish' when score is clean and no critical findings", async () => {
-    await runCheck();
-    expect(output.join("")).toMatch(/ready|publish/i);
+  it("keeps the intended registry explicit after a local preview", async () => {
+    const registryUrl = "https://registry.example.invalid";
+    await runCheck({ registryUrl });
+    const text = output.join("\n");
+    expect(text).toContain("specify --registry <url> again");
+    expect(text).toContain("official registry");
+    expect(text).not.toContain(registryUrl);
+    expect(text).not.toContain("Run 'mcpm publish'");
   });
 
   it.each([true, false])("keeps missing-manifest recovery in preview mode (json=%s)", async (json) => {
@@ -111,7 +116,7 @@ describe("handlePublishCheck", () => {
     });
 
     const text = lines.join("");
-    expect(text).toMatch(/ready to publish/i);
+    expect(text).toMatch(/local preview complete/i);
     // health 15 + static (40 - 2) + external 0 + meta 0 = 53, out of maxPossible 80
     // (30 + 40 + 10; the external bucket is not credited). Regression pin for the
     // hardcoded `/100` denominator — goes RED if the literal comes back.
@@ -312,7 +317,7 @@ describe("manifestToEntry — trust gate blind spot on runtimeArguments/environm
     ).toBe(true);
   });
 
-  it("handlePublishCheck blocks with the real scanner instead of saying 'Ready to publish'", async () => {
+  it("handlePublishCheck blocks with the real scanner instead of reporting a successful preview", async () => {
     const { handlePublishCheck } = await import("../../commands/publish/check.js");
     const { scanTier1 } = await import("../../scanner/tier1.js");
     const { computeTrustScore } = await import("../../scanner/trust-score.js");
@@ -328,7 +333,7 @@ describe("manifestToEntry — trust gate blind spot on runtimeArguments/environm
         }
       )
     ).rejects.toThrow(/critical|high|blocked/i);
-    expect(lines.join("")).not.toMatch(/ready to publish/i);
+    expect(lines.join("")).not.toMatch(/local preview complete/i);
   });
 });
 
