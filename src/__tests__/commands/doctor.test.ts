@@ -124,6 +124,20 @@ describe("doctorHandler — client detection", () => {
 // ---------------------------------------------------------------------------
 
 describe("doctorHandler — config validity", () => {
+  it("does not diagnose an adapter permission failure as a syntax error", async () => {
+    const adapter = makeAdapter("cursor");
+    vi.mocked(adapter.read).mockRejectedValue(Object.assign(new Error("private path"), { code: "EACCES" }));
+    const cap = captureOutput();
+    const deps = makeHealthyDeps({
+      checkConfigExists: async (id) => id === "cursor",
+      getAdapter: () => adapter,
+      output: cap.fn,
+    });
+    expect(await doctorHandler(deps)).toBe(1);
+    expect(cap.text()).toMatch(/unreadable or malformed/i);
+    expect(cap.text()).not.toMatch(/JSON parse error|fix the JSON syntax|private path/i);
+  });
+
   it("reports server count for valid config files", async () => {
     const deps = makeHealthyDeps({
       checkConfigExists: vi.fn().mockResolvedValue(true),      getAdapter: vi.fn().mockReturnValue(
@@ -396,6 +410,7 @@ describe("doctorHandler — cross-client (advisory)", () => {
     const code = await doctorHandler(deps);
     expect(cap.text()).toMatch(/⚠ fs .*missing in cursor/);
     expect(cap.text()).toContain("mcpm sync --check");
+    expect(cap.text()).toContain("exits 2");
     expect(code).toBe(0); // drift is advisory — must NOT flip the exit code
   });
 
@@ -458,6 +473,9 @@ describe("doctorHandler — plaintext-secret scan (F9)", () => {
     expect(cap.text()).toContain("Plaintext secrets (advisory):");
     expect(cap.text()).toContain("GITHUB_TOKEN");
     expect(cap.text()).toContain("mcpm secrets set");
+    expect(cap.text()).toContain("mcpm:keychain:<id>/<KEY>");
+    expect(cap.text()).toContain("guarded stdio");
+    expect(cap.text()).toContain("no slashes");
     expect(cap.text()).not.toContain(ghToken); // value never rendered
   });
 
@@ -470,6 +488,7 @@ describe("doctorHandler — plaintext-secret scan (F9)", () => {
     };
     const report = renderReportText(buildDoctorReport(model, env));
     expect(report).toContain("1 plaintext secret(s)");
+    expect(report).toContain("actual backend unknown");
     expect(report).not.toContain("secret-srv");
     expect(report).not.toContain("GITHUB_TOKEN");
     expect(report).not.toContain(ghToken);

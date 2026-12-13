@@ -17,7 +17,7 @@ do-not-proceed.
 | `mcpm verify` | lockfile integrity verified | `1` | repo-only, **client-free** CI gate: the same fail-closed integrity pass as `up --frozen` (drift / unverifiable / format mismatch / suspicious missing baseline), plus `1` when no lock file is found. `--json` emits the verify model |
 | `mcpm up --ci` | applied, no prompts | `1` | non-interactive; also non-zero on shadow collisions when combined with `--check-shadowing` |
 | `mcpm sync --check` | all clients in sync **and every config readable** | **`2`** on drift/conflict, on an entry that failed shape validation, or on a config that could not be read at all; `1` on error | **`2` is the drift signal** — the value CI consumes. `--json` emits the drift model. Since 0.37.0 (`#59`), `2` also covers "could not verify": previously an unreadable entry or config exited `0`, reporting in-sync over input never compared |
-| `mcpm audit` | scan complete | `1` when overall trust level is **risky**; **`2`** when the invocation cannot be satisfied | advisory findings (e.g. a delisted/deprecated server) lower the score but do not by themselves flip the exit. `2` is scoped to four invocations mcpm refuses outright: `--min-trust` above the highest score audit could produce for *every* scanned server, `--fix --json` without `--yes`, `--min-trust` without `--fix`, and `--sarif` with `--fix`. It is **not** a general "usage errors exit 2" promise — Commander's own argument-parse failures (e.g. `--min-trust 150`) still exit `1` |
+| `mcpm audit` | no remaining risky rows or reported removal failures after any fix (see [duplicate names](#audit-removal-by-name)) | `1` for remaining **risky** rows, including lookup errors, or reported removal failures; **`2`** when the invocation cannot be satisfied | advisory findings (e.g. a delisted/deprecated server) lower the score but do not by themselves flip the exit. `2` is scoped to four invocations mcpm refuses outright: `--min-trust` above the highest score audit could produce for *every* scanned server, `--fix --json` without `--yes`, `--min-trust` without `--fix`, and `--sarif` with `--fix`. It is **not** a general "usage errors exit 2" promise — Commander's own argument-parse failures (e.g. `--min-trust 150`) still exit `1` |
 | `mcpm audit --report-json` | bounded selected assessment complete or empty inventory | `1` for incomplete assessment or existing risky score; `2` for incompatible report flags | Schema-version-1 coverage evidence; no host/installed-byte/health safety verdict. Existing audit formats remain unchanged; [report contract](AUDIT-REPORT.md) |
 | `mcpm scope <project-root>` | fixed candidates inventoried (present or absent) | `1` for an invalid root or incomplete fixed inventory | read-only Claude Code by default; explicit `--client vscode` selects VS Code/Copilot and `--client codex` selects the fixed Codex TOML inventory. `--json` emits a version-1 client-discriminated source/metadata/coverage model, not a health/activation gate. Unsupported profile/host coverage remains unknown even on exit `0`; see [scope contract](PROJECT-SCOPE.md) |
 | `mcpm review-artifacts <before.tar> <after.tar> --profile <profile>` | bounded byte inventory and supported declaration coverage complete | `1` for incomplete/unsupported input or declaration coverage | advisory version-1 receipt, never an update approval/safety/activation gate; [archive/profile contract](ARTIFACT-REVIEW.md) |
@@ -321,7 +321,10 @@ documented; until then, pin to the exit codes, not the field names.
 
 `mcpm doctor --report` is a **redacted, human-pasteable** text snapshot (not JSON):
 OS/arch, mcpm + node versions, per-client server counts, runtime availability,
-confine + secret-store backend, and issue *counts*. It carries **no server names or
+confinement backend availability, OS keychain platform support and issue *counts*.
+It does not probe keychain availability or determine the actual encryption
+backend. An adapter read failure uses the existing `malformed-config` category
+even when the cause is an access error. The report carries **no server names or
 arguments** by design (for pasting into public bug reports). Format is UNSTABLE.
 
 CLI `audit` reads the mcpm store. It does not enumerate client configurations.
@@ -329,7 +332,25 @@ With an empty store, `--sarif` and `--json` emit a plain-text message and exit 0
 For a nonempty store, `mcpm audit --sarif` produces **SARIF 2.1.0** with one
 rule per finding type. The rule catalog and severities may change within
 `0.x`. Validate the report before uploading it to GitHub code scanning.
-Risky findings can produce a valid report with exit 1.
+Risky scores and registry lookup failures both produce exit 1. A failed
+lookup adds no SARIF findings, so a valid report with zero findings can
+still represent incomplete coverage.
+
+In legacy `audit --json`, check each row's `error` first. A failed registry
+lookup retains the compatibility values `score: 0`, `level: "risky"` and
+`findings: []` without an assessment. On main after v0.54.10 these rows
+report `healthCheckRun: false`. In v0.54.10 the placeholder score can make
+that flag incorrectly read `true`.
+
+### Audit removal by name
+
+**Do not run `audit --fix` with duplicate store names.** A failed lookup
+cannot itself trigger removal. But once removal succeeds for a client of a
+below-threshold record, mcpm removes **all** store records with that name.
+The exit check also skips every row with a removed name. Both human and JSON
+modes can therefore exit 0 even when another record with that name failed
+lookup and its client configuration remains in place. A reported client
+removal failure still produces exit 1.
 
 ## Semver-exempt internals (may change any release)
 

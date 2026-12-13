@@ -234,7 +234,7 @@ describe("assertTrustGate — medium-severity blind spot (issue #24)", () => {
       message: `medium finding ${i}`,
       location: `loc ${i}`,
     });
-    await expect(gate([med(1), med(2), med(3)])).rejects.toThrow(/block/i);
+    await expect(gate([med(1), med(2), med(3)])).rejects.toThrow(/3 or more medium/i);
   });
 
   it("does not block on a single non-exfil medium finding", async () => {

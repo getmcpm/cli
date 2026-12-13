@@ -20,7 +20,8 @@ export const PublishErrors = {
 
   /** Pass blocking findings — callers pre-filter. Includes exfil-arg mediums (issue #24). */
   trustGateBlocked(
-    findings: Array<{ severity: "critical" | "high" | "medium" | "low"; message: string }>
+    findings: Array<{ severity: "critical" | "high" | "medium" | "low"; message: string }>,
+    mediumThreshold: number
   ): Error {
     const list = findings
       .map((f) => `    [${f.severity.toUpperCase()}] ${stripAnsi(f.message)}`)
@@ -28,7 +29,7 @@ export const PublishErrors = {
     return new Error(
       [
         "mcpm publish: Security findings block submission.",
-        "  Cause: The server has critical/high findings, or data-exfiltration-shaped arguments.",
+        `  Cause: A critical or high finding, data-exfiltration-shaped arguments, or ${mediumThreshold} or more medium findings block submission.`,
         "  Fix:   Resolve the findings below, then re-run 'mcpm publish check':",
         list,
       ].join("\n")

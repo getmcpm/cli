@@ -10,6 +10,8 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Clarify trust evidence, diagnostic and import guidance, publishing thresholds,
+  stack policy defaults, installation order and large-input inspection limits.
 - Align drift, lock coverage and policy guidance with current behavior.
   Clarify MCP stack previews, supported clients, registry authentication,
   update ordering and blocked notifications.
@@ -31,6 +33,10 @@ published section (it happened to #170).
 
 ### Fixed
 
+- Report failed registry lookups as unassessed in audit summaries and set
+  `healthCheckRun` to false on those legacy JSON rows. Warn that `--fix`
+  can remove duplicate store records by name and mask lookup failures in
+  the exit status. Removal and exit behavior are unchanged.
 - Check only recorded lock entries when calculating `mcpm verify` coverage.
 - Keep `mcpm update` and `mcpm outdated` from offering older or equivalent SemVer publications. Skip names with duplicate installation records and deleted or mismatched listings. Avoid claiming all servers are current when a check fails.
 - Preserve concurrent `mcpm guard mute`, `unmute`, and `pause` edits by locking the policy read and write together.

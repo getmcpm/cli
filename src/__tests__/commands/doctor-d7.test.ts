@@ -115,7 +115,8 @@ describe("doctor --report redaction (D7)", () => {
     // But it DOES carry the redacted env + issue counts.
     expect(text).toContain("darwin arm64 24.5.0");
     expect(text).toContain("0.19.0");
-    expect(text).toContain("secret store:    os-keychain");
+    expect(text).toContain("OS keychain support: enabled");
+    expect(text).toContain("actual backend unknown");
     expect(text).toMatch(/1 missing-runtime/);
   });
 });
@@ -144,7 +145,7 @@ describe("doctorHandler output modes (D7)", () => {
     );
     const out = lines.join("\n");
     expect(out).not.toContain("secret-server-name");
-    expect(out).toContain("secret store:    os-keychain");
+    expect(out).toContain("actual backend unknown");
   });
 });
 

@@ -44,7 +44,8 @@ mcpm why io.github.domdomegg/filesystem-mcp
 mcpm install io.github.domdomegg/filesystem-mcp
 ```
 
-Search shows registry lifecycle status; `info` and `why` explain computed trust.
+Search shows registry lifecycle status. `mcpm info` displays registry
+metadata. Use `mcpm why` for the trust score and its breakdown.
 Review the findings and checks that did not run before accepting an installation.
 The install command writes client configuration; it does not automatically enroll
 the server in runtime protection. Registry names and available versions can change.
@@ -159,7 +160,8 @@ Pin its source and executed CLI version separately. Verification checks lock
 coverage as well as applicable integrity/provenance baselines; unknown or
 unenforceable coverage must remain visible. `audit --sarif` checks the mcpm
 store and prints plain text with exit 0 if it is empty. Validate the SARIF
-report before uploading it to GitHub. Exit codes and JSON are documented in
+report before uploading it to GitHub. A failed lookup can yield zero SARIF
+findings and exit 1. Check coverage and exit codes as documented in
 [contracts](docs/CONTRACTS.md).
 
 When a guard block fires, read its signature and remediation. A legitimate upgrade

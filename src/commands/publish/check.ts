@@ -113,7 +113,7 @@ export function assertTrustGate(findings: Finding[]): void {
     }
   }
 
-  throw PublishErrors.trustGateBlocked(blocking);
+  throw PublishErrors.trustGateBlocked(blocking, MEDIUM_BLOCK_THRESHOLD);
 }
 
 export async function handlePublishCheck(

@@ -600,6 +600,14 @@ describe("CLI smoke — CI-gate exit codes (docs/CONTRACTS.md)", () => {
     });
   });
 
+  it("warns about duplicate store names in audit --fix help", () => {
+    withHome((home) => {
+      const help = run(["audit", "--help"], home);
+      expect(help.code).toBe(0);
+      expect(help.stdout.replace(/\s+/g, " ")).toContain("Do not use with duplicate store names");
+    });
+  });
+
   it("audit exits 1, not 2, on a Commander argument-parse failure", () => {
     // The scoped half of the CONTRACTS promise: exit 2 covers the invocations mcpm
     // itself refuses, NOT everything a user can mistype. parseMinTrust raises

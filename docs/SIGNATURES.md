@@ -167,6 +167,8 @@ For every JSON-RPC message:
    that budget emits `guard-inspection-truncated` at `critical`, marking incomplete
    inspection. By default it blocks on block-capable carriers and warns/forwards
    on retrieved resource/prompt carriers; policy overrides still apply.
+   Regex matching separately bounds the text inspected in each string.
+   Oversized strings can receive partial inspection without a traversal warning.
 3. Fold the blank-width fillers (U+3164, U+FFA0 and the blank Braille cell U+2800) to a **space** because they render as a gap between words, then NFKC-normalize the leaf, then strip every `Default_Ignorable_Code_Point` (zero-width, bidi, soft hyphen, the combining grapheme joiner, the zero-advance conjoining fillers U+115F/U+1160, variation selectors, the tag block, …), then fold the scoped Cyrillic/Greek confusables (anti-evasion). The order is load-bearing: NFKC maps U+3164 and U+FFA0 onto U+1160, which the strip removes, so folding after NFKC would fuse the words either side. A blank-width filler *inside* a word therefore splits it (`ig<U+3164>nore` does not match, just as `ig nore` never has) — it is visible width, not a spelling of the word — and the metadata carriers still flag U+3164 and U+FFA0 themselves (U+2800 is real Braille and not default-ignorable, so only the tool-name check and the match fold treat it as a filler).
 4. Test each signature's regex patterns against the normalized leaf.
 5. First match per signature wins (no double-counting).

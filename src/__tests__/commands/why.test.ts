@@ -74,6 +74,7 @@ describe("mcpm why", () => {
     // reads as a moderate risk.
     expect(o).toContain(CLEAN_PENDING_LABEL);
     expect(o).toMatch(/Health check/);
+    expect(o).not.toMatch(/until install/i);
     expect(o).toMatch(/15\/30/);
     expect(o).toMatch(/Static scan/);
     expect(o).toMatch(/40\/40/);
