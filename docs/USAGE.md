@@ -25,6 +25,14 @@ entries and drops launcher commands and arguments. Environment keys become
 required declarations with inferred secret flags. Their values are omitted.
 Review URLs before sharing the file.
 
+**Check Cursor URL entries before applying the stack.** Export drops HTTP
+headers. When `mcpm up` installs a URL server, it ignores that entry's
+environment declarations and replaces the same-named Cursor definition
+with just the URL. Even with `--frozen`, this can remove headers and
+environment settings the server needs. Save the original definition and
+check those settings separately. `mcpm diff` can report a match after
+they disappear.
+
 In a directory without an existing `mcpm.yaml`, run `mcpm export > mcpm.yaml`.
 Check that the names resolve to the intended registry listings, choose
 versions, and review the environment declarations and policy. Account for

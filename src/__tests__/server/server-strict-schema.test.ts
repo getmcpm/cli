@@ -1,21 +1,15 @@
 /**
  * MCP tool input schemas must be strict ON THE WIRE (security issue #31).
  *
- * `registerTool` accepts either a raw Zod shape or a whole schema. The
- * difference is easy to miss and silently weakens the surface: a raw shape is
- * rebuilt internally as a plain `z.object(shape)`, which DROPS the object-level
- * `strict` setting. Per-field constraints (length bounds, the client enum)
- * survive either way, so the loss is invisible in unit tests of the schemas
- * themselves — it only shows up over a real transport.
- *
- * These tests therefore drive an actual MCP client/server pair rather than
- * asserting on the Zod objects, because the Zod objects were already correct
- * while the wire behaviour was not.
+ * Production passes whole strict schemas to registerTool. Reconstructing
+ * a plain z.object from the field shape would lose object-level strictness.
+ * Exercise registered tools through an in-memory client/server pair to
+ * check what callers see.
  *
  * Guarantees pinned here:
  *   - every registered tool advertises `additionalProperties: false`
- *   - an unknown argument is REJECTED (JSON-RPC -32602), not silently dropped
- *   - valid calls are unaffected
+ *   - unknown arguments are rejected via an error result or a thrown error
+ *   - a well-formed call passes input validation
  *   - the per-field bound and the client enum are still enforced
  */
 
@@ -27,8 +21,8 @@ import type { ServerDeps } from "../../server/handlers.js";
 
 async function connectedClient(): Promise<Client> {
   const server = new McpServer({ name: "mcpm-test", version: "0.0.0" });
-  // Registration does not invoke handlers, and every call in these tests is
-  // rejected by validation before a handler would run.
+  // Invalid calls stop at validation. The well-formed call can reach a
+  // handler and fail because these dependencies are stubs.
   registerTools(server as never, {} as ServerDeps);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test-client", version: "0.0.0" });
@@ -63,7 +57,6 @@ describe("MCP tool schemas are strict on the wire (#31)", () => {
       .filter((t) => (t.inputSchema as { additionalProperties?: unknown }).additionalProperties !== false)
       .map((t) => t.name);
 
-    // A tool registered with `.shape` instead of the whole schema lands here.
     expect(loose).toEqual([]);
   });
 

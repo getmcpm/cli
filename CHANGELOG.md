@@ -10,6 +10,8 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Warn about Cursor URL settings lost during stack installation. Clarify
+  file creation modes, audit inventory version limits and MCP input errors.
 - Explain what stack export omits, when a failed command can still replace
   a lock or remove entries, and how npm snapshots and Guard files are stored.
 - Clarify which client and version `diff` compares, when `up --strict`

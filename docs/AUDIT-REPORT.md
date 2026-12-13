@@ -21,9 +21,10 @@ unreadable/changing files and duplicate JSON keys are refused. This is a bounded
 snapshot check, not filesystem confinement or a whole-host inventory. Supported
 containers are the legacy bare array and `{mcpmSchemaVersion: 2, servers: [...]}`;
 unknown schema versions are incomplete. Rows require a bounded coordinate name,
-nonempty control-free version, known client IDs and an ISO timestamp. Invalid
-rows become indexed gaps without echoing their values; the first valid row for
-a name is retained and later duplicates are gaps. Valid siblings are assessed.
+a version of 1–256 printable ASCII characters (`0x20` through `0x7e`), known
+client IDs and an ISO timestamp. Invalid rows become indexed gaps without
+echoing their values. The first valid row for a name is retained and later
+duplicates are gaps. Valid siblings are assessed.
 
 ## Consume coverage and findings together
 

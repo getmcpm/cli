@@ -131,17 +131,12 @@ export const TOOL_DEFINITIONS = [
 // point. The objects below are `strictObject` so unknown keys are rejected
 // instead of silently dropped.
 //
-// These are passed to `registerTool` WHOLE (not via `.shape`) — see
-// server/index.ts. That distinction is load-bearing: the SDK accepts either a
-// raw shape or a full schema, but a raw shape is rebuilt as a plain
-// `z.object(shape)`, which silently DROPS the object-level `strict` setting.
-// Per-field constraints (the length bound, the client enum) survive either way;
-// strictness does not.
-//
-// Passing the whole schema means the SDK rejects unknown keys with a JSON-RPC
-// -32602 `unrecognized_keys` error, AND advertises `additionalProperties: false`
-// in `tools/list` so a caller can see the contract before calling. Verified over
-// a real in-memory MCP transport in server-strict-schema.test.ts.
+// server/index.ts passes whole schemas to registerTool. Rebuilding a plain
+// z.object from .shape would preserve field constraints but lose strictness.
+// tools/list advertises additionalProperties: false. Unknown keys are rejected
+// before dispatch. The modern client tests observe isError: true, and the
+// strict-schema tests also accept a thrown error without requiring a fixed
+// JSON-RPC error code.
 //
 // The runtime guards in handlers.ts (`validateMcpServerName`, `CLIENT_IDS`)
 // remain as defence in depth.
