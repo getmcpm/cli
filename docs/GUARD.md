@@ -150,12 +150,20 @@ server-managed/MDM/session/other-project restrictions can change native behavior
 See [supported sources, matching and limits](MANAGED-POLICY-VALIDATION.md).
 
 
-The wrap transformation in JSON:
-```
-{ "command": "<orig>", "args": [...], "env": {...} }
-  ↓
-{ "command": "node", "args": ["<abs path to mcpm>/dist/index.js", "guard", "run", "--inner", "--server-name", "<name>", "--declared-env", "<csv of env key names>", "--orig-hash", "<sha256 hash>", "--", "<orig>", ...], "env": {...} }
-```
+**Check the saved launcher.** When wrapping an entry, `mcpm guard enable`
+uses the script path that Node reports in `process.argv[1]`.
+
+| Script path | Saved command and start of the argument list | What the client needs |
+|---|---|---|
+| Absolute script path ending in `dist/index.js` | Node executable followed by the absolute script path and `guard run --inner` | Both the executable and the installed script at the recorded paths |
+| Other script paths, including a symlink named `mcpm` | `mcpm` followed by `guard run --inner` | The intended `mcpm` executable on the client's `PATH` |
+
+Both forms include `--server-name`, the optional `--declared-env` key list
+and `--orig-hash` before `--`. The original command and arguments follow it.
+A wrapped status describes the configuration. It cannot confirm that the
+client can start the relay. Check the saved command and paths after a Node
+version switch, cache cleanup or uninstall. The client's `PATH` can differ
+from your shell's. See [wrapper recognition](#mcpm-guard-status).
 
 Before editing a client configuration, `enable` attempts to save
 `<config>.guard-enable.bak`. The corresponding `disable` snapshot is

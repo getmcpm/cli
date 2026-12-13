@@ -10,6 +10,8 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Describe both Guard launcher forms and their startup requirements.
+  Clarify confinement options and how the verification Action uses npx.
 - Explain why a new lock can lack npm integrity baselines and when
   verification can report missing server declarations.
 - Explain when a stack and lock conflict takes precedence over individual
