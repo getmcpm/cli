@@ -210,7 +210,7 @@ describe("handleOutdated", () => {
     getServer.mockResolvedValueOnce(makeEntry("io.github.a/srv", "1.0.0"))
       .mockRejectedValueOnce(new NotFoundError("io.github.b/srv"));
     await run();
-    expect(output.join("")).not.toContain("All servers are up to date");
+    expect(output.join("")).not.toContain("up to date");
   });
 
   it("shows error row when registry is unavailable for one server but continues others", async () => {
@@ -322,7 +322,8 @@ describe("handleOutdated — makes no claim about change since install", () => {
 
   it("says nothing about trust for an up-to-date server, whatever an old servers.json stored", async () => {
     const text = await runReal(legacyRecord(80), makeEntry("io.github.a/srv", "1.0.0"));
-    expect(text).toContain("All servers are up to date.");
+    expect(text).toContain("mcpm store");
+    expect(text).toContain("Check each client config separately");
     expect(text).not.toMatch(/regress/i);
     expect(text).not.toContain("→");
   });

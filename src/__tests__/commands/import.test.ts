@@ -233,6 +233,8 @@ describe("handleImport — some already tracked", () => {
       confirm: vi.fn().mockResolvedValue(true),
     });
     await handleImport({}, deps);
+    expect(deps.confirm).toHaveBeenCalledWith(expect.stringContaining("Import 1 new server"));
+    expect(deps.confirm).toHaveBeenCalledWith(expect.stringContaining("registry"));
     // Only "postgres" is new
     expect(addToStoreMock).toHaveBeenCalledTimes(1);
     expect(addToStoreMock.mock.calls[0][0].name).toBe("postgres");
@@ -291,7 +293,7 @@ describe("handleImport — all already tracked", () => {
       confirm: confirmMock,
     });
     await handleImport({}, deps);
-    // Table is shown, then prompt, then "imported 0, skipped 1"
+    expect(confirmMock).toHaveBeenCalledWith(expect.stringContaining("0 new servers"));
     expect(confirmMock).toHaveBeenCalledOnce();
   });
 
@@ -547,6 +549,45 @@ describe("handleImport — adapter errors", () => {
 // ---------------------------------------------------------------------------
 
 describe("handleImport — de-duplication across clients", () => {
+  it("identifies the first client's definition as the only preview and scan source", async () => {
+    const lines: string[] = [];
+    const scan = vi.fn(scanTier1);
+    const deps = makeDeps({
+      detectClients: async () => ["cursor", "gemini-cli"],
+      getAdapter: id => makeAdapter(id, { demo: { command: "node", args: [id + ".js"] } }),
+      output: line => lines.push(line),
+      scanTier1: scan,
+    });
+    await handleImport({ yes: true }, deps);
+    const text = lines.join("\n");
+    expect(text).toContain("cursor, gemini-cli");
+    expect(text).toContain("cursor.js");
+    expect(text).not.toContain("gemini-cli.js");
+    expect(text).toContain("first listed client");
+    expect(text).toContain("offline scan");
+    expect(scan).toHaveBeenCalledTimes(1);
+    expect(scan.mock.calls[0][0].server.packages?.[0].runtimeArguments).toEqual(["cursor.js"]);
+  });
+
+  it("explains that a Gemini httpUrl is absent from the preview and offline scan", async () => {
+    const lines: string[] = [];
+    const scan = vi.fn(scanTier1);
+    const remote = { httpUrl: "https://gemini.example.invalid/mcp" };
+    const deps = makeDeps({
+      detectClients: async () => ["gemini-cli"],
+      getAdapter: id => makeAdapter(id, { demo: remote as McpServerEntry }),
+      output: line => lines.push(line),
+      scanTier1: scan,
+    });
+    await handleImport({ yes: true }, deps);
+    const text = lines.join("\n");
+    expect(text).toContain("(no command)");
+    expect(text).not.toContain(remote.httpUrl);
+    expect(scan.mock.calls[0][0].server.remotes).toBeUndefined();
+    expect(text).toContain("use only the url field");
+    expect(text).toContain("httpUrl is omitted");
+  });
+
   it("treats servers with the same name from different clients as one entry", async () => {
     const addToStoreMock = vi.fn().mockResolvedValue(undefined);
     // Same server name "filesystem" in both claude-desktop and cursor

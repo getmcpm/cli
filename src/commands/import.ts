@@ -94,7 +94,7 @@ async function readClientServers(
 /**
  * Collects all servers from the given clients and de-duplicates by server name.
  * If the same server name appears in multiple clients, a single entry is returned
- * with all client IDs in its `clients` array.
+ * with all contributing client IDs and only the first readable definition.
  */
 function deduplicateServers(discovered: DiscoveredServer[]): Array<{
   name: string;
@@ -279,7 +279,7 @@ export async function handleImport(
 
   // Display table
   const table = new Table({
-    head: [chalk.bold("Client"), chalk.bold("Server Name"), chalk.bold("Command / URL")],
+    head: [chalk.bold("Clients"), chalk.bold("Server Name"), chalk.bold("Command / url (first client)")],
     style: { head: ["cyan"] },
   });
 
@@ -292,6 +292,8 @@ export async function handleImport(
   }
 
   output(table.toString());
+  output("The preview uses the first listed client for each name. Only new names receive an offline scan of that definition.");
+  output("For endpoints, both use only the url field. Gemini httpUrl is omitted.");
   output("");
 
   // Determine which are already tracked
@@ -300,10 +302,10 @@ export async function handleImport(
   const newServers = uniqueServers.filter((s) => !trackedNames.has(s.name));
   const alreadyTrackedCount = uniqueServers.length - newServers.length;
 
-  const totalCount = uniqueServers.length;
-  const promptMessage =
-    `Import ${totalCount} server${totalCount === 1 ? "" : "s"} into mcpm management? ` +
-    `This lets mcpm track, audit, and update them.`;
+  const promptMessage = newServers.length === 0
+    ? "All names are already tracked (0 new servers). Finish without adding records?"
+    : `Import ${newServers.length} new server${newServers.length === 1 ? "" : "s"} into the mcpm store? ` +
+      "Local names may be ineligible for registry audits and updates.";
 
   // Confirm (skip if --yes)
   let shouldImport = options.yes ?? false;
@@ -339,7 +341,7 @@ export async function handleImport(
           `${label}: "${safeName}" has ${findings.length} security finding` +
           `${findings.length === 1 ? "" : "s"} ` +
           `(trust ${trustScore.score}/${trustScore.maxPossible}, top severity: ${severity}). ` +
-          `Review the imported configuration. ${chalk.bold("mcpm audit")} separately checks registry metadata for the whole store.`
+          `Review the imported configuration in ${clients[0]}. ${chalk.bold("mcpm audit")} separately checks registry metadata for stored names it can resolve.`
         )
       );
     }

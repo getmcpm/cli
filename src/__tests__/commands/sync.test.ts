@@ -39,6 +39,31 @@ describe("handleSync", () => {
     expect(cap.text()).toMatch(/in sync/i);
   });
 
+  it("limits agreement to the fields compared even with different values and disabled state", async () => {
+    const cap = capture();
+    const result = await handleSync({}, makeDeps({
+      cursor: { demo: { command: "node", disabled: true, env: { REGION: "east" } } },
+      "gemini-cli": { demo: { command: "node", env: { REGION: "west" } } },
+    }, cap.output));
+    expect(exitCodeFor(result, true)).toBe(0);
+    expect(cap.text()).toContain("in sync on compared fields");
+    expect(cap.text()).toContain("values and disabled state");
+    expect(cap.text()).not.toMatch(/east|west/);
+  });
+
+  it("qualifies agreement when httpUrl values differ", async () => {
+    const cap = capture();
+    const result = await handleSync({}, makeDeps({
+      cursor: { demo: { httpUrl: "https://one.invalid" } as McpServerEntry },
+      "gemini-cli": { demo: { httpUrl: "https://two.invalid" } as McpServerEntry },
+    }, cap.output));
+    expect(exitCodeFor(result, true)).toBe(0);
+    expect(result.model.inSync).toBe(1);
+    expect(cap.text()).toContain("the url field");
+    expect(cap.text()).toContain("httpUrl");
+    expect(cap.text()).not.toContain(".invalid");
+  });
+
   it("flags a server missing from one client and sets drift=true", async () => {
     const cap = capture();
     const entry: McpServerEntry = { command: "npx", args: ["fs"] };

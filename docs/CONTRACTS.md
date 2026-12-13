@@ -153,6 +153,15 @@ compatibility policy below.
 | `issues[]` | Critical `kind` (`malformed-config`, `missing-runtime`) and diagnostic `message`. |
 | `ok` | Exactly whether `issues` is empty. Missing configs, unavailable unused runtimes and advisory findings can coexist with `ok:true`. It does not certify safety or complete coverage. |
 
+Doctor's `crossClient.consistent` and `mcpm sync` use the same comparison.
+For each name they check presence and compare only `command`, ordered
+`args`, `url` and the sets of environment and header keys in readable
+definitions. Values of those keys, disabled state and other fields such as
+`httpUrl` can differ even when these checks agree. For example, a parked
+entry can match an active one. [Export preflight](#export---preflight-schema-version-1)
+compares the full parsed definitions for duplicate names and can flag
+differences that these checks ignore.
+
 Inspect `clients`, `issues`, `crossClient` and `secrets` together; an agent must
 not reduce the model to `ok` or an empty issue list. Root and nested output objects
 allow additive fields; consumers must tolerate them and future reason codes.
@@ -265,7 +274,10 @@ If multiple installation records share a server name, both commands report an
 `update` leaves those installations unchanged even with `--yes`. A single
 record listing multiple clients remains eligible.
 
-For unique names, both commands compare the installed and latest registry **publication** versions.
+For unique names, both commands compare the **publication** version recorded
+in the mcpm store with the latest registry version. The `oldVersion` field
+in `update --json` and `installedVersion` in `outdated --json` come from that
+record. Neither field verifies the version launched by an individual client.
 If the registry returns an older SemVer version, both commands report a per-server
 `error` and skip it even with `--yes`. Equal precedence (including build metadata changes) needs no
 update. Identical opaque labels are unchanged. Distinct opaque labels still count
@@ -274,6 +286,17 @@ their direction before authorizing an update. An `outdated --json` change
 label of `unknown` can also represent an ordered prerelease change without a
 major, minor or patch change. Deleted and mismatched listings are ineligible.
 Check each row for errors before treating the inventory as current.
+
+### Partial updates
+
+One successful client write can advance the shared
+store record even if another client stays on the old version. A record
+with no clients can also advance. After an attempted update, inspect
+`clientErrors` even when `updated: true` and `error: null`. Rows returned
+when there is nothing to apply or confirmation is declined omit
+`clientErrors`. A later `update` or `outdated` can report the store as
+current without rechecking the clients. Verify each client's configuration
+separately, especially after a write warning.
 
 ### `audit --report-json`, schema version 1
 

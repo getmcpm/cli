@@ -5,6 +5,8 @@ import type { InstalledServer } from "../store/servers.js";
 import type { ServerEntry } from "../registry/types.js";
 import { assessServerStatus } from "../scanner/registry-status.js";
 
+export const STORE_UP_TO_DATE = "Publication versions in the mcpm store are up to date. Check each client config separately.";
+
 export interface UpdateCheck {
   versionChange: "none" | "patch" | "minor" | "major" | "unknown";
   error?: string;
@@ -104,7 +106,7 @@ export function checkUpdate(installed: string, entry: ServerEntry): UpdateCheck 
   if (order < 0) {
     return {
       versionChange: "unknown",
-      error: `Registry version ${latest} is older than installed version ${installed}; downgrade skipped`,
+      error: `Registry version ${latest} is older than the stored version ${installed}; downgrade skipped`,
     };
   }
   if (order === 0) return { versionChange: "none" };

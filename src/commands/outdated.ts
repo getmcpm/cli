@@ -21,7 +21,7 @@
 import { Command } from "commander";
 import chalk from "chalk";
 import ora from "ora";
-import { checkUpdate, fetchUpdateEntries, hasOpaqueVersion, type UpdateCheck } from "./update-check.js";
+import { checkUpdate, fetchUpdateEntries, hasOpaqueVersion, STORE_UP_TO_DATE, type UpdateCheck } from "./update-check.js";
 import type { InstalledServer } from "../store/servers.js";
 import type { ServerEntry } from "../registry/types.js";
 import type { Finding } from "../scanner/tier1.js";
@@ -167,7 +167,7 @@ export async function handleOutdated(
   }
 
   if (outdated.length === 0) {
-    if (errors.length === 0) output(chalk.green("All servers are up to date."));
+    if (errors.length === 0) output(chalk.green(STORE_UP_TO_DATE));
     return;
   }
 

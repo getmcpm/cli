@@ -23,6 +23,7 @@ import type { ClientId } from "../config/paths.js";
 import { sanitizeForTerminal } from "../guard/sanitize.js";
 import {
   buildDriftModel,
+  COMPARISON_SCOPE,
   collectClientStatesWithErrors,
   type DriftDeps,
   type DriftModel,
@@ -154,6 +155,7 @@ function renderDashboard(model: DriftModel, output: (text: string) => void): voi
     table.push([sanitizeForTerminal(server.name), ...model.clients.map((c) => cell(server, c))]);
   }
   output(table.toString());
+  output(COMPARISON_SCOPE);
   output("  legend: ✓ present · absent ≠ shape conflict ? unreadable entry");
 
   const conflicts = model.servers.filter((s) => s.conflict);
@@ -195,7 +197,7 @@ function renderDashboard(model: DriftModel, output: (text: string) => void): voi
   // `inSync + drifted` partitions the servers; the parenthetical sub-counts can
   // overlap (a server can be both missing-somewhere and conflicting-elsewhere).
   output(
-    `${model.inSync} in sync · ${model.drifted} drifted (${missingCount} missing in ≥1 client, ` +
+    `${model.inSync} in sync on compared fields · ${model.drifted} drifted (${missingCount} missing in ≥1 client, ` +
       `${conflicts.length} shape ${conflictWord}` +
       // #59: without this the line reads "1 drifted (0 missing, 0 conflicts)"
       // — a drift count with no stated cause.
