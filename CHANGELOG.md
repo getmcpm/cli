@@ -10,6 +10,8 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Clarify which Cursor settings survive forced installation and when
+  stack export selects a URL over a command.
 - Explain why a PyPI version can go unchecked in `mcpm diff` and identify
   `verify --json` entries in `unenforceable` as locked server names.
 - Describe both Guard launcher forms and their startup requirements.
