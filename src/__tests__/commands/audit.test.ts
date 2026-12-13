@@ -3,12 +3,13 @@
  *
  * Strategy:
  * - All external deps (store, registry, scanner) are injected as mocks.
- * - Test handler directly — not Commander parsing.
+ * - Check registered help and test the handler directly.
  * - Cover: 0 servers, safe/caution/risky mix, registry unavailable, --json, exit codes,
  *   Tier 2 available vs not, --fix behavior.
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { Command } from "commander";
 import type { InstalledServer } from "../../store/servers.js";
 import type { ServerEntry } from "../../registry/types.js";
 import type { Finding } from "../../scanner/tier1.js";
@@ -132,8 +133,16 @@ function makeDeps(overrides: Partial<AuditDeps> = {}): AuditDeps {
 // Import the handler
 // ---------------------------------------------------------------------------
 
-import { handleAudit } from "../../commands/audit.js";
+import { handleAudit, registerAuditCommand } from "../../commands/audit.js";
 import type { AuditOptions } from "../../commands/audit.js";
+
+it("warns that report mode can still run a configured external scanner", () => {
+  const program = new Command();
+  registerAuditCommand(program);
+  const help = program.commands[0].helpInformation().replace(/\s+/g, " ");
+  expect(help).toMatch(/--report-json .*MCPM_EXTERNAL_SCANNER.*can run/);
+  expect(help).not.toContain("(read-only)");
+});
 
 // ---------------------------------------------------------------------------
 // No servers installed
@@ -993,8 +1002,7 @@ describe("handleAudit — --fix --min-trust above audit's achievable ceiling", (
   // credited server license a threshold in 63..82 that no uncredited server can
   // reach, and the raw candidate filter then deleted those uncredited servers
   // although their evidence was flawless. The reducer has to be `Math.min`: the
-  // guard's claim is "no server in this run could clear this threshold", and the
-  // safe direction on a destructive path is to refuse the run, not to part-execute it.
+  // whole run is refused when any scanned server cannot reach the threshold.
   it("refuses when the threshold is unreachable for ANY server in a mixed-credit run", async () => {
     const scores = [scored(75, 100), scored(60, 80)];
     let i = 0;
@@ -1013,8 +1021,8 @@ describe("handleAudit — --fix --min-trust above audit's achievable ceiling", (
     expect(deps.removeFromStore).not.toHaveBeenCalled();
   });
 
-  it("names the uncredited servers as the reason the ceiling is 62", async () => {
-    const scores = [scored(75, 100), scored(60, 80)];
+  it.each([90, 82])("explains mixed scanner coverage without recommending another threshold at %i", async (minTrust) => {
+    const scores = [scored(82, 100), scored(62, 80)];
     let i = 0;
     const deps = makeDeps({
       getInstalledServers: vi.fn().mockResolvedValue([
@@ -1024,9 +1032,12 @@ describe("handleAudit — --fix --min-trust above audit's achievable ceiling", (
       checkScannerAvailable: vi.fn().mockResolvedValue(true),
       computeTrustScore: vi.fn().mockImplementation(() => scores[i++ % scores.length]),
     });
-    await expect(handleAudit({ fix: true, minTrust: 70, yes: true }, deps)).rejects.toThrow(
-      /io\.github\.test\/b/
-    );
+    const result = handleAudit({ fix: true, minTrust, yes: true }, deps);
+    await expect(result).rejects.toThrow(/above 62.*io\.github\.test\/b/);
+    await expect(result).rejects.toThrow(/external scanner can run.*scanner coverage/i);
+    await expect(result).rejects.not.toThrow(/use --min-trust|or lower|audit does not execute servers/i);
+    expect(deps.removeFromStore).not.toHaveBeenCalled();
+    expect(deps.getAdapter).not.toHaveBeenCalled();
   });
 
   it("ignores servers whose registry lookup failed when deriving the ceiling", async () => {

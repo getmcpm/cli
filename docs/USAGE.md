@@ -187,6 +187,13 @@ that name and exit 0 while an unassessed client remains configured. One
 record listing multiple clients is distinct from multiple records sharing
 a name. The report is a snapshot and does not lock the store for a later fix.
 
+If `audit --fix --min-trust` rejects a threshold, check each server's
+`checks.external` in the report. A scanner can return usable findings for
+one server and fail on another. In that case one score can reach 82 while
+another is capped at 62. Audit refuses the entire fix when the threshold
+exceeds even one assessed server's ceiling. Investigate missing coverage
+before retrying. In v0.54.10 the suggested threshold can itself be rejected.
+
 For GitHub code scanning, capture `mcpm audit --sarif > mcpm.sarif` and retain
 the exit code. Upload only a valid SARIF 2.1.0 report, including when risky
 findings cause exit 1. An invalid or missing report leaves coverage unknown.

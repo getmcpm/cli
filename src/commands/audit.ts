@@ -96,12 +96,9 @@ const flawlessAuditScore = maxAchievableBeforeHealthCheck;
  * them: `computeTrustScore` treats a scanner-error as the scanner being ABSENT, which
  * is a statement about the user's scanner, not about the server.
  *
- * So the claim this guard enforces is the strong one — no server in this run could
- * clear this threshold — and a run where any server structurally cannot is refused
- * whole. Refusing deletes nothing, which is the only safe direction on the CLI's one
- * destructive score gate; the alternative (silently sparing the servers that cannot
- * reach the bar, and removing the rest) would spare whichever server most recently
- * broke the user's scanner.
+ * Refuse the whole run if even one scanned server cannot reach the threshold
+ * with the checks credited to it. Skipping only the uncredited servers would
+ * spare whichever server most recently broke the user's scanner.
  */
 function minAchievableAuditScore(scored: readonly TrustScore[]): number {
   const credited = flawlessAuditScore(true);
@@ -388,18 +385,11 @@ export async function handleAudit(
           .filter((r) => r.error === undefined && !externalCredited(r.score))
           .map((r) => r.name);
         const mixed = uncredited.length > 0 && uncredited.length < scanned.length;
-        // Advise the highest score a server in THIS run actually reached, never the
-        // model ceiling. The ceiling is what a hypothetical best server could score, and
-        // recommending it walks the user straight into the residual band: a clean npm
-        // server tops out at 60 (the `npx -y` launcher class costs one `low`), so
-        // "use --min-trust 62" would remove an entire all-npm stack — the outcome this
-        // guard exists to prevent. The best observed score is the largest threshold that
-        // is not vacuous: at least one server is at or above it by construction.
-        const bestObserved = Math.max(...scanned.map((t) => t.score));
+        // The best observed score can exceed the shared ceiling. Neither
+        // number establishes an appropriate removal threshold.
         throw new AuditUsageError(
-          `--min-trust ${options.minTrust} is above ${ceiling}, the highest score \`mcpm audit\` ` +
-            `could produce for every one of these servers. ` +
-            `At least one would fall below it whatever its evidence, so --fix would propose it for removal. ` +
+          `--min-trust ${options.minTrust} is above ${ceiling}, the lowest score ceiling among the assessed servers. ` +
+            `Audit refused --fix before removing any servers. ` +
             (mixed
               ? `The external scanner was not credited for ${uncredited.length} of ${scanned.length} servers ` +
                 // Not `.map(sanitizeForTerminal)`: its second parameter is a length
@@ -408,17 +398,16 @@ export async function handleAudit(
                 `(${uncredited.map((n) => sanitizeForTerminal(n)).join(", ")}), which caps them at ${ceiling}. ` +
                 `A scanner that answers \`--version\` but cannot scan a server still counts as absent. `
               : "") +
-            `Audit does not execute servers, so the health check never runs (15 of 30 points), and it does not ` +
-            `read download counts (registry metadata caps at 7 of 10). ` +
-            `The highest score any server here actually reached is ${bestObserved} — use --min-trust ${bestObserved} or lower, ` +
-            `since a higher threshold removes servers for what audit cannot measure rather than for their evidence.`
+            `Built-in audit skips health checks (15/30) and download counts (registry metadata up to 7/10). ` +
+            `A configured external scanner can run and may launch servers. ` +
+            `Review scanner coverage and each server's findings before retrying --fix.`
         );
       }
     }
   }
 
-  // --sarif mode: a read-only SARIF 2.1.0 report for GitHub code-scanning. Report
-  // only — never fixes. A lookup failure also exits 1 but contributes no findings.
+  // --sarif reports the scan without applying fixes. A lookup failure also
+  // exits 1 but contributes no findings.
   if (options.sarif === true) {
     // __PKG_VERSION__ is a tsup build-time define; guard for non-bundled (test) runs.
     const version = typeof __PKG_VERSION__ === "string" ? __PKG_VERSION__ : "0.0.0";
@@ -574,7 +563,7 @@ export function registerAuditCommand(program: Command): void {
     .command("audit")
     .description("Assess servers recorded in the mcpm store")
     .option("--json", "Output JSON (plain text for an empty store)")
-    .option("--report-json", "Output versioned coverage evidence for the mcpm store (read-only)")
+    .option("--report-json", "Report versioned store coverage without applying fixes. A scanner configured via MCPM_EXTERNAL_SCANNER can run and may launch servers.")
     .option("--sarif", "Output SARIF 2.1.0 for a nonempty store (report only, plain text if empty)")
     .option("--fix", "Remove servers below the trust threshold. Do not use with duplicate store names.")
     .option("--min-trust <n>", "threshold used by --fix (default 50)", parseMinTrust)
