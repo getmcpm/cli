@@ -10,6 +10,9 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Show install assessment points without claiming publisher verification,
+  clean tool definitions or an external scan pass. Clarify runtime lookup
+  failures and the scope of the MCPTox fixture tests.
 - Omit install suggestions for deleted listings and clarify trust scoring,
   release authentication and synthetic fixture counts.
 - Correction to v0.35.0: U+051D is Cyrillic small letter we. The tool-name

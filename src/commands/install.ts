@@ -335,9 +335,9 @@ export function formatTrustScore(trustScore: TrustScore): string {
   const lines: string[] = [
     `${bar} ${score}/${maxPossible} ${levelText}`,
     `  \u251C\u2500 Health check: ${!healthCheckWasRun(trustScore) ? "not run" : breakdown.healthCheck > 0 ? "passed" : "failed"}`,
-    `  \u251C\u2500 Tool descriptions: ${breakdown.staticScan === 40 ? "CLEAN (no injection patterns)" : `score ${breakdown.staticScan}/40`}`,
-    `  \u251C\u2500 Package: publisher verification ${breakdown.registryMeta > 0 ? "passed" : "unverified"}`,
-    `  \u2514\u2500 External scan: ${breakdown.externalScan > 0 ? `passed (${breakdown.externalScan}/20)` : "not available (set MCPM_EXTERNAL_SCANNER for deeper analysis)"}`,
+    `  \u251C\u2500 Static metadata scan: ${breakdown.staticScan}/40 points`,
+    `  \u251C\u2500 Registry metadata: ${breakdown.registryMeta}/10 points (does not verify publisher identity)`,
+    `  \u2514\u2500 External scan: ${externalCredited(trustScore) ? `${breakdown.externalScan}/20 points` : "not scored (no usable result)"}`,
   ];
 
   return lines.join("\n");
@@ -584,7 +584,7 @@ export async function handleInstall(
       // Still says what was NOT checked: quieter, not silent.
       if (!jsonMode) {
         output(
-          chalk.cyan("No findings. Install does not run a health check. Server health is unknown.")
+          chalk.cyan("No findings in the scored checks. Install does not run a health check. Server health is unknown.")
         );
       }
       shouldProceed = await confirm(`Install '${name}'?`);

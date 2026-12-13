@@ -13,7 +13,7 @@ import { CLEAN_PENDING_LABEL } from "../../utils/format-trust.js";
 import type { ConfigAdapter, McpServerEntry } from "../../config/adapters/index.js";
 import type { ServerEntry } from "../../registry/types.js";
 import type { Finding } from "../../scanner/tier1.js";
-import type { TrustScore, TrustScoreInput } from "../../scanner/trust-score.js";
+import { computeTrustScore, type TrustScore, type TrustScoreInput } from "../../scanner/trust-score.js";
 import type { InstalledServer } from "../../store/servers.js";
 
 // ---------------------------------------------------------------------------
@@ -1187,6 +1187,30 @@ describe("resolveInstallEntry — immutability", () => {
 // ---------------------------------------------------------------------------
 
 describe("formatTrustScore", () => {
+  it("reports metadata points without claiming publisher or tool verification", () => {
+    const output = formatTrustScore(computeTrustScore({
+      healthCheckPassed: null, hasExternalScanner: false, findings: [],
+      registryMeta: { publishedAt: "2020-01-01T00:00:00Z" },
+    }));
+    expect(output).toContain("Static metadata scan: 40/40");
+    expect(output).toContain("Registry metadata: 3/10");
+    expect(output).not.toMatch(/publisher verification passed|tool descriptions/i);
+    expect(output).toContain("External scan: not scored");
+  });
+
+  it.each([
+    ["high", "secrets", "10/20"],
+    ["critical", "secrets", "0/20"],
+    ["low", "scanner-error", "not scored"],
+  ] as const)("distinguishes %s external findings from unavailable results", (severity, type, expected) => {
+    const output = formatTrustScore(computeTrustScore({
+      healthCheckPassed: null, hasExternalScanner: true, registryMeta: {},
+      findings: [{ severity, type, source: "external", location: "fixture", message: "test" }],
+    }));
+    expect(output).toContain(`External scan: ${expected}`);
+    expect(output).not.toMatch(/External scan: passed/);
+  });
+
   it("returns a string containing the score numbers", () => {
     const trustScore = makeGreenTrustScore();
     const output = formatTrustScore(trustScore);
@@ -1823,8 +1847,7 @@ describe("formatTrustScore — edge cases", () => {
     };
     const result = formatTrustScore(score);
     const stripped = result.replace(/\x1B\[[0-9;]*m/g, "");
-    // External scan score > 0 means it should show "passed"
-    expect(stripped).toMatch(/passed/i);
+    expect(stripped).toContain("External scan: 20/20");
   });
 
   it("shows failed or skipped when healthCheck is 0", () => {
