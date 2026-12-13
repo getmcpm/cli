@@ -10,6 +10,8 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Keep missing-manifest recovery in preview mode, explain the MCP install
+  score floor and scope confinement setup to individual stdio entries.
 - Explain which environment sources `mcpm_up` excludes, when the CLI skips
   URL entries and how to recover when `sync` detects no client configs.
 - Scope strict removal and diff messages to the selected stack. Limit

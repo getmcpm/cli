@@ -12,8 +12,9 @@ export const PublishErrors = {
     return new Error(
       [
         "mcpm publish: No .mcpm-publish.yaml found in this directory.",
-        "  Cause: The publish manifest has not been created yet.",
-        "  Fix:   Run 'mcpm publish scaffold' to create one, then re-run 'mcpm publish'.",
+        "  Cause: The manifest is missing or you are in the wrong project directory.",
+        "  Fix:   Check the directory. If needed, run 'mcpm publish scaffold' and review the manifest.",
+        "         Run 'mcpm publish check' with the original preview options, including --json if used.",
       ].join("\n")
     );
   },

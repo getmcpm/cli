@@ -260,16 +260,15 @@ export async function handleInstall(
   // so this path's ceiling is the native one unconditionally.
   const nativeTrust = nativeTrustScore(trust);
   const gateCeiling = maxAchievableBeforeHealthCheck(false);
+  const floorNotice = nativeTrust.score < HARD_TRUST_FLOOR
+    ? `This score is below the MCP floor of ${HARD_TRUST_FLOOR}. No minTrustScore value can admit this server at its current score.`
+    : `This score meets the MCP floor of ${HARD_TRUST_FLOOR}. Other install checks still apply.`;
   if (minScore > gateCeiling.score) {
-    // Recommend the OBSERVED score, not the ceiling — `audit`'s sibling guard does the
-    // same, and recommending 62 would itself be unsatisfiable for any npm server (they
-    // cap at 60 on the `npx -y` launcher class), producing a second rejection.
     throw new Error(
       `minTrustScore ${minScore} is above ${gateCeiling.score}, the highest score this gate can ` +
       `award. This gate does not run a health check or read a download count, so ` +
-      `${gateCeiling.maxPossible - gateCeiling.score} of ${gateCeiling.maxPossible} points are unreachable here — ` +
-      `this is a property of the gate, not of "${args.name}", which scored ` +
-      `${nativeTrust.score}/${nativeTrust.maxPossible}. Use ${nativeTrust.score} or lower.`
+      `${gateCeiling.maxPossible - gateCeiling.score} of ${gateCeiling.maxPossible} points are unreachable here. ` +
+      `Server "${args.name}" scored ${nativeTrust.score}/${nativeTrust.maxPossible}. ${floorNotice}`
     );
   }
   if (nativeTrust.score < minScore) {
@@ -279,7 +278,7 @@ export async function handleInstall(
       (nativeTrust.excludedExternalCredit > 0
         ? `An external scanner's ${nativeTrust.excludedExternalCredit} points are excluded from this floor because mcpm cannot verify them. `
         : "") +
-      `Install rejected for safety. Use mcpm CLI with --yes to override after manual review.`
+      `Install rejected for safety. ${floorNotice}`
     );
   }
 

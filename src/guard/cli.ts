@@ -396,7 +396,14 @@ function renderDoctorConfineText(
     return out.join("\n");
   }
   if (servers.length === 0) {
-    out.push("  No servers enrolled in confinement. Enroll with `mcpm guard enable --confine`.", "");
+    out.push(
+      "  No servers enrolled in confinement. Check per-client wrappers with `mcpm guard status`.",
+      "  For an unwrapped stdio entry, use `mcpm guard enable --client <id> --server <name> --confine`.",
+      "  Already-wrapped entries are skipped. To change a recognized wrapper, stop the server first.",
+      "  Use `mcpm guard disable --client <id> --server <name>` and confirm the intended entry was unwrapped",
+      "  before enabling with --confine and the same filters. Verify the profile and wrapper markers before restart.",
+      "",
+    );
     return out.join("\n");
   }
   out.push(`  Enrolled servers (${servers.length}):`);
