@@ -142,11 +142,12 @@ describe("verifyHandler — block matrix", () => {
     expect(d.out()).toMatch(/integrity format changed/i);
   });
 
-  it("lock-wide no baseline → benign refuse (exit 1), NEVER fetches", async () => {
+  it("lock-wide gap without provenance exits 1 without guessing the cause or fetching", async () => {
     const d = deps(lockOf({ a: npmEntry("@test/a"), b: npmEntry("@test/b") }), async () => snap(SRI_OLD));
     const code = await verifyHandler(d.deps);
     expect(code).toBe(1);
     expect(d.out()).toMatch(/no integrity baselines/i);
+    expect(d.out()).toMatch(/incomplete npm metadata.*dist\.integrity.*npmIntegrity/i);
     expect(d.fetch).not.toHaveBeenCalled();
   });
 
@@ -158,6 +159,7 @@ describe("verifyHandler — block matrix", () => {
     const code = await verifyHandler(d.deps);
     expect(code).toBe(1);
     expect(d.out()).toMatch(/no integrity baseline recorded/i);
+    expect(d.out()).toContain("npmIntegrity");
   });
 
   it("pypi-only lock → coverage notice, ok, exit 0 (never a refuse-to-run)", async () => {
@@ -368,7 +370,8 @@ describe("verifyHandler — provenance gate (F8/B3)", () => {
     );
     const code = await verifyHandler(d.deps);
     expect(code).toBe(1);
-    expect(d.out()).toMatch(/no integrity baselines/i); // benign note still shown
+    expect(d.out()).toMatch(/no integrity baselines/i);
+    expect(d.out()).toContain("dist.integrity");
     expect(d.out()).toMatch(/provenance regressed/i); // but the real block is NOT hidden behind it
   });
 });

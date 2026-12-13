@@ -520,7 +520,7 @@ servers:
     });
 
     await expect(handleLock({ stackFile: stackPath }, deps)).rejects.toThrow(
-      /1 server\(s\) failed to resolve.*left unchanged[\s\S]*mcpm verify.*missing.*stack/i
+      /1 server\(s\) failed to resolve.*left unchanged[\s\S]*readable lock.*mcpm verify.*missing.*stack/i
     );
 
     // Preserve the prior lock even when the stack is available for coverage checks.

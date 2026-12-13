@@ -120,13 +120,16 @@ known server names. It does not compare package identifiers.
 `mcpm verify` is a repo-only, **client-free** gate: it checks your committed
 `mcpm-lock.yaml` against npm's **published** `dist.integrity` record and exits non-zero
 on integrity drift, an unverifiable record, a format mismatch, or a suspicious missing
-baseline. Because it needs no AI clients installed, it runs on a hosted CI runner (where
-`mcpm up` cannot).
+baseline. It runs on a hosted CI runner without a client configuration.
+`mcpm up` requires at least one detected client config.
 
-When `mcpm.yaml` is present, `mcpm verify` checks that each declared server
-has a lock entry. Without the stack it cannot compare declarations and
-rejects an empty lock. On main, an empty lock passes coverage only when
-the stack explicitly declares no servers.
+`mcpm verify` reads the lock first. If initial resolution failed and no
+lock exists, verification reports the missing file before reading the
+stack. An empty `uncovered` array alongside that error tells you nothing
+about coverage. With a readable lock and stack, verification checks for
+each declared server in the lock. Without the stack it cannot compare
+declarations and rejects an empty lock. On main, an empty lock passes
+coverage only when the stack explicitly declares no servers.
 
 **Published versions through v0.54.10** can miss a declaration whose name
 matches an inherited object property, such as `constructor`, even with an
@@ -137,7 +140,14 @@ If any server fails to resolve, `mcpm lock` reports all resolution failures
 and leaves the previous lock intact. Check it against the current stack
 before relying on it.
 
-It **also re-verifies Sigstore provenance** for every npm server whose lock recorded a
+A successful lock can still lack npm integrity baselines. Even a successful
+npm response can omit `dist.integrity`. Check the metadata for each affected
+package version and investigate unexpected gaps. If you regenerate the lock,
+use the same stack path and confirm each expected `npmIntegrity` snapshot
+before retrying verification or frozen installation. A retained provenance
+baseline can still fail independently.
+
+`mcpm verify` **also re-verifies Sigstore provenance** for every npm server whose lock recorded a
 cryptographically `verified` baseline: it re-runs the offline crypto verification
 against npm's current record and fails closed if the attestation regressed — the signer
 identity changed, it no longer verifies, or it can't be re-checked. This is
