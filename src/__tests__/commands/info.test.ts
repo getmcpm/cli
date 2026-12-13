@@ -4,11 +4,12 @@
  * Strategy:
  * - RegistryClient.getServer is injected as a mock (no real network calls).
  * - output() is injected to capture output without process.stdout.write.
- * - Test handler functions directly — not Commander parsing.
- * - Cover: full details display, NotFoundError, NetworkError, --json flag.
+ * - Check registered help and test the handler directly.
+ * - Cover: selected metadata, NotFoundError, NetworkError, --json flag.
  */
 
 import { describe, it, expect, vi } from "vitest";
+import { Command } from "commander";
 import type { ServerEntry } from "../../registry/types.js";
 import { NotFoundError, NetworkError } from "../../registry/errors.js";
 
@@ -106,8 +107,17 @@ function makeMockClient(entry: ServerEntry = FULL_SERVER_ENTRY) {
 // Import after fixture setup
 // ---------------------------------------------------------------------------
 
-import { handleInfo } from "../../commands/info.js";
+import { handleInfo, registerInfo } from "../../commands/info.js";
 import type { InfoOptions } from "../../commands/info.js";
+
+it("describes info as selected registry metadata in both output modes", () => {
+  const program = new Command();
+  registerInfo(program);
+  const help = program.commands[0].helpInformation().replace(/\s+/g, " ");
+  expect(help).toContain("selected registry metadata");
+  expect(help).toContain("formatted JSON");
+  expect(help).not.toMatch(/full details|raw JSON/i);
+});
 
 // ---------------------------------------------------------------------------
 // handleInfo — happy path

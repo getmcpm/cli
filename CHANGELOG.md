@@ -10,6 +10,8 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Distinguish the `guard unmute` message in v0.54.10 from the new
+  missing-override message and describe which fields `mcpm info` displays.
 - Report when `guard unmute` finds no matching override. Clarify which MCP
   tools enforce trust floors, how SARIF links rules to OWASP categories
   and how to enable Guard confinement.

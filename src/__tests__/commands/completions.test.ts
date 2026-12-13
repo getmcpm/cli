@@ -51,6 +51,7 @@ describe("handleCompletions", () => {
     const script = output.mock.calls[0][0] as string;
     expect(script).toContain("compdef _mcpm mcpm");
     expect(script).toContain("search:Search");
+    expect(script).toContain("info:Show selected registry metadata");
     expect(script).toContain("disable:Disable");
   });
 

@@ -324,9 +324,13 @@ that signature.
 The signature id must exist in the shipped set — typos are rejected with a list of valid ids (see `mcpm guard list-signatures`).
 
 ### `mcpm guard unmute <signature-id>`
-Removes the shared override for new sessions. Restart affected servers after
-removal to reload the policy. If no override matches the exact ID, the command
-reports that and exits 0. Check the ID before assuming a mute was lifted.
+Removes the shared override for the exact signature ID. Restart affected
+servers after removal to reload the policy.
+
+**In v0.54.10**, the command prints `override removed` even when the ID
+doesn't match. Check `signature_overrides` in `~/.mcpm/guard-policy.yaml`
+to confirm the intended override is gone. **On main**, an unmatched ID
+prints `no override found`. Both versions exit 0 for an unmatched ID.
 
 ### `mcpm guard pause [--for <duration>] [--off]`
 Sets a pause window (default 10 min) for new guard sessions. A session started within it forwards without inspection for its entire lifetime. Policy is read only at startup: `--off` or expiry affects subsequent sessions, so restart the wrapped server to resume inspection. Pause/mute commands do not change an already-running session.

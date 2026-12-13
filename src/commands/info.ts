@@ -1,5 +1,5 @@
 /**
- * info command — displays full details about a single MCP server.
+ * info command — displays selected registry metadata for a single MCP server.
  *
  * Exports:
  * - handleInfo() — pure handler function with injectable dependencies for testing
@@ -127,7 +127,7 @@ export async function handleInfo(
   const { server, _meta } = entry;
   const official = _meta?.[OFFICIAL_META_KEY] ?? {};
 
-  // --json flag: output the full ServerEntry as JSON.
+  // Flatten selected server and lifecycle fields into one JSON object.
   if (options.json === true) {
     const jsonData = {
       name: server.name,
@@ -147,7 +147,7 @@ export async function handleInfo(
     return 0;
   }
 
-  // Render full detail view.
+  // Render the text summary.
   const divider = chalk.dim("─".repeat(60));
   const lines: string[] = [];
 
@@ -206,8 +206,8 @@ export async function handleInfo(
 export function registerInfo(program: Command): void {
   program
     .command("info <name>")
-    .description("Show full details for an MCP server")
-    .option("--json", "Output raw JSON instead of formatted display")
+    .description("Show selected registry metadata for an MCP server")
+    .option("--json", "Output selected fields as formatted JSON")
     .action(async (name: string, opts: { json?: boolean }) => {
       const { RegistryClient } = await import("../registry/client.js");
       const client = new RegistryClient();
