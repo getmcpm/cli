@@ -101,7 +101,8 @@ flowchart TD
 ### Guard data flow
 
 See the canonical [guard message flow](GUARD.md#full-message-flow). Each direction
-is inspected independently: block substitutes an error; warn logs and forwards
+is inspected independently. A block drops the frame and returns an error
+when replyable. Blocked notifications have no reply. A warning forwards
 the original frame. `log_only` contributes pass while retaining its finding.
 Tool pins are first-observation TOFU, not install-time approval.
 

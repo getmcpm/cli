@@ -1,5 +1,5 @@
 /**
- * `mcpm outdated` — show installed servers with newer registry versions.
+ * `mcpm outdated` — show installed servers with available updates.
  *
  * Every registry read here is a live fetch; mcpm keeps no registry cache.
  *

@@ -520,11 +520,10 @@ servers:
     });
 
     await expect(handleLock({ stackFile: stackPath }, deps)).rejects.toThrow(
-      /1 server\(s\) failed to resolve/
+      /1 server\(s\) failed to resolve.*left unchanged[\s\S]*mcpm verify.*missing.*stack/i
     );
 
-    // Fail-closed. A lock missing a declared server must never reach disk: `verify`
-    // checks only what the lock CONTAINS, so a truncated lock verifies green.
+    // Preserve the prior lock even when the stack is available for coverage checks.
     expect(deps.writeLockFile).not.toHaveBeenCalled();
 
     // ...but resolution still CONTINUED past the failure — both servers were

@@ -611,7 +611,7 @@ export async function handleInstall(
 
   if (targetClients.length === 0) {
     throw new Error(
-      "No supported AI clients found. Install Claude Desktop, Cursor, VS Code, or Windsurf first."
+      `No supported AI clients found. Supported client IDs: ${CLIENT_IDS.join(", ")}.`
     );
   }
 

@@ -62,8 +62,8 @@ export class PolicyIntegrityError extends Error {
 // SECURITY F2/F8: validate the YAML shape strictly. An unchecked cast lets a
 // malicious YAML write (e.g., `paused_until: 99999999999999`) bypass all
 // inspection because new Date(numeric) is a far-future date. Zod with .catch
-// falls back to an empty policy on any structural mismatch — fail toward
-// MORE restrictive (full inspection) rather than less.
+// falls back to an empty policy on any structural mismatch, dropping
+// stricter block overrides as well as permissive ones.
 const SignatureOverrideSchema = z.object({
   id: z.string().min(1).max(256),
   action: z.enum(["ignore", "warn", "block", "log_only"]),

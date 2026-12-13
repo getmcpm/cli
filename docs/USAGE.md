@@ -103,7 +103,7 @@ Combining `--sarif` with `--fix` exits 2. See the [audit contract](CONTRACTS.md)
 | `mcpm list` | List all installed MCP servers across detected AI clients |
 | `mcpm remove <name>` | Remove an MCP server from client config(s) |
 | `mcpm audit` | Assess servers in the mcpm store. See the inventory and output limits above. |
-| `mcpm update` | Check for newer versions and update installed servers |
+| `mcpm update` | Check for and apply available updates. Verify the direction of changes between non-SemVer labels. |
 | `mcpm outdated` | Show version drift for installed servers (use `mcpm audit` for current security findings) |
 | `mcpm secrets` | Manage MCP server credentials (AES-GCM encrypted at rest; key held in the OS keychain — macOS Keychain / libsecret / Windows DPAPI — so a copied store can't be decrypted off-machine, with a machine-derived-key fallback where no keychain is available). `mcpm secrets migrate` upgrades older entries |
 | `mcpm publish scaffold` | Create a .mcpm-publish.yaml manifest interactively |

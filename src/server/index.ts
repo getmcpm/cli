@@ -16,6 +16,7 @@ import {
   RemoveInput,
   SetupInput,
   UpInput,
+  UP_DESCRIPTION,
   SearchOutput,
   InfoOutput,
   DoctorOutput,
@@ -174,7 +175,7 @@ export function registerTools(
   });
 
   server.registerTool("mcpm_up", {
-    description: "Install all servers from an mcpm.yaml stack file with trust verification. Equivalent to docker-compose up for MCP servers. Runs trust re-assessment and blocks servers that violate the trust policy. Pass profile to install only servers matching that profile, or dryRun to preview what would be installed without making changes.",
+    description: UP_DESCRIPTION,
     inputSchema: UpInput,
     annotations: { destructiveHint: true },
   }, async (args) => {

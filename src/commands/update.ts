@@ -1,5 +1,5 @@
 /**
- * `mcpm update` command — check for newer versions and update installed servers.
+ * `mcpm update` command — check for and apply available updates.
  *
  * Exports:
  * - handleUpdate() — pure handler with injectable deps for testing
@@ -511,7 +511,7 @@ export async function handleUpdate(
 export function registerUpdateCommand(program: Command): void {
   program
     .command("update")
-    .description("Check for newer versions and update installed servers")
+    .description("Check for and apply available updates to installed servers")
     .option("-y, --yes", "Skip confirmation prompt")
     .option("--json", "Output raw JSON")
     .action(async (opts: { yes?: boolean; json?: boolean }) => {

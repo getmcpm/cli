@@ -1359,7 +1359,7 @@ describe("handleInstall — no clients detected", () => {
     });
     await expect(
       handleInstall("io.github.test/my-server", {}, deps)
-    ).rejects.toThrow(/no.*client|client.*not.*found/i);
+    ).rejects.toThrow(/No supported AI clients found.*claude-code.*gemini-cli/i);
   });
 });
 

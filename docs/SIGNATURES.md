@@ -115,7 +115,27 @@ recognized by `guard mute`, `guard list-signatures`, and policy overrides:
 
 > **Note on the two `MCP-CREDENTIAL-PHISHING` signatures.** They target `prompt_content` but their real value is on the **server-initiated** path: `inspectServerInitiated` (run-inner.ts) wraps a `sampling/createMessage` or `elicitation/create` request into a synthetic `prompts/get` frame, scans it, and **re-tags** any finding to the block-capable `sampling_prompt` carrier — so a credential-phishing *prompt* is blocked (error routed back to the server), while the same string in a passive retrieved `prompts/get` template stays warn-only. Both patterns are **solicitation-anchored** (an imperative verb + the credential noun) so a benign mention in replayed conversation history or field-name prose does not fire, and `[\s-]*` separators keep a zero-width-split evasion (`seed​phrase`) matching after `PATTERN_BREAKERS` strips the separator. Generic api-key/password/token solicitation is intentionally out of scope (a server collecting its own config secret is the common legitimate case); OTP/verification-code is deferred (self-pairing is indistinguishable from relay-phishing without provenance).
 
-Plus the runtime drift detectors (`schema-drift`, `schema-drift-cosmetic`, `schema-drift-in-session`) — emitted by the relay, not by the signature engine. Drift is classified per changed field (H4): a **description-only** change is `schema-drift-cosmetic` (severity high → warn, forwarded — the parallel `tool_description` pattern scan still blocks any regex-detectable injection on the same frame, since the relay takes the MAX action); a **schema or annotations** change — or any pre-H4 pin with no stored field hashes — is `schema-drift` (critical → block). A server→client `notifications/tools/list_changed` arms a single-shot re-validation so an *announced* upgrade is classified against the pin rather than tripping the same-session guard. Cosmetic warn is bounded by the pattern-engine regex floor: paraphrased poisoning that the patterns miss can be forwarded with only the drift warning. No model-based judge is part of this pipeline.
+### Tool drift comparisons
+
+The relay checks tool definitions separately from the signature engine.
+An unannounced change to a tool already observed in the session triggers
+`schema-drift-in-session` and leaves the retained session baseline unchanged.
+
+A server's `notifications/tools/list_changed` arms just the next inspected
+`tools/list` result. For a changed tool with retained session field hashes,
+the relay compares against those hashes first, even without a disk pin. It
+updates the session baseline for the announced observation and returns that
+drift finding before comparing with a stored pin. Otherwise the stored pin
+can supply a comparison. Updating the session baseline does not accept a
+new durable pin.
+
+With field hashes, a description-only difference yields
+`schema-drift-cosmetic` (warn by default). A schema or annotation change
+yields `schema-drift` (block by default). A changed stored hash without
+field hashes also gets the coarse block. Accepting a new hash with
+`accept-drift --new-hash` discards the previous field hashes. A separate
+pattern match can still block a description-only change. Text missed by
+the patterns can pass with only a drift warning.
 
 > **Not signatures: confine + orig-hash spawn events.** The `--confine` OS-sandbox primitive (F1, released in v0.16.0) adds **no OWASP signatures** — the catalog above is unchanged by confine. It emits relay/spawn **events** (not detection signatures) to `guard-events.jsonl`: category `CONFINE` — `confine-applied`, `confine-hash-mismatch`, `confine-marker-stripped`, `confine-profile-missing`, `confine-backend-missing`, `confine-marker-malformed`; plus category `RELAY` — `orig-hash-mismatch` (the wrap marker's `--orig-hash` verified at spawn, #108). These reason about spawn-time enrollment/integrity, not JSON-RPC frame content, so they are outside the signature engine.
 

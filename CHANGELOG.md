@@ -10,6 +10,9 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Align drift, lock coverage and policy guidance with current behavior.
+  Clarify MCP stack previews, supported clients, registry authentication,
+  update ordering and blocked notifications.
 - Clarify child environment recovery, pin persistence, tool drift baselines,
   policy logging, mute scope and the limits of `mcpm up --dry-run`.
 - Correct guard recovery messages, confinement and pause guidance, and
