@@ -54,6 +54,18 @@ whose output cannot be read is treated as **absent** rather than as a clean pass
 bucket leaves the total instead of silently earning 20/20 — otherwise any binary that
 exits 0 would raise trust scores.
 
+**A preview can run the scanner.** Built-in metadata checks do not launch the
+candidate server. A configured scanner can. If external execution is outside
+scope, unset `MCPM_EXTERNAL_SCANNER` in the environment that starts the CLI
+or `mcpm serve`. Changing a client shell does not change an already running
+MCP server's environment.
+
+- CLI `why`, `install`, `lock`, `up` (including `--dry-run`) and `audit` can
+  invoke the scanner.
+- The MCP tools `mcpm_audit_report` and `mcpm_up` can invoke the scanner.
+  This includes `mcpm_up` previews with `dryRun: true`. The `mcpm_search`
+  and `mcpm_info` tools skip external scanning.
+
 Package runners (`npx`, `uvx`, `pipx`, `docker`, shells, …) are refused, including via
 symlink or a runner's `-cli.js` entrypoint. Be clear about what that is worth: it is a
 **footgun guard**, not a security boundary. Anyone who can set this variable can usually
@@ -64,11 +76,10 @@ fetch-and-execute vector this seam was rebuilt to remove.
 The retained scanner assessment explains why no scanner is enabled by default: the
 evaluated `snyk/agent-scan` accepted a bare registry coordinate as input, but converted
 that coordinate into an `npx`/`uvx`/`docker run` invocation and started the server to
-inspect it live — conflicting with mcpm's install-then-verify design at the two call
-sites (install, lock) where this runs before you've committed to installing — and
-required a Snyk account and `SNYK_TOKEN`, with no offline mode. This is the repository's
-dated scanner assessment, not a current survey of all providers; see [the implementation
-rationale](../src/scanner/tier2.ts).
+inspect it live. That could start a candidate before the user had decided to
+install it. The evaluated scanner also required a Snyk account and `SNYK_TOKEN`,
+with no offline mode. See the [dated assessment](../src/scanner/tier2.ts)
+for details of the behavior observed at the time.
 
 Those 20 points **inform the score but cannot clear a safety floor.** The MCP server
 surface (`mcpm_install`, `mcpm_up`, `mcpm_setup`) enforces a hard trust floor

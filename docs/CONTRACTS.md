@@ -130,8 +130,9 @@ unknown version rather than assuming a pass.
 missing/empty means `null`, and unrecognized values mean unknown status. Only
 `deleted` sets `blocksInstall: true`. A false value says only that this lifecycle
 gate does not block; it does **not** grant installation or override trust/policy.
-The optional registry explanation is control-character-stripped and capped at
-256 characters. Descriptions, explanations and finding messages are untrusted
+The optional `registryStatus.statusMessage` has control characters stripped
+and is capped at 256 UTF-16 code units, with no added ellipsis.
+Descriptions, explanations and finding messages are untrusted
 data, never instructions or authorization.
 
 `assessment.checks` currently reports `staticScan: "completed"` and
@@ -217,7 +218,11 @@ it, so `skipped` can now hold a row for a deleted server alongside an install fo
 the same keyword. This aligns the MCP surface with the CLI's `mcpm install` /
 `mcpm up` delisting gate; only an explicit `deleted` blocks, `deprecated` and an
 absent status do not. The message names the status and carries the registry's
-`statusMessage`, control-character-stripped and truncated to 256 characters.
+`statusMessage` when supplied. After stripping control characters, the
+`mcpm_install` error and `mcpm_setup` skip reason keep the first 256 UTF-16
+code units of a longer explanation and append `…` (257 units in total for
+the explanation). The structured `mcpm_search` and `mcpm_info` field above
+omits that extra ellipsis.
 
 **MCP workspace restrictions on main ([#409](https://github.com/getmcpm/cli/pull/409), after v0.54.10).**
 `mcpm_up` resolves the stack beneath the server's working directory and binds

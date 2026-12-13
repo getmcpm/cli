@@ -10,6 +10,8 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Explain when configured external scanners can run during assessment
+  and stack previews. Clarify how MCP tools truncate registry explanations.
 - Explain relay exit codes when a child terminates by signal and correct
   the historical v0.28.0 fixture counts.
 - Document how a broken pipe can mask the relay child's exit in v0.54.10
