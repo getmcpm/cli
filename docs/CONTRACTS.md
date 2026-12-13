@@ -6,8 +6,8 @@ tightens (never loosens) at 1.0.
 
 ## Exit codes (stable)
 
-These are the contract CI and scripts should depend on. `0` = success, non-zero =
-do-not-proceed.
+For CI and scripts, stop on a non-zero exit. Check the command-specific
+notes before treating exit `0` as proof that an operation completed.
 
 | Command | `0` | non-zero | Notes |
 |---|---|---|---|
@@ -25,7 +25,8 @@ do-not-proceed.
 | `mcpm install` | installed or confirmation declined | `1` | declining exits 0 without changing client configuration. Check the installation result. Policy and trust blocks, including a deleted listing, exit 1. |
 | `mcpm guard accept-drift` | confirmed operation completed, possibly with no matching pin | `1` | without `--yes` the command prints a preview and exits 1 without prompting or changing pins |
 | `mcpm guard enable` / `disable` | no Claude Code file-policy refusal | `1` on a denied or unknown Claude Code file-policy transformation, including enable `--dry-run` | file-policy projection only; overall host policy stays unknown. Policy refusals count as errors and do not create config backups or confine profiles; unrelated servers may have succeeded |
-| `mcpm guard run` (relay) | child exit `0` | child's code; `1` | propagates the wrapped child's exit, including after a reader disconnect. Returns `1` if a broken pipe prevents startup or the child dies by signal during disconnect cleanup. **Fails closed with `1`** on a confine hash mismatch, a stripped required marker, or a pins-integrity error |
+| `mcpm guard enable --confine` when Guard rejects the profile store | apply aborts before wrapping | `1` with `--dry-run` | In v0.54.10 and on main, both paths print `OS confinement aborted`. Treat this as a failure even on exit `0`. See [store checks and recovery](GUARD.md#store). |
+| `mcpm guard run` (relay) | child exit `0`, or a broken pipe in v0.54.10 | child's code or `1` | **v0.54.10** can exit `0` on `EPIPE` before reporting the child's exit. **On main**, the relay propagates the child's exit even after a reader disconnect. It returns `1` if a broken pipe prevents startup or the child dies by signal during disconnect cleanup. A confine hash mismatch, a stripped required marker or a pins-integrity error fails closed with `1`. |
 | `mcpm guard cleanup` | previewed or pruned tool pins, or had nothing to prune | `1` when it refuses | Preserves handshake pins. Refuses when `pins.json` cannot be read or fails its integrity check, and when a tool pin is held by no readable client config while some detected client's config cannot be read (the servers there are unknown, so the pin cannot be proven orphaned). **Changed in 0.43.0 (#236):** every refusal exited **`0`**, so `mcpm guard cleanup --yes && <next step>` read a refusal as success |
 | `mcpm info` / `mcpm why` | found | `1` when the named server is not in the registry | **Changed in 0.42.0:** both printed `Server '<name>' not found` and exited **`0`**, so `mcpm info X && <next step>` ran the next step on a server that is not there. The message and its stream (stdout) are unchanged; only the code moved, to match `install`/`remove` and the general rule below |
 
