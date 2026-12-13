@@ -2,7 +2,7 @@
 name: mcpm
 description: Discover, assess, verify and manage MCP servers with the @getmcpm/cli package. Use when working with mcpm evidence, project locks or AI client MCP configuration.
 metadata:
-  version: "1.3.7"
+  version: "1.3.8"
   evidence-contract: "mcpm_search, mcpm_info, advertised mcpm_doctor, verify --json and advertised mcpm_audit_report/audit --report-json schemaVersion 1"
 ---
 
@@ -18,9 +18,15 @@ CLI evidence and state the limitation; do not invent fields or upgrade silently.
 
 - Discover candidates with `mcpm_search` or `mcpm search <query> --json`. CLI
   search is a registry listing, not the scored MCP search result.
-- Assess a candidate with `mcpm_info` or `mcpm why <name> --json`. Lookup does
-  not execute a server or prove it is safe. CLI why includes evidence that the
-  served search/info assessment does not, including release cooldown.
+- Assess a candidate with `mcpm_info` or `mcpm why <name> --json`. Built-in
+  metadata checks neither launch the candidate nor prove it safe. CLI
+  `why` checks release cooldown and can run a configured external scanner.
+  The served `mcpm_search` and `mcpm_info` tools skip both checks.
+- If external execution is outside scope, unset `MCPM_EXTERNAL_SCANNER`
+  before running the CLI or starting `mcpm serve`. A scanner can launch
+  the candidate even during `mcpm up --dry-run` or `mcpm_up` with
+  `dryRun: true`. If you cannot verify the server environment, avoid
+  scanner-capable tools for that task.
 - Verify an existing project lock with `mcpm verify --json`. No lock is a
   failure, not permission to create one. If the user wants a new stack, creating
   and locking it belongs to that authorized setup task.

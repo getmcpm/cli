@@ -32,9 +32,9 @@
  * objection was wrong. Two OTHER independent mismatches remain, either one
  * disqualifying: (1) for MCP entries it converts that coordinate into an
  * `npx -y` / `uvx` / `docker run` invocation and CONNECTS TO AND STARTS the
- * server to retrieve live tool descriptions, which conflicts with mcpm's
- * install-then-verify design at the two call sites (install/lock) where this
- * runs before the user has committed to installing. (2) it requires a Snyk
+ * server to retrieve live tool descriptions. Assessment can happen before
+ * the user decides to install, including during why and stack previews.
+ * (2) it requires a Snyk
  * account + `SNYK_TOKEN` and sends component data to Snyk's Analysis API by
  * default — not the local-only posture "a scanner you already installed"
  * implies. Its JSON output is also path-keyed and nested

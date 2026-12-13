@@ -90,8 +90,10 @@ The binary is `mcpm`; the package is **`@getmcpm/cli`**. The Homebrew formula
 | Inventory project exposure | Read-only `scope` metadata: Claude Code (default) and VS Code/Copilot source/instruction candidates, plus fixed Codex TOML sources |
 | Review local artifact changes | Experimental archive-only skill/plugin snapshot comparison with byte/declaration coverage and unknown host state |
 
-These operations answer different questions. An install-time metadata assessment
-does not execute the server or audit its source. A complete inventory does not
+Built-in metadata checks do not execute the server or audit its source.
+An external scanner can launch the server even during `mcpm why` or a stack
+preview. Unset `MCPM_EXTERNAL_SCANNER` before running the CLI or starting
+`mcpm serve` if external execution is outside scope. A complete inventory does not
 establish active selection. A matching lock does not establish safe behavior.
 
 ## Security boundaries and evidence
