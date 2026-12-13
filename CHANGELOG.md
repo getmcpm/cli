@@ -10,6 +10,8 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Explain when a stack and lock conflict takes precedence over individual
+  client URL checks in `mcpm diff`.
 - Clarify when Guard warns about policy checksums and which drift
   comparisons can supply a replacement tool hash.
 - Document the derived confinement scratch directory and the position
