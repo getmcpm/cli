@@ -251,8 +251,11 @@ describe("verifyHandler — honesty + --json", () => {
     expect(model.error).toBeUndefined();
   });
 
-  it("--json preserves coverage limits when no package can be verified", async () => {
-    const d = deps(lockOf({ p: pypiEntry("test-p") }), async () => snap(SRI_OLD));
+  it("--json lists locked server names when no package can be verified", async () => {
+    const d = deps(lockOf({
+      "remote-doc": { url: "https://example.invalid/mcp" },
+      "catalog-app": pypiEntry("test-p"),
+    }), async () => snap(SRI_OLD));
     expect(await verifyHandler(d.deps, { json: true })).toBe(0);
     expect(JSON.parse(d.out())).toMatchObject({
       schemaVersion: 1,
@@ -261,7 +264,7 @@ describe("verifyHandler — honesty + --json", () => {
       checkedNpmCount: 0,
       noBaselines: false,
       blocked: [],
-      unenforceable: ["p"],
+      unenforceable: ["remote-doc", "catalog-app"],
       provenanceBlocked: [],
       checkedProvenanceCount: 0,
       uncovered: [],

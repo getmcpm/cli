@@ -6,8 +6,9 @@
  *
  * Shows: missing servers (in yaml, not installed), extra servers
  * (installed, not in yaml), URL differences and locked trust scores.
- * Registry rows compare only the first readable entry's package version
- * with the locked MCP publication version. No fresh trust check runs.
+ * For a locked registry server, only a version or tag recovered from the
+ * first readable entry is compared with the MCP publication version.
+ * Generated PyPI pins are not parsed. No fresh trust check runs.
  *
  * Exports:
  * - handleDiff()           — injectable handler for testing
@@ -293,14 +294,11 @@ export async function handleDiff(
 /**
  * Best-effort recovery of the installed version from a client config entry.
  *
- * The installed `args` mirror what `resolveInstallEntry` wrote, so a version is
- * only recoverable when it was embedded in the package identifier / image:
- * - npm/pypi: an arg of the form `<identifier>@<version>` (npx/uvx style)
- * - oci:      an arg of the form `<image>:<tag>` (docker `run … image:tag`)
+ * Looks for an npm-style `<identifier>@<version>` argument or an OCI-style
+ * `<image>:<tag>` argument. The generated uvx argument for PyPI uses
+ * `<identifier>===<version>`, which neither pattern recognizes.
  *
- * Returns null when the version cannot be determined from config (the common
- * case for npm servers installed without a pinned version) — callers MUST NOT
- * treat null as a mismatch.
+ * A null result keeps the match status with an unverifiable-version note.
  *
  * Note: an OCI digest pin (`<image>@sha256:<hash>`) satisfies the OCI_IDENTIFIER_RE
  * constraint but is a content digest, not a version — it must never be read as one
@@ -313,7 +311,7 @@ function extractInstalledVersion(
   const args = entry.args;
   if (!args || args.length === 0) return null;
 
-  // npm/pypi: find the arg whose base equals the locked identifier and that
+  // npm: find the arg whose base equals the locked identifier and that
   // carries an `@<version>` suffix. Skip a leading `@` (scoped npm packages).
   for (const arg of args) {
     const atIdx = arg.lastIndexOf("@");
@@ -367,7 +365,9 @@ export function registerDiffCommand(program: Command): void {
   program
     .command("diff")
     .description(
-      "Compare configured servers against the selected stack and its lock file. For locked registry servers, compare only the first readable entry’s package version with the MCP publication version."
+      "Compare configured servers with the stack and lock. For registry servers, only a version or tag " +
+        "found in the first readable entry is compared with the locked MCP publication version. " +
+        "This check cannot read PyPI pins of the form identifier===version."
     )
     .option("-f, --file <path>", "path to mcpm.yaml", "mcpm.yaml")
     .option("--json", "output as JSON")

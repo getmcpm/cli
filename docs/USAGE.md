@@ -150,11 +150,15 @@ installation can still be followed by removals.** Review undeclared entries
 in every detected client before authorizing removals.
 
 Treat `mcpm diff` as a starting point for checking registry versions. It
-compares the first readable entry's package version or image tag with the
-locked MCP publication version. These can differ even for the intended
-package. Check each client's launch arguments against the locked
-`packageVersion` when available. A match can also mean that mcpm could
-not extract a version. Trust scores are snapshots from the lock.
+compares a version or image tag extracted from the first readable entry
+with the locked MCP publication version. These can differ even for the
+intended package. Trust scores are snapshots from the lock.
+
+**Check PyPI versions manually.** `diff` cannot extract the version from
+the `identifier===version` argument mcpm generates for `uvx`. A different
+version can still produce `match` with `package version not verifiable`.
+Compare each client's launch arguments with the locked `packageVersion`
+when available.
 See [comparison coverage](CONTRACTS.md) for JSON and URL rows.
 
 `--check-shadowing` compares stored tool names in `~/.mcpm/pins.json` for the

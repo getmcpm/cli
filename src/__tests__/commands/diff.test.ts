@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
-import { handleDiff } from "../../commands/diff.js";
+import { Command } from "commander";
+import { handleDiff, registerDiffCommand } from "../../commands/diff.js";
+import { resolveInstallEntry } from "../../commands/install.js";
 import type { DiffDeps } from "../../commands/diff.js";
 import type { ClientId } from "../../config/paths.js";
 import type { McpServerEntry } from "../../config/adapters/index.js";
@@ -127,6 +129,37 @@ describe("handleDiff", () => {
     const text = output.mock.calls.map(([line]) => line).join("\n");
     expect(text).toContain(row.detail);
     expect(text).not.toMatch(/in sync/i);
+  });
+
+  it("warns in help that generated PyPI pins are not compared", () => {
+    const program = new Command();
+    registerDiffCommand(program);
+    const help = program.commands[0].helpInformation().replace(/\s+/g, " ");
+    expect(help).toContain("first readable");
+    expect(help).toContain("cannot read PyPI pins of the form identifier===version");
+  });
+
+  it.each(["2.0.0", "9.0.0"])("reports a generated PyPI pin at %s as unverifiable", async version => {
+    const name = "io.github.test/server-a";
+    const identifier = "example-app";
+    const entry = resolveInstallEntry({ server: {
+      name, version: "1.2.0",
+      packages: [{ registryType: "pypi", identifier, version, environmentVariables: [] }],
+    } }, "cursor");
+    expect(entry.args).toEqual([`${identifier}===${version}`]);
+    const lock = basicLock.replace("registryType: npm", "registryType: pypi")
+      .replace('identifier: "@test/server-a"', 'identifier: example-app\n    packageVersion: "2.0.0"');
+    const stackFile = await writeStackAndLock(basicStack, lock);
+    const output = vi.fn();
+    const deps = makeDeps({
+      detectClients: async () => ["cursor"],
+      getAdapter: () => makeAdapter({ [name]: entry }),
+      output,
+    });
+    await handleDiff({ stackFile, json: true }, deps);
+    const [row] = JSON.parse(output.mock.calls[0][0]);
+    expect(row.status).toBe("match");
+    expect(row.detail).toContain("package version not verifiable");
   });
 
   it("shows the locked trust score when the package version is unknown", async () => {

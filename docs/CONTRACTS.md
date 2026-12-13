@@ -241,12 +241,14 @@ When a declared server has no readable entry and any client config is unreadable
 `diff` reports `unreadable` instead of `missing`. Readable client rows are retained.
 
 For a locked registry server, `mcpm diff --json` groups readable entries in
-`clients`. Only the first entry supplies a package version or image tag for
-comparison with the locked MCP publication `version`. The lock's
+`clients`. Only the first entry is searched for a package version or image
+tag to compare with the locked MCP publication `version`. The lock's
 `packageVersion` can differ and is ignored. A `mismatch` can therefore occur
 with the intended package installed. A `match` can mean the version could
 not be extracted, and says nothing about the other clients' versions.
-Any trust score shown comes from the lock.
+In particular, the generated PyPI argument `identifier===version` is not
+recognized. If no version is recovered, `detail` includes
+`package version not verifiable`. Any trust score shown comes from the lock.
 
 `mcpm diff` requires a lock file. For a URL declared in the stack with at
 least one readable client entry, mcpm checks the lock first.
@@ -358,7 +360,7 @@ appearing in `uncovered`. The result fields are unchanged.
 | `verified` / `checkedNpmCount` | number | Matched npm published records / npm records with baselines |
 | `noBaselines` | boolean | npm entries exist but no integrity baseline can be checked |
 | `blocked` | array | `{name, reason, identifier?, npmVersion?}`; reasons include `drift`, `format`, `could-not-verify`, `missing-baseline` |
-| `unenforceable` | string array | Package types/URL servers with no integrity-check mechanism |
+| `unenforceable` | string array | Names of locked servers outside the npm integrity check, including PyPI, OCI and URL entries |
 | `provenanceBlocked` | array | `{name, identifier, npmVersion, reason, detail}`; reasons include `signer-changed`, `regression`, `unverifiable` |
 | `checkedProvenanceCount` | number | Previously crypto-verified baselines eligible for re-check |
 | `uncovered` | string array | Declared servers absent from the lock |
