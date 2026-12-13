@@ -10,6 +10,9 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Explain how partial updates affect the shared store, which client supplies
+  each import preview and scan, and which fields sync and Doctor compare.
+  Count only new names in import confirmations.
 - Clarify Gemini HTTP export limits, the client inventory used by
   `mcpm_audit`, and Guard guidance for missing commands, confinement
   output and integrity reset confirmation.

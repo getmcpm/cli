@@ -394,7 +394,8 @@ describe("doctorHandler — cross-client (advisory)", () => {
     });
     const code = await doctorHandler(deps);
     expect(cap.text()).toContain("Cross-client (advisory):");
-    expect(cap.text()).toMatch(/consistent across 2 clients/);
+    expect(cap.text()).toContain("consistent across 2 clients on compared fields");
+    expect(cap.text()).toContain("values and disabled state");
     expect(code).toBe(0);
   });
 

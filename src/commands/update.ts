@@ -27,7 +27,7 @@ import { resolveInstallEntry } from "./install.js";
 import { stdoutOutput } from "../utils/output.js";
 import { sanitizeForTerminal } from "../guard/sanitize.js";
 import { describeRegistryError } from "../registry/errors.js";
-import { checkUpdate, fetchUpdateEntries, hasOpaqueVersion, type UpdateCheck } from "./update-check.js";
+import { checkUpdate, fetchUpdateEntries, hasOpaqueVersion, STORE_UP_TO_DATE, type UpdateCheck } from "./update-check.js";
 import { isWrapped, unwrapEntry, rewrapEntry, assertUnambiguousWrap, classifyWrap } from "../guard/wrap.js";
 
 // ---------------------------------------------------------------------------
@@ -169,7 +169,7 @@ export function mergeUpdateEntry(existing: McpServerEntry, next: McpServerEntry,
   }
   if (existing.command !== previous.command || existing.url !== previous.url ||
       !(previous.args ?? []).every((arg, i) => existing.args?.[i] === arg)) {
-    throw new Error("Custom launch command or arguments differ from the installed registry version; update them by hand");
+    throw new Error("Custom launch command or arguments differ from the recorded registry version; update them by hand");
   }
   const extraArgs = (existing.args ?? []).slice(previous.args?.length ?? 0);
   if (extraArgs.length > 0 && existing.command !== next.command) {
@@ -261,7 +261,7 @@ export async function handleUpdate(
   if (withUpdates.length === 0) {
     if (!isJson) {
       if (results.every((r) => !r.error)) {
-        output(chalk.green("All servers are up to date."));
+        output(chalk.green(STORE_UP_TO_DATE));
       }
     } else {
       output(
@@ -401,11 +401,11 @@ export async function handleUpdate(
             (existing.command !== rawEntry.command || existing.url !== rawEntry.url ||
              JSON.stringify(existing.args ?? []) !== JSON.stringify(rawEntry.args ?? []))) {
           previousMetadata ??= getServer(r.name, r.oldVersion).catch((err: unknown) => {
-            throw new Error(`Could not load installed registry version ${r.oldVersion} to preserve launch arguments: ${describeRegistryError(err).message}`);
+            throw new Error(`Could not load recorded registry version ${r.oldVersion} to preserve launch arguments: ${describeRegistryError(err).message}`);
           });
           const old = await previousMetadata;
           if (old.server.name !== r.name || old.server.version !== r.oldVersion) {
-            throw new Error("Registry did not return the installed version; cannot safely preserve custom launch arguments");
+            throw new Error("Registry did not return the recorded version; cannot safely preserve custom launch arguments");
           }
           // Pre-#120 entries used the unversioned generated prefix. Match it
           // only against this same verified publication; never infer a launcher.
@@ -461,8 +461,8 @@ export async function handleUpdate(
       const safeName = sanitizeForTerminal(r.name);
       output(
         updated
-          ? `  ${chalk.green("✓")} Updated ${chalk.white(safeName)} to ${chalk.green(sanitizeForTerminal(r.newVersion))} [${levelColor(levelLabel(trustScore))}]${warning}`
-          : `  ${chalk.yellow("✗")} Could not update ${chalk.white(safeName)}; installed version remains ${sanitizeForTerminal(r.oldVersion)}${warning}`
+          ? `  ${chalk.green("✓")} Updated ${chalk.white(safeName)} to ${chalk.green(sanitizeForTerminal(r.newVersion))} in the mcpm store [${levelColor(levelLabel(trustScore))}]${warning}`
+          : `  ${chalk.yellow("✗")} Could not update ${chalk.white(safeName)}. Store version remains ${sanitizeForTerminal(r.oldVersion)}${warning}`
       );
     }
   }

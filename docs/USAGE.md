@@ -179,6 +179,26 @@ Registry failures can also produce exit 1 with valid SARIF and zero findings.
 Check `mcpm audit --report-json` for explicit coverage on a separate run.
 Combining `--sarif` with `--fix` exits 2. See the [audit contract](CONTRACTS.md).
 
+### Importing and comparing client entries
+
+`mcpm import` groups readable entries by server name. The preview shows
+the command or URL from the first listed client for each name. Only new
+names receive an offline scan, using fields from that same definition.
+Other clients can use different definitions. Review each copy or narrow
+the import with `--client <id>`. Review flagged configurations locally.
+`mcpm audit` checks registry metadata separately and cannot repeat the
+offline import scan.
+
+Import records the name, contributing clients and an `unknown` version.
+It skips names already tracked. A local name such as `demo` can be imported
+but fails the [audit report's inventory rules](AUDIT-REPORT.md). Registry
+lookups and updates also depend on the name resolving to a suitable listing.
+
+`mcpm sync` and Doctor compare presence, command, ordered arguments, `url`
+and environment and header key sets. Check values and enabled state
+separately. See [Doctor evidence](CONTRACTS.md#doctor-evidence) for the
+limits of cross-client comparison.
+
 ### Removing a server from one client
 
 `mcpm remove <name> --client <id>` limits configuration edits to that client.
@@ -199,7 +219,7 @@ and review any warnings about unreadable entries.
 | `mcpm list` | List all installed MCP servers across detected AI clients |
 | `mcpm remove <name>` | Remove client entries and clear all store records with the same name |
 | `mcpm audit` | Assess servers in the mcpm store. See the inventory and output limits above. |
-| `mcpm update` | Check for and apply publication version changes to servers in the mcpm store. Verify the direction of changes between non-SemVer labels. |
+| `mcpm update` | Check for and apply publication version changes to servers in the mcpm store. Check each client after updates, including [partial writes](CONTRACTS.md#partial-updates). Verify the direction of changes between non-SemVer labels. |
 | `mcpm outdated` | Show version drift for servers in the mcpm store (use `mcpm audit` for current security findings) |
 | `mcpm secrets` | Manage AES-GCM encrypted credentials. Each value can use an OS keychain key or a machine-derived fallback that guards only against casual inspection. A store can contain both. `mcpm secrets migrate` upgrades readable legacy entries when the keychain is available. |
 | `mcpm publish scaffold` | Create a .mcpm-publish.yaml manifest interactively |
@@ -211,14 +231,14 @@ and review any warnings about unreadable entries.
 | `mcpm init` | Scaffold a starter `mcpm.yaml` stack file in the current directory |
 | `mcpm disable <name>` | Disable an MCP server without removing it from config |
 | `mcpm enable <name>` | Re-enable a previously disabled MCP server |
-| `mcpm import` | Track existing client entries. Review flagged configuration locally. The store-wide `mcpm audit` checks registry metadata and cannot reproduce the offline import scan. |
+| `mcpm import` | Track new names. The preview and offline scan use the [first listed client](#importing-and-comparing-client-entries) for each name. |
 | `mcpm alias` | Create short aliases for long MCP server names |
 | `mcpm export` | Draft a stack without launcher arguments or environment values. Use `--preflight` for a read-only JSON coverage report. |
 | `mcpm lock` | Resolve versions and create mcpm-lock.yaml with trust snapshots (+ npm provenance identity, WARNs on drift) |
 | `mcpm up` | Apply the selected stack entries with trust checks. Review skips and client warnings. |
 | `mcpm verify` | Check applicable lock integrity, provenance and stack coverage without clients. Inspect coverage with `--json`. |
 | `mcpm diff` | Compare configured servers with the selected stack and lock. Registry version checks use only the first readable entry. |
-| `mcpm sync` | Show cross-client config drift across all detected clients (`--check` gates CI with exit 2, `--json`) |
+| `mcpm sync` | Compare presence and selected fields across readable configs. `--check` exits 2 for drift or unreadable input. |
 | `mcpm completions <shell>` | Generate shell completion scripts (bash, zsh, fish) |
 | `mcpm why <name>` | Explain a server's trust score (breakdown of all components) |
 | `mcpm serve` | Start mcpm as an MCP server (stdio transport) |

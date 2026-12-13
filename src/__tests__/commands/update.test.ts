@@ -471,12 +471,12 @@ describe("handleUpdate — all up to date", () => {
         .mockRejectedValueOnce(new NotFoundError("io.github.test/server-b")),
     });
     await handleUpdate({}, deps);
-    expect(deps.output).not.toHaveBeenCalledWith(expect.stringMatching(/all servers are up to date/i));
+    expect(deps.output).not.toHaveBeenCalledWith(expect.stringMatching(/up to date/i));
     expect(deps.confirm).not.toHaveBeenCalled();
   });
 
-  it("outputs 'all servers are up to date' when no version changes", async () => {
-    // Installed version matches registry version
+  it("limits the no-change message to the store", async () => {
+    // Stored version matches registry version
     const deps = makeDeps({
       getInstalledServers: vi.fn().mockResolvedValue([
         makeInstalledServer({ version: "1.0.0" }),
@@ -485,7 +485,8 @@ describe("handleUpdate — all up to date", () => {
     });
     const lines: string[] = [];
     await handleUpdate({}, { ...deps, output: (t) => lines.push(t) });
-    expect(lines.join("\n")).toMatch(/all servers are up to date/i);
+    expect(lines.join("\n")).toContain("mcpm store");
+    expect(lines.join("\n")).toContain("Check each client config separately");
   });
 
   it("does not prompt for confirmation when nothing to update", async () => {
@@ -732,8 +733,11 @@ describe("handleUpdate — partial config-write failure warning", () => {
       getAdapter: (id) => id === "claude-desktop" ? adapter : makeAdapter(id),
     });
 
-    await handleUpdate({ yes: true }, deps);
-
+    const lines: string[] = [];
+    await handleUpdate({ yes: true, json: true }, { ...deps, output: line => lines.push(line) });
+    expect(JSON.parse(lines.join("\n"))[0]).toMatchObject({
+      updated: true, error: null, clientErrors: [expect.stringContaining("claude-desktop")],
+    });
     expect(deps.addInstalledServer).toHaveBeenCalledWith(
       expect.objectContaining({ name: "io.github.test/server-a", version: "1.1.0" })
     );

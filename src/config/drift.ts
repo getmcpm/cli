@@ -79,7 +79,7 @@ export interface DriftModel {
   readonly servers: readonly ServerDrift[];
   /** Servers present in every considered client with no shape conflict. */
   readonly inSync: number;
-  /** Servers with at least one absence or a shape conflict. */
+  /** Servers with an absence, a shape conflict or a malformed entry. */
   readonly drifted: number;
 }
 
@@ -141,6 +141,10 @@ function fieldProjection(entry: McpServerEntry): Record<string, string> {
     "header keys": JSON.stringify(Object.keys(entry.headers ?? {}).sort()),
   };
 }
+
+export const COMPARISON_SCOPE =
+  "Only command, ordered arguments, URL, environment keys and header keys are compared. " +
+  "Environment and header values and disabled state are excluded.";
 
 const COMPARED_FIELDS = ["command", "args", "env keys", "url", "header keys"] as const;
 

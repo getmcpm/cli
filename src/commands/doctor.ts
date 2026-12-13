@@ -20,7 +20,7 @@ import { access } from "fs/promises";
 import type { ClientId } from "../config/paths.js";
 import type { ConfigAdapter, McpServerEntry } from "../config/adapters/index.js";
 import type { getConfigPath } from "../config/paths.js";
-import { buildDriftModel, type ClientState } from "../config/drift.js";
+import { buildDriftModel, COMPARISON_SCOPE, type ClientState } from "../config/drift.js";
 import { isWrapped, classifyWrap, WRAP_REPAIR_MESSAGE } from "../guard/wrap.js";
 import { scanConfigSecrets, type ConfigSecretFinding } from "../scanner/config-secrets.js";
 import { sanitizeForTerminal } from "../guard/sanitize.js";
@@ -300,7 +300,7 @@ function toCrossClient(states: ClientState[]): DoctorCrossClient {
 }
 
 // ---------------------------------------------------------------------------
-// Human-readable renderer (byte-identical to the pre-D7 output)
+// Human-readable renderer
 // ---------------------------------------------------------------------------
 
 export function renderDoctorText(model: DoctorModel, output: (text: string) => void): void {
@@ -333,9 +333,10 @@ export function renderDoctorText(model: DoctorModel, output: (text: string) => v
     const cc = model.crossClient;
     output("");
     output("Cross-client (advisory):");
+    output(`  ${COMPARISON_SCOPE}`);
     if (cc.consistent) {
       const word = cc.serverCount === 1 ? "server" : "servers";
-      output(`  ✓ ${cc.serverCount} ${word} consistent across ${cc.clientCount} clients`);
+      output(`  ✓ ${cc.serverCount} ${word} consistent across ${cc.clientCount} clients on compared fields`);
     } else {
       for (const d of cc.drift) {
         if (d.kind === "conflict") {
