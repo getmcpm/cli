@@ -9,7 +9,8 @@ import { z } from "zod";
 import { CLIENT_IDS } from "../config/paths.js";
 
 const UP_PREVIEW = "dryRun requires an existing lock. It skips installation and leaves client configs and locks unchanged. Shadow checks may create ~/.mcpm.";
-export const UP_DESCRIPTION = "Install servers from mcpm.yaml with trust verification. Optionally select a profile. " + UP_PREVIEW;
+const UP_PROFILE = "A profile selects matching servers and servers without a profiles field.";
+export const UP_DESCRIPTION = "Install servers from the selected stack with trust verification. " + UP_PROFILE + " " + UP_PREVIEW;
 
 export const REMOVE_DESCRIPTION = "Remove a server from client configs and clear all mcpm store records with that name across clients. Specifying a client limits only the config edits.";
 
@@ -116,7 +117,7 @@ export const TOOL_DEFINITIONS = [
       type: "object" as const,
       properties: {
         stackFile: { type: "string", description: "Path to mcpm.yaml (default: mcpm.yaml in CWD)" },
-        profile: { type: "string", description: "Install only servers matching this profile" },
+        profile: { type: "string", description: UP_PROFILE },
         dryRun: { type: "boolean", description: UP_PREVIEW },
       },
       required: [],

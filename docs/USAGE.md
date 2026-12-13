@@ -89,6 +89,19 @@ when only one client write succeeds. See the [verification
 Action](../.github/actions/mcpm-verify/README.md) and [versioned
 contracts](CONTRACTS.md) for failure and coverage semantics.
 
+For a custom stack, use the same `--file` path for `lock`, `verify`, `diff` and
+`up`. Replace `<same-stack-path>` in recovery messages with the original stack
+path, for example `mcpm lock --file "team stack.yml"`. Locking writes a lock for
+the whole stack. Review that change before retrying the original command
+with all its options, including any `--profile`, `--dry-run` and `--check-shadowing`.
+A profile selects matching servers plus every server without a `profiles`
+field, even if the profile name matches no declaration.
+
+`--check-shadowing` compares stored tool names in `~/.mcpm/pins.json` for the
+selected servers. A renamed or removed tool can leave an obsolete pin.
+Compare the stored names with current tool lists before retrying. The check
+cannot assess servers without pinned names.
+
 `mcpm audit --report-json` emits separate versioned coverage evidence for the
 mcpm store and latest registry metadata. Consume inventory/check states and
 findings together; empty inventory and unavailable checks never prove safety.

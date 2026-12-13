@@ -73,7 +73,7 @@ export function lockedPackageCoordinate(locked: LockedCoordinate, required = tru
   if (new Set(anchors).size > 1) throw new Error("Conflicting locked package versions; review the integrity/provenance evidence and re-lock");
   if (anchors.length === 0 && locked.registryType !== "oci") {
     if (!required) return undefined;
-    throw new Error("Old lock has no package-version evidence; run mcpm lock to record the actual package coordinate");
+    throw new Error("Old lock has no package-version evidence; run mcpm lock --file <same-stack-path> to record the actual package coordinate");
   }
   const coordinate = packageCoordinate({ ...locked, version: anchors[0] });
   if (anchors[0] !== undefined && coordinate.version !== anchors[0]) throw new Error("Conflicting locked OCI digest/version; review and re-lock");

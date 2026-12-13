@@ -10,6 +10,9 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Keep stack recovery instructions scoped to the original file and options.
+  Explain which servers a profile selects, how to unwrap one client entry
+  and how Guard findings map to MCP03.
 - Clarify which Guard findings reach the event log, which sessions a mute
   affects, how to confirm a pin integrity reset and when `up --frozen`
   creates a missing lock file.

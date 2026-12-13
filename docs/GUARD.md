@@ -551,7 +551,9 @@ If a wrapped server stops working after `enable`, the order of escalation:
    The mute applies to all servers using this policy that start within five
    minutes. Restart affected servers after expiry or unmuting.
 4. **`mcpm guard pause --for 10m`** — pauses new sessions started within 10 minutes; restart after clearing pause to resume inspection.
-5. **`mcpm guard disable --server <name>`** — permanently unwraps just that one server while keeping others protected.
+5. To unwrap one client entry, use **`mcpm guard disable --client <id> --server <name>`**.
+   With only `--server`, Guard targets that name across all detected clients.
+   Check the result and restart the affected client after a successful change.
 
 If the guard launcher is unavailable, entries that depend on it can fail to
 start. Check the configured launcher path. Before restoring any entries, verify
@@ -563,11 +565,14 @@ is missing or stale, use a separate trusted copy.
 
 ## Threat model (what guard does and doesn't protect against)
 
-**Protects:**
-- Prompt-injection text in tool responses (e.g. Slack messages, web fetches) — OWASP MCP-2
-- Tool-description poisoning (Invariant Labs disclosure) — OWASP MCP-1
-- Tool-definition changes after first observation — OWASP MCP-1 via pinning
-- Same-session double-`tools/list` poisoning — via per-session hash cache
+**Tool poisoning:** The [pinned OWASP mapping](owasp-mcp-mapping.md)
+classifies these findings under **MCP03**. The older MCP-1 and MCP-2 labels
+in the signature catalog are internal tags.
+
+- Prompt-injection patterns in tool responses
+- Tool-description poisoning
+- Tool-definition drift against first-observation pins
+- Unannounced changes between `tools/list` responses in a session
 
 **Does NOT protect against:**
 - Compromised install — the wrap is opt-in via `mcpm guard enable`; if your machine is already compromised, the attacker can disable guard

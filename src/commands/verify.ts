@@ -107,7 +107,7 @@ export async function verifyHandler(deps: VerifyDeps, opts: VerifyOpts = {}): Pr
     const lockFile = await deps.parseLock(lockPath);
     if (lockFile === null) {
       // Deterministic gate: verify NEVER auto-locks (that would defeat the point in CI).
-      return emitError(deps, opts, `no lock file found at ${lockPath} — run \`mcpm lock\` first.`);
+      return emitError(deps, opts, `no lock file found at ${lockPath} — run \`mcpm lock --file <same-stack-path>\` first.`);
     }
 
     // Coverage: does the lock account for everything mcpm.yaml declares? A lock that
@@ -199,18 +199,18 @@ function emitError(deps: VerifyDeps, opts: VerifyOpts, error: string): number {
 }
 
 const REASON_PHRASE: Record<FrozenBlock["reason"], string> = {
-  drift: "npm's published record changed since you locked it (integrity drift) — re-pin with `mcpm lock` only if expected",
+  drift: "npm's published record changed since you locked it (integrity drift) — re-pin with `mcpm lock --file <same-stack-path>` only if expected",
   format:
-    "cannot compare npm's published record against your locked baseline (integrity format changed) — re-run `mcpm lock`",
+    "cannot compare npm's published record against your locked baseline (integrity format changed) — re-run `mcpm lock --file <same-stack-path>`",
   "could-not-verify":
     "could not verify npm's published record this run (offline, a yanked version, or no comparable dist.integrity) — re-run; if it persists, investigate before dropping the check",
   "missing-baseline":
-    "no integrity baseline recorded, though other servers in this lock have one — re-run `mcpm lock` online",
+    "no integrity baseline recorded, though other servers in this lock have one — re-run `mcpm lock --file <same-stack-path>` online",
 };
 
 const PROVENANCE_PHRASE: Record<ProvenanceBlock["reason"], string> = {
   "signer-changed":
-    "cryptographic signer identity changed since you locked it — re-pin with `mcpm lock` only if this re-sign is expected",
+    "cryptographic signer identity changed since you locked it — re-pin with `mcpm lock --file <same-stack-path>` only if this re-sign is expected",
   regression:
     "provenance regressed — the attestation verified when you locked it and no longer does",
   unverifiable:
@@ -228,16 +228,16 @@ function renderVerifyText(model: VerifyModel, output: (text: string) => void): v
   if (model.uncovered.length > 0) {
     const word = model.uncovered.length === 1 ? "server" : "servers";
     output(
-      `  ✗ ${model.uncovered.length} declared ${word} missing from the lock — it enforces less than mcpm.yaml declares:`
+      `  ✗ ${model.uncovered.length} declared ${word} missing from the lock — it enforces less than the selected stack declares:`
     );
     for (const name of model.uncovered) output(`      ${name}`);
-    output("    Run `mcpm lock` to cover them. Until then the checks below cover only what IS locked.");
+    output("    Run `mcpm lock --file <same-stack-path>` to cover them. Until then the checks below cover only what IS locked.");
   }
 
   if (model.vacuous) {
     output("  ✗ this lock contains no servers — this run verified nothing.");
     output(
-      "    No mcpm.yaml alongside it to confirm that is intentional, so this is not treated as a pass."
+      "    No stack file available to confirm that is intentional, so this is not treated as a pass."
     );
   }
 
@@ -251,7 +251,7 @@ function renderVerifyText(model: VerifyModel, output: (text: string) => void): v
     output(
       "  ✗ this lock has no integrity baselines (it predates them, or was last locked offline)."
     );
-    output("    Run `mcpm lock` online once to record them, then `mcpm verify`.");
+    output("    Run `mcpm lock --file <same-stack-path>` online once to record them, then repeat the original verification with the same options.");
     if (model.provenanceBlocked.length === 0) return;
   } else {
     if (model.unenforceable.length > 0) {

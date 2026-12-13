@@ -73,7 +73,7 @@ export async function handleDiff(
   const lockFile = await parseLockFile(lockPath);
 
   if (lockFile === null) {
-    throw new Error("No lock file found. Run mcpm lock first.");
+    throw new Error("No lock file found. Run mcpm lock --file <same-stack-path> first.");
   }
 
   // Collect installed servers across all clients

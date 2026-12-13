@@ -450,6 +450,13 @@ servers:
     expect(outputCalls).toContain("API_TOKEN");
   });
 
+  it("includes servers without a profiles field even for an unknown profile", async () => {
+    const stackFile = await writeStackAndLock(basicStack, basicLock);
+    const adapter = makeAdapter();
+    await handleUp({ stackFile, profile: "unknown" }, makeDeps({ getAdapter: () => adapter }));
+    expect(adapter.addServer).toHaveBeenCalledOnce();
+  });
+
   it("filters servers by --profile", async () => {
     const multiProfile = `
 version: "1"
