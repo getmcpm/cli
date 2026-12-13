@@ -95,7 +95,41 @@ describe("handleDiff", () => {
     expect(outputCalls).toContain("extra-server");
   });
 
-  it("shows in-sync servers with trust info", async () => {
+  it.each([
+    ["1.2.0", "match"],
+    ["2.0.0", "mismatch"],
+  ])("qualifies the first client's package version %s in text and JSON", async (version, status) => {
+    const stackPath = await writeStackAndLock(
+      basicStack,
+      basicLock.replace("    trust:", '    packageVersion: "2.0.0"\n    trust:'),
+    );
+    const output = vi.fn();
+    const deps = makeDeps({
+      detectClients: async () => ["cursor", "claude-desktop"],
+      getAdapter: (client) => makeAdapter({
+        "io.github.test/server-a": {
+          command: "npx", args: ["@test/server-a@" + (client === "cursor" ? version : "3.0.0")],
+        },
+      }),
+      output,
+    });
+
+    await handleDiff({ stackFile: stackPath, json: true }, deps);
+    const [row] = JSON.parse(output.mock.calls[0][0]);
+    expect(row).toMatchObject({ status, clients: ["cursor", "claude-desktop"] });
+    expect(row.detail).toContain("locked publication v1.2.0");
+    expect(row.detail).toContain("cursor only");
+    expect(row.detail).toContain("package v" + version);
+    expect(row.detail).toContain("packageVersion not checked");
+
+    output.mockClear();
+    await handleDiff({ stackFile: stackPath }, deps);
+    const text = output.mock.calls.map(([line]) => line).join("\n");
+    expect(text).toContain(row.detail);
+    expect(text).not.toMatch(/in sync/i);
+  });
+
+  it("shows the locked trust score when the package version is unknown", async () => {
     const stackPath = await writeStackAndLock(basicStack, basicLock);
     const deps = makeDeps({
       getAdapter: vi.fn().mockReturnValue(
@@ -110,9 +144,9 @@ describe("handleDiff", () => {
     const outputCalls = (deps.output as ReturnType<typeof vi.fn>).mock.calls
       .map((c) => c[0])
       .join("\n");
-    expect(outputCalls).toContain("In sync");
+    expect(outputCalls).toContain("No mismatch detected");
     expect(outputCalls).toContain("v1.2.0");
-    expect(outputCalls).toContain("75/80");
+    expect(outputCalls).toContain("locked trust 75/80");
   });
 
   it("outputs JSON with --json flag", async () => {
@@ -483,8 +517,7 @@ describe("handleDiff — malformed in one client, VALID in another", () => {
     const text = (deps.output as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0]).join("\n");
     expect(text).toContain("Unreadable");
     expect(text).toMatch(/1 unreadable/);
-    // and the readable copy is still reported as in sync
-    expect(text).toContain("In sync:");
+    expect(text).toContain("No mismatch detected:");
   });
 
   it("does not append \", 0 unreadable\" when there are none", async () => {

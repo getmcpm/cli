@@ -500,7 +500,7 @@ its own enrollment, coverage and failure evidence.
 
 | Path | Purpose | Format |
 |---|---|---|
-| `~/.mcpm/pins.json` | Per-tool SHA-256 schema pins | JSON, see `docs/SIGNATURES.md` for the structure |
+| `~/.mcpm/pins.json` | Tool definition pins by server and tool, plus optional handshake pins by server | JSON with `format_version`, `servers` and optional `handshakes`. See [`PinsFile` and its schema](../src/guard/pins.ts). |
 | `~/.mcpm/pins.json.integrity` | SHA-256 of `pins.json` content | One-line sha256 sidecar |
 | `~/.mcpm/guard-policy.yaml` | User overrides + pause state | YAML, see `docs/POLICY.md` |
 | `~/.mcpm/guard-policy.yaml.integrity` | SHA-256 of `guard-policy.yaml` | One-line sha256 sidecar |

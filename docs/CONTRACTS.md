@@ -16,7 +16,7 @@ do-not-proceed.
 | `mcpm up --frozen` | applicable frozen checks passed, or no matching servers | `1` | blocks on a missing stack, integrity drift, an unverifiable record, a format mismatch or a provenance regression. A missing lock triggers automatic locking unless `--dry-run` is set. |
 | `mcpm verify` | applicable integrity, provenance and coverage checks passed | `1` | Requires a lock but no installed clients. A run can pass without checking any npm packages. Inspect `verified`, `checkedProvenanceCount` and `unenforceable` in `--json` output. |
 | `mcpm up --ci` | same as `up`, without prompts | `1` | Partial writes and skips remain possible. Detected shadow collisions also fail the run when shadow checking is enabled. |
-| `mcpm sync --check` | all clients in sync **and every config readable** | **`2`** on drift/conflict, on an entry that failed shape validation, or on a config that could not be read at all; `1` on error | **`2` is the drift signal** — the value CI consumes. `--json` emits the drift model. Since 0.37.0 (`#59`), `2` also covers "could not verify": previously an unreadable entry or config exited `0`, reporting in-sync over input never compared |
+| `mcpm sync --check` | no drift or unreadable input detected, including when zero or one client leaves nothing to compare | **`2`** on drift/conflict, on an entry that failed shape validation, or on a config that could not be read at all; `1` on error | **`2` is the drift signal** — the value CI consumes. `--json` emits the drift model. Since 0.37.0 (`#59`), `2` also covers "could not verify": previously an unreadable entry or config exited `0`, reporting in-sync over input never compared |
 | `mcpm audit` | no remaining risky rows or reported removal failures after any fix (see [duplicate names](#audit-removal-by-name)) | `1` for remaining **risky** rows, including lookup errors, or reported removal failures; **`2`** when the invocation cannot be satisfied | advisory findings (e.g. a delisted/deprecated server) lower the score but do not by themselves flip the exit. `2` is scoped to four invocations mcpm refuses outright: `--min-trust` above the highest score audit could produce for *every* scanned server, `--fix --json` without `--yes`, `--min-trust` without `--fix`, and `--sarif` with `--fix`. It is **not** a general "usage errors exit 2" promise — Commander's own argument-parse failures (e.g. `--min-trust 150`) still exit `1` |
 | `mcpm audit --report-json` | selected assessment complete with no risky scores, including empty inventory | `1` for incomplete assessment or existing risky score; `2` for incompatible report flags | Schema-version-1 coverage evidence; no host/installed-byte/health safety verdict. Existing audit formats remain unchanged; [report contract](AUDIT-REPORT.md) |
 | `mcpm scope <project-root>` | fixed candidates inventoried (present or absent) | `1` for an invalid root or incomplete fixed inventory | read-only Claude Code by default; explicit `--client vscode` selects VS Code/Copilot and `--client codex` selects the fixed Codex TOML inventory. `--json` emits a version-1 client-discriminated source/metadata/coverage model, not a health/activation gate. Unsupported profile/host coverage remains unknown even on exit `0`; see [scope contract](PROJECT-SCOPE.md) |
@@ -220,6 +220,14 @@ absent file is empty. A config that cannot be read leaves the result incomplete.
 In JSON mode, `list` and `diff` keep their array output and warn on stderr.
 When a declared server has no readable entry and any client config is unreadable,
 `diff` reports `unreadable` instead of `missing`. Readable client rows are retained.
+
+For a locked registry server, `mcpm diff --json` groups readable entries in
+`clients`. Only the first entry supplies a package version or image tag for
+comparison with the locked MCP publication `version`. The lock's
+`packageVersion` can differ and is ignored. A `mismatch` can therefore occur
+with the intended package installed. A `match` can mean the version could
+not be extracted, and says nothing about the other clients' versions.
+Any trust score shown comes from the lock.
 
 For URL servers, `mcpm diff` compares each readable client entry locally against
 the stack URL and checks the locked URL when present. The JSON array can contain
