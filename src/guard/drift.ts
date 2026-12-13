@@ -284,7 +284,7 @@ export function buildDriftFinding(args: {
       remediation:
         `Tool "${safeTool}" ${fields} wording changed since install — a non-blocking ` +
         `change (schema + annotations unchanged).${newExcerpt ? ` New wording:${newExcerpt}.` : ""} ` +
-        `If intended, run \`mcpm guard accept-drift ${safeServer} --tool ${target} --new-hash ${actual}\` to silence it.${alias}`,
+        `If intended, run \`mcpm guard accept-drift ${safeServer} --tool ${target} --new-hash ${actual}\` to preview the change. Re-run with --yes to apply.${alias}`,
     };
   }
   const fields = cls.changedFields.length > 0 ? cls.changedFields.join(",") : "definition";
@@ -297,7 +297,7 @@ export function buildDriftFinding(args: {
     remediation:
       `Tool "${safeTool}" schema changed since install (rug-pull suspected). ` +
       `If this is a legitimate server upgrade, run \`mcpm guard accept-drift ${safeServer} --tool ${target} --new-hash ${actual}\` ` +
-      `(or \`--remove\` to drop the pin entirely).${alias}`,
+      `to preview the change (or use \`--remove\` to drop the pin entirely). Re-run with --yes to apply.${alias}`,
   };
 }
 

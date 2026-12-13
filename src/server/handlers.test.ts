@@ -204,7 +204,7 @@ describe("handleInstall", () => {
 
     await expect(
       handleInstall({ name: "io.github.acme/fine", minTrustScore: 70 }, deps)
-    ).rejects.toThrow(/above 62, the highest score this gate can award/);
+    ).rejects.toThrow(/above 62, the highest score this gate can award.*does not run a health check/);
     await expect(
       handleInstall({ name: "io.github.acme/fine", minTrustScore: 70 }, deps)
     ).rejects.not.toThrow(/io\.github\.acme\/fine.*below the minimum threshold/);
@@ -461,7 +461,7 @@ describe("handleSetup — unsatisfiable minTrustScore", () => {
     const deps = makeDeps({});
     await expect(
       handleSetup({ description: "filesystem", minTrustScore: 63 }, deps)
-    ).rejects.toThrow(/above 62, the highest score this gate can award/);
+    ).rejects.toThrow(/above 62, the highest score this gate can award.*does not run a health check/);
   });
 
   it("treats 62 — the ceiling itself — as satisfiable", async () => {

@@ -367,6 +367,10 @@ describe("review regression — a twin must never take the incumbent out of insp
     const pins = upsertToolPin(upsertToolPin(emptyPinsFile(), SERVER, TRUSTED, entry), SERVER, "Format_code", entry);
     const res = inspectChildFrame(one("FORMAT_CODE", POISONED_DESCRIPTION, POISONED_SCHEMA), pins, freshState());
     expect(res.action).toBe("block");
+    const guidance = res.findings.find((f) => f.signature_id === "schema-drift")?.remediation;
+    expect(guidance).toContain("mcpm guard accept-drift <server> --remove --tool <tool>");
+    expect(guidance).toContain("--yes");
+    expect(guidance).not.toContain("guard status");
   });
 
   test("FP: a collided name must not resolve onto its twin's PIN either", () => {

@@ -749,11 +749,7 @@ export async function runCleanupCommand(opts: CleanupOpts): Promise<number> {
     if (!installedServerNames.has(serverName)) orphanPinned.push(serverName);
   }
 
-  // Orphan wrapped entries: servers wrapped in some client config but whose
-  // original binary is no longer reachable (v0.5.0 simplification: we can't
-  // cheaply check binary reachability; report wraps that reference a
-  // command name not present in any other client's UNWRAPPED entries).
-  // Conservative: skip for v0.5.0, report only pin orphans.
+  // Cleanup checks pins only. It does not test wrapper reachability.
 
   // #118: a client whose config exists but could not be read contributes no
   // names. Its servers can only REMOVE candidates, never add one, so "nothing
@@ -775,7 +771,7 @@ export async function runCleanupCommand(opts: CleanupOpts): Promise<number> {
   };
 
   if (orphanPinned.length === 0) {
-    opts.write("mcpm guard cleanup: nothing to prune (0 orphan pins, 0 orphan wraps).\n");
+    opts.write("mcpm guard cleanup: nothing to prune (0 orphan pins).\n");
     if (unreadable.length > 0) {
       opts.write(
         `Note: ${one ? "this config" : "these configs"} could not be read, ` +

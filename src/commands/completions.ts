@@ -13,6 +13,7 @@
 import { Command } from "commander";
 import chalk from "chalk";
 import { CLIENT_IDS } from "../config/paths.js";
+import { SCOPE_CLIENTS } from "./scope.js";
 import { stdoutOutput } from "../utils/output.js";
 
 // ---------------------------------------------------------------------------
@@ -46,11 +47,24 @@ function bashScript(): string {
   return `# mcpm bash completions
 # Add to ~/.bashrc: eval "$(mcpm completions bash)"
 _mcpm_completions() {
-  local cur prev commands
+  local cur prev commands clients="" client_flag="" flags="--help"
   COMPREPLY=()
   cur="\${COMP_WORDS[COMP_CWORD]}"
   prev="\${COMP_WORDS[COMP_CWORD-1]}"
   commands="${SUBCOMMANDS.join(" ")}"
+  case "\${COMP_WORDS[1]}" in
+    scope) clients="${SCOPE_CLIENTS.join(" ")}" ;;
+    list) clients="${CLIENT_IDS.join(" ")}" ;;
+    remove|disable|enable|install|import)
+      clients="${CLIENT_IDS.join(" ")}"
+      client_flag=-c
+      ;;
+    guard)
+      case "\${COMP_WORDS[2]}" in
+        enable|disable) clients="${CLIENT_IDS.join(" ")}" ;;
+      esac
+      ;;
+  esac
 
   case "\${prev}" in
     mcpm)
@@ -58,10 +72,8 @@ _mcpm_completions() {
       return 0
       ;;
     --client|-c)
-      if [[ "\${COMP_WORDS[1]}" == scope ]]; then
-        COMPREPLY=( $(compgen -W "claude-code vscode" -- "\${cur}") )
-      else
-        COMPREPLY=( $(compgen -W "${CLIENT_IDS.join(" ")}" -- "\${cur}") )
+      if [[ -n "$clients" && ("$prev" == --client || "$prev" == "$client_flag") ]]; then
+        COMPREPLY=( $(compgen -W "$clients" -- "\${cur}") )
       fi
       return 0
       ;;
@@ -80,7 +92,19 @@ _mcpm_completions() {
   esac
 
   if [[ "\${cur}" == -* ]]; then
-    COMPREPLY=( $(compgen -W "--help --json --yes --client --limit --force --dry-run --profile --reveal" -- "\${cur}") )
+    case "\${COMP_WORDS[1]}:\${COMP_WORDS[2]}" in
+      install:*) flags+=" --json --yes --force" ;;
+      search:*) flags+=" --json --limit" ;;
+      audit:*|update:*) flags+=" --json --yes" ;;
+      info:*|list:*|outdated:*|scope:*|doctor:*|verify:*|diff:*|sync:*|why:*|publish:check|guard:inspect|guard:list-signatures|guard:doctor-confine) flags+=" --json" ;;
+      remove:*|import:*|secrets:rm|secrets:remove|guard:accept-drift|guard:cleanup|guard:reset-integrity) flags+=" --yes" ;;
+      init:*) flags+=" --force" ;;
+      guard:enable) flags+=" --dry-run" ;;
+      up:*) flags+=" --profile --dry-run --yes" ;;
+      review-artifacts:*) flags+=" --profile --json" ;;
+      secrets:get) flags+=" --reveal" ;;
+    esac
+    COMPREPLY=( $(compgen -W "$flags \${clients:+--client}" -- "\${cur}") )
     return 0
   fi
 }
@@ -98,7 +122,7 @@ _mcpm() {
     'info:Show full details for an MCP server'
     'list:List all installed MCP servers'
     'remove:Remove an MCP server from client configs'
-    'audit:Scan all installed servers for trust assessment'
+    'audit:Assess servers recorded in the mcpm store'
     'update:Check for newer versions of installed servers'
     'outdated:Show installed servers with newer versions available'
     'scope:Inventory fixed project/client sources'
@@ -137,16 +161,22 @@ _mcpm() {
           _values 'shell' bash zsh fish
           ;;
         guard)
-          _values 'guard command' ${GUARD_SUBCOMMANDS}
+          case "\${words[2]}" in
+            enable|disable) _arguments '*:arg:' '--client[Target client]:client:(${CLIENT_IDS.join(" ")})' ;;
+            *) _values 'guard command' ${GUARD_SUBCOMMANDS} ;;
+          esac
           ;;
         secrets)
           _values 'secrets command' ${SECRETS_SUBCOMMANDS}
           ;;
         scope)
-          _arguments '--client[Inventory profile]:client:(claude-code vscode)'
+          _arguments '*:arg:' '--client[Inventory profile]:client:(${SCOPE_CLIENTS.join(" ")})'
           ;;
-        remove|disable|enable|install|info|search)
-          _arguments '--client[Target client]:client:(${CLIENT_IDS.join(" ")})'
+        remove|disable|enable|install|import)
+          _arguments '*:arg:' {-c,--client}'[Target client]:client:(${CLIENT_IDS.join(" ")})'
+          ;;
+        list)
+          _arguments '*:arg:' '--client[Target client]:client:(${CLIENT_IDS.join(" ")})'
           ;;
       esac
       ;;
@@ -164,7 +194,7 @@ complete -c mcpm -n '__fish_use_subcommand' -a install -d 'Install an MCP server
 complete -c mcpm -n '__fish_use_subcommand' -a info -d 'Show server details'
 complete -c mcpm -n '__fish_use_subcommand' -a list -d 'List installed servers'
 complete -c mcpm -n '__fish_use_subcommand' -a remove -d 'Remove an MCP server'
-complete -c mcpm -n '__fish_use_subcommand' -a audit -d 'Scan installed servers'
+complete -c mcpm -n '__fish_use_subcommand' -a audit -d 'Assess servers in the mcpm store'
 complete -c mcpm -n '__fish_use_subcommand' -a update -d 'Check for updates'
 complete -c mcpm -n '__fish_use_subcommand' -a outdated -d 'Show servers with newer versions'
 complete -c mcpm -n '__fish_use_subcommand' -a scope -d 'Inventory fixed project/client sources'
@@ -188,12 +218,18 @@ complete -c mcpm -n '__fish_use_subcommand' -a secrets -d 'Manage encrypted secr
 complete -c mcpm -n '__fish_use_subcommand' -a why -d 'Show the trust breakdown'
 complete -c mcpm -n '__fish_use_subcommand' -a completions -d 'Generate completions'
 complete -c mcpm -n '__fish_seen_subcommand_from completions' -a 'bash zsh fish'
-complete -c mcpm -n '__fish_seen_subcommand_from guard' -a '${GUARD_SUBCOMMANDS}'
+complete -c mcpm -n 'test (count (commandline -opc)) -eq 2; and test (commandline -opc)[2] = guard' -a '${GUARD_SUBCOMMANDS}'
 complete -c mcpm -n '__fish_seen_subcommand_from secrets' -a '${SECRETS_SUBCOMMANDS}'
-complete -c mcpm -n '__fish_seen_subcommand_from scope' -l client -a 'claude-code vscode' -d 'Inventory profile'
-complete -c mcpm -n '__fish_seen_subcommand_from remove disable enable install info' -l client -s c -a '${CLIENT_IDS.join(" ")}' -d 'Target client'
-complete -c mcpm -l json -d 'Output as JSON'
-complete -c mcpm -l yes -s y -d 'Skip confirmation'
+complete -c mcpm -n 'contains -- (commandline -opc)[2] scope' -l client -x -a '${SCOPE_CLIENTS.join(" ")}' -d 'Inventory profile'
+complete -c mcpm -n 'contains -- (commandline -opc)[2] remove disable enable install import' -l client -s c -x -a '${CLIENT_IDS.join(" ")}' -d 'Target client'
+complete -c mcpm -n 'contains -- (commandline -opc)[2] list' -l client -x -a '${CLIENT_IDS.join(" ")}' -d 'Target client'
+complete -c mcpm -n 'contains -- (commandline -opc)[2] guard; and contains -- (commandline -opc)[3] enable disable' -l client -x -a '${CLIENT_IDS.join(" ")}' -d 'Target client'
+complete -c mcpm -n 'contains -- (commandline -opc)[2] search install list info audit update outdated scope review-artifacts doctor verify diff sync why' -l json -d 'Output as JSON'
+complete -c mcpm -n 'contains -- (commandline -opc)[2] guard; and contains -- (commandline -opc)[3] inspect list-signatures doctor-confine' -l json -d 'Output as JSON'
+complete -c mcpm -n 'contains -- (commandline -opc)[2] publish; and contains -- (commandline -opc)[3] check' -l json -d 'Output as JSON'
+complete -c mcpm -n 'contains -- (commandline -opc)[2] install remove audit update import up' -l yes -s y -d 'Skip confirmation'
+complete -c mcpm -n 'contains -- (commandline -opc)[2] secrets; and contains -- (commandline -opc)[3] rm remove' -l yes -s y -d 'Skip confirmation'
+complete -c mcpm -n 'contains -- (commandline -opc)[2] guard; and contains -- (commandline -opc)[3] accept-drift cleanup reset-integrity' -l yes -d 'Apply the change'
 complete -c mcpm -l help -s h -d 'Show help'`;
 }
 

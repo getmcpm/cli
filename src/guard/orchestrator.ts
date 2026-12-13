@@ -126,9 +126,8 @@ async function runAcrossClients(
   );
 
   // SECURITY F7: pre-batch snapshot of each touched client's config to
-  // <config>.guard-<action>.bak before any replaceServer call. The per-write
-  // .bak that replaceServer maintains gets overwritten by each successive
-  // server in a multi-server client. The pre-batch snapshot gives users a
+  // <config>.guard-<action>.bak before any replaceServer call. The adapter's
+  // write-once .bak may predate this batch. The pre-batch snapshot gives users a
   // recovery point for the whole enable/disable operation. Best-effort —
   // we don't block on snapshot failures (e.g., file didn't exist yet).
   for (const plan of plans) {

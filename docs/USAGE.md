@@ -5,6 +5,11 @@ registry lifecycle status; use `info` or `why` for computed trust evidence. Inst
 changes client configuration; runtime inspection requires explicit `guard enable` and a
 server restart. See [trust](TRUST.md) and [guard](GUARD.md).
 
+`mcpm install` does not run a server health check. The compatibility flag
+`--skip-health-check` has no effect. Declining confirmation exits 0 without
+writing client configuration. Check the installation result before assuming
+the server was added.
+
 ## Stacks and CI
 
 Declare your project's MCP servers in `mcpm.yaml`, lock versions with trust snapshots,
@@ -78,10 +83,15 @@ mcpm store and latest registry metadata. Consume inventory/check states and
 findings together; empty inventory and unavailable checks never prove safety.
 An explicitly configured external scanner can execute. See [the report contract](AUDIT-REPORT.md).
 
-`mcpm audit --sarif > mcpm.sarif` produces GitHub code-scanning input. Audit exits 1 for
-risky servers and 2 for an unsatisfied invocation. SARIF is report-only and cannot be
-combined with `--fix`; upload the report even when findings make audit nonzero. See [the
-audit contract](CONTRACTS.md).
+The CLI audits records in the mcpm store. Servers configured only in a client
+can be absent from that inventory. With an empty store, both `mcpm audit --json`
+and `mcpm audit --sarif` print plain text and exit 0. Use `--report-json` for
+an explicit empty-inventory result.
+
+For GitHub code scanning, capture `mcpm audit --sarif > mcpm.sarif` and retain
+the exit code. Upload only a valid SARIF 2.1.0 report, including when risky
+findings cause exit 1. An invalid or missing report leaves coverage unknown.
+Combining `--sarif` with `--fix` exits 2. See the [audit contract](CONTRACTS.md).
 
 ## Commands
 
@@ -92,7 +102,7 @@ audit contract](CONTRACTS.md).
 | `mcpm info <name>` | Show full details for an MCP server |
 | `mcpm list` | List all installed MCP servers across detected AI clients |
 | `mcpm remove <name>` | Remove an MCP server from client config(s) |
-| `mcpm audit` | Scan all installed servers and produce a trust report (`--json`, `--sarif` for GitHub code-scanning, separate `--report-json` coverage model) |
+| `mcpm audit` | Assess servers in the mcpm store. See the inventory and output limits above. |
 | `mcpm update` | Check for newer versions and update installed servers |
 | `mcpm outdated` | Show version drift for installed servers (use `mcpm audit` for current security findings) |
 | `mcpm secrets` | Manage MCP server credentials (AES-GCM encrypted at rest; key held in the OS keychain — macOS Keychain / libsecret / Windows DPAPI — so a copied store can't be decrypted off-machine, with a machine-derived-key fallback where no keychain is available). `mcpm secrets migrate` upgrades older entries |
@@ -117,14 +127,14 @@ audit contract](CONTRACTS.md).
 | `mcpm why <name>` | Explain a server's trust score (breakdown of all components) |
 | `mcpm serve` | Start mcpm as an MCP server (stdio transport) |
 | `mcpm guard enable` | Wrap detected client configs with the inspection relay; Claude Code stdio gets a [file-policy preflight](MANAGED-POLICY-VALIDATION.md), with host coverage unknown |
-| `mcpm guard disable` | Restore original client configs |
-| `mcpm guard status` | Show what's wrapped and the per-server pin state |
+| `mcpm guard disable` | Unwrap recognized server entries in place. This does not restore a backup file. |
+| `mcpm guard status` | Show recognized wrappers and configuration issues by client. Tool pins are outside this report. |
 | `mcpm guard demo` | Run the synthetic prompt-injection scenario (visible block) |
-| `mcpm guard accept-drift <server>` | Re-pin a tool's schema after a legitimate upgrade |
+| `mcpm guard accept-drift <server>` | Preview a pin change with `--new-hash` or `--remove`. Applying it requires `--yes`. |
 | `mcpm guard mute <signature-id>` | Disable a signature with optional `--for <duration>` |
 | `mcpm guard unmute <signature-id>` | Re-enable a muted signature |
 | `mcpm guard pause` | Pause inspection for new sessions; restart to load or clear pause |
-| `mcpm guard cleanup` | Prune pin entries for uninstalled servers |
+| `mcpm guard cleanup` | Preview orphan pins. Use `--yes` to prune them. Wrappers are outside this check. |
 | `mcpm guard inspect [file]` | Run the signature catalog over MCP JSON-RPC frame(s), offline — no relay, no server |
 | `mcpm guard list-signatures` | Show the shipped OWASP MCP Top 10 signature catalog |
 | `mcpm guard doctor-confine` | Report sandbox-backend availability and which servers are enrolled in confinement (`--json`) |

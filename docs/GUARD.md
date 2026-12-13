@@ -154,7 +154,12 @@ The wrap transformation in JSON:
 { "command": "node", "args": ["<abs path to mcpm>/dist/index.js", "guard", "run", "--inner", "--server-name", "<name>", "--declared-env", "<csv of env key names>", "--orig-hash", "<sha256 hash>", "--", "<orig>", ...], "env": {...} }
 ```
 
-A pre-batch `.bak` snapshot is written per touched client (`<config>.guard-enable.bak`) so the whole operation is recoverable even if a single per-server write fails mid-batch.
+Before editing a client configuration, `enable` attempts to save
+`<config>.guard-enable.bak`. The corresponding `disable` snapshot is
+`<config>.guard-disable.bak`. These snapshots are best-effort. A command can
+succeed even if the snapshot is missing or stale. The separate
+[adapter backup](ARCHITECTURE.md#local-state-directory) may be older still.
+If you need a reliable recovery point, save a trusted copy before the batch.
 
 The `--orig-hash` token is now verified at spawn time too (previously it was checked only on `disable`/unwrap). This is **Phase 1: warn-once** on mismatch — it does *not* fail closed yet (a future release promotes it after zero-mismatch dogfood evidence); an absent hash (a legacy pre-`--orig-hash` wrap) is skipped, not failed.
 
@@ -208,7 +213,8 @@ Opt-in OS sandbox for the servers being wrapped (macOS only, shipped in v0.16.0)
 Read-only. Reports OS-backend availability (platform + presence of `/usr/bin/sandbox-exec`) and the enrolled servers (tier / net / require_confine). Points to `mcpm guard status` for per-client wrap state. See **OS confinement (`--confine`)** below.
 
 ### `mcpm guard status`
-Prints what's wrapped and the pin state per server (unprotected / first-session-pin pending / fully protected).
+Reports recognized wrappers and configuration issues by client. It does not
+list tool pins, show the active policy or confirm runtime protection.
 
 Wrapper recognition checks the launcher and complete marker, including its original-entry hash. Bare/absolute `mcpm` (`mcpm.cmd`/`mcpm.exe` on Windows) launchers and Node scripts resolved to an installed `@getmcpm/cli` package's declared `dist/index.js` bin are supported, including npm/npx caches, global installs, development checkouts and older Node paths. Runtime arguments of another server are not proof of a guard wrapper and remain enrollable.
 
@@ -219,7 +225,9 @@ Runs the in-process `prompt-injection` scenario through the pattern engine and p
 
 ### `mcpm guard accept-drift <server> [--tool <name>] [--new-hash <sha256:...>] [--remove] [--yes]`
 
-Re-pin a tool's schema after a legitimate upgrade. **Requires `--yes` (no prompt today)**, and one of:
+Re-pin a tool's schema after a legitimate upgrade. Without `--yes`, the command
+previews the change and exits 1 without prompting. To apply it, supply
+**`--yes`** and one of the following options.
 
 - **`--new-hash sha256:...`** — copy the exact hash from the block-message remediation field. Required by default (no implicit "accept whatever comes next" window).
 - **`--remove`** — drop the pin entirely.
@@ -240,7 +248,8 @@ Sets a pause window (default 10 min) for new guard sessions. A session started w
 Use during debugging when guard is in the way and you want to turn it off without unwrapping configs.
 
 ### `mcpm guard cleanup [--yes]`
-Prunes pin entries for servers no longer installed in any client config. Dry-run by default; pass `--yes` to apply.
+Previews pins for servers absent from client configs. Pass `--yes` to prune
+those pins. Cleanup does not detect or remove orphan wrappers.
 
 A server whose config entry is malformed still counts as installed, so its pin is kept. A detected client's config that **cannot be read** (unparseable — VS Code permits JSONC comments/trailing commas, while the other clients use strict JSON — or a permission error, including on the directory that holds it) holds servers cleanup cannot see. So if any pin is held by no readable config, cleanup refuses — in the dry run and with `--yes` alike — names each unreadable client, its config path and the error, prunes nothing, and exits `1`: that pin cannot be told apart from one belonging to a live server there, and pruning it would erase the server's rug-pull baseline. Fix the config and re-run. If every pin is held by a readable config, the unreadable one cannot change the result: cleanup reports nothing to prune, notes the unreadable config, and exits `0`. A client with no config file at all is not an error. A refusal because `pins.json` fails its integrity check also exits `1`.
 
@@ -261,8 +270,7 @@ inspected), `0` if all pass.
 
 Verdicts are the same default actions the relay applies, **including the
 warn-only carrier clamp**. Local policy overrides (mutes, `log_only`) are
-deliberately **not** applied — this answers "what do the signatures see", not
-"what would this machine's config do". Use `guard status` for the latter.
+deliberately **not** applied. Review [local policy](POLICY.md) separately.
 
 `--json` emits exactly one verdict per input frame **in input order**, and an
 unparseable frame — or one that makes a detector throw — yields an explicit
@@ -407,7 +415,7 @@ its own enrollment, coverage and failure evidence.
 | `~/.mcpm/guard-confine.yaml.integrity` | SHA-256 of `guard-confine.yaml` | One-line sha256 sidecar |
 | `~/.mcpm/guard-unguarded.json` | H9 consent record: URL/HTTP-transport servers you allowed to run WITHOUT relay inspection (`--allow-unguarded`) | JSON |
 | `~/.mcpm/guard-events.jsonl` | Append-only event log | JSON-Lines |
-| `<client config>.guard-{enable,disable}.bak` | Pre-batch backup per touched client | Original JSON content |
+| `<client config>.guard-{enable,disable}.bak` | Best-effort pre-batch snapshot | Verify the file and its contents before restoring |
 
 All files are written `0o600`; the parent dir is `0o700`.
 
@@ -446,15 +454,17 @@ jq 'select(any(.findings[]; .owasp.id == "MCP03"))' ~/.mcpm/guard-events.jsonl
 
 If a wrapped server stops working after `enable`, the order of escalation:
 
-1. **`mcpm guard status`** — is the server in `unprotected (first-session-pin pending)` mode? That's fine; the next session captures the pin.
-2. **`~/.mcpm/guard-events.jsonl`** — is there a block entry for that server? The `remediation` field tells you the exact command to run.
+1. **`mcpm guard status`** — check whether the intended client entry is recognized as wrapped.
+2. **`~/.mcpm/guard-events.jsonl`** — review any block for that server. Verify the cause and affected pin before acting on remediation text.
 3. **`mcpm guard mute <id> --for 5m`** — temporary mute while you investigate.
 4. **`mcpm guard pause --for 10m`** — pauses new sessions started within 10 minutes; restart after clearing pause to resume inspection.
 5. **`mcpm guard disable --server <name>`** — permanently unwraps just that one server while keeping others protected.
 
-If guard itself crashes (e.g. on PATH disruption — the wrapped command points at `mcpm`):
-- All wrapped servers go dark simultaneously across all IDEs.
-- Restore from `<client config>.guard-enable.bak` manually, or re-install `@getmcpm/cli` to restore the binary.
+If the guard launcher is unavailable, entries that depend on it can fail to
+start. Check the configured launcher path. Before restoring any entries, verify
+that the backup exists, is readable and contains the intended configuration
+from before the affected batch. Preserve unrelated changes. If the snapshot
+is missing or stale, use a separate trusted copy.
 
 ---
 

@@ -41,7 +41,7 @@ CheckMinTrust -->|No| Fail["Throw Error<br/>min_trust gate"]
 Fail --> End1["Exit 1"]
 CheckMinTrust -->|Yes| Prompt["Display Trust<br/>Breakdown + Prompt<br/>User Confirm"]
 Prompt --> UserReject{"User<br/>accepts?"}
-UserReject -->|No| End2["Return<br/>(cancelled)"]
+UserReject -->|No| End2["Exit 0<br/>(cancelled)"]
 UserReject -->|Yes| Detect["Detect Clients<br/>Claude Desktop,<br/>Claude Code,<br/>Cursor, VS Code,<br/>Windsurf, Gemini CLI"]
 Detect --> CheckExisting{"Server already<br/>installed<br/>(unless --force)?"}
 CheckExisting -->|Yes| FailExisting["Throw Error<br/>already installed"]
@@ -50,7 +50,7 @@ CheckExisting -->|No| PromptEnv["Prompt Env Vars<br/>(required/secret)"]
 PromptEnv --> ApplyKeychain["Apply Keychain<br/>Mode"]
 ApplyKeychain --> ResolveEntries["Resolve Entries<br/>npm/pypi/oci<br/>or HTTP remote"]
 ResolveEntries --> WriteConfig["Write Config<br/>(config/adapters/base.ts)<br/>atomic: O_EXCL,<br/>mode 0o600"]
-WriteConfig --> Store["Record in Store<br/>(~/.mcpm/servers.json<br/>with trust score)"]
+WriteConfig --> Store["Record in ~/.mcpm/servers.json<br/>name, version, clients, installedAt"]
 Store --> Output["Output Result<br/>JSON or human"]
 Output --> End4["Success"]
 
@@ -136,9 +136,13 @@ send accessible data. The [CI section](#cicd) describes the macOS enforcement jo
 └── guard-events.jsonl            — append-only event log (parse with jq)
 ```
 
-Plus, when `mcpm guard enable` runs, each touched client config gets a
-`<config>.guard-{enable,disable}.bak` pre-batch backup alongside the per-write
-`.bak` that `BaseAdapter.writeAtomic` already produces.
+`BaseAdapter.writeAtomic` saves existing configuration text to `<config>.bak`
+only if that backup is absent. Valid UTF-8 text retains its formatting and
+comments. Decoding can replace invalid byte sequences. Later adapter writes
+leave the backup untouched, so it may predate the change you want to undo.
+Before applying a batch, `guard enable` and `guard disable` separately attempt
+to snapshot each affected config as `<config>.guard-enable.bak` or
+`<config>.guard-disable.bak`. A failed batch snapshot does not stop the operation.
 
 ### Client config paths (macOS)
 

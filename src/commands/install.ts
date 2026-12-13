@@ -23,6 +23,7 @@ import type { TrustScore, TrustScoreInput } from "../scanner/trust-score.js";
 import {
   externalCredited,
   isCleanPendingHealthCheck,
+  healthCheckWasRun,
   maxAchievableBeforeHealthCheck,
 } from "../scanner/trust-score.js";
 import type { InstalledServer } from "../store/servers.js";
@@ -333,7 +334,7 @@ export function formatTrustScore(trustScore: TrustScore): string {
 
   const lines: string[] = [
     `${bar} ${score}/${maxPossible} ${levelText}`,
-    `  \u251C\u2500 Health check: ${breakdown.healthCheck > 0 ? "not yet run" : "failed or skipped"}`,
+    `  \u251C\u2500 Health check: ${!healthCheckWasRun(trustScore) ? "not run" : breakdown.healthCheck > 0 ? "passed" : "failed"}`,
     `  \u251C\u2500 Tool descriptions: ${breakdown.staticScan === 40 ? "CLEAN (no injection patterns)" : `score ${breakdown.staticScan}/40`}`,
     `  \u251C\u2500 Package: publisher verification ${breakdown.registryMeta > 0 ? "passed" : "unverified"}`,
     `  \u2514\u2500 External scan: ${breakdown.externalScan > 0 ? `passed (${breakdown.externalScan}/20)` : "not available (set MCPM_EXTERNAL_SCANNER for deeper analysis)"}`,
@@ -435,7 +436,7 @@ export async function handleInstall(
 
   const trustScoreInput: TrustScoreInput = {
     findings: allFindings,
-    healthCheckPassed: null, // health check not yet run at this point
+    healthCheckPassed: null, // install does not run a health check
     hasExternalScanner: scannerAvailable,
     registryMeta,
   };
@@ -478,11 +479,11 @@ export async function handleInstall(
       // native one — a statement about the run, not a law about every server.
       throw new Error(
         `--min-trust ${options.minTrust} is above ${ceiling.score}, the highest score \`mcpm install\` ` +
-          `can award here. Trust is scored BEFORE the health check runs and mcpm reads no ` +
+          `can award here. Install does not run a health check or read a ` +
           `download count, so ${ceiling.maxPossible - ceiling.score} of the ${ceiling.maxPossible} points are ` +
           `unreachable at install time. "${name}" scored ${trustScore.score}/${trustScore.maxPossible}. ` +
           `Use --min-trust ${trustScore.score} or lower to gate on evidence rather than on what install ` +
-          `cannot measure, or run \`mcpm audit\` after installing to score it with more of the picture.`
+          `cannot measure.`
       );
     }
   }
@@ -578,12 +579,12 @@ export async function handleInstall(
       // Nothing was found, and nothing was run. Before TODOS #43 this took the CAUTION
       // branch, so a server with zero findings still warned about a "moderate trust score"
       // and asked for a caution-flavoured confirm — on essentially every install, since
-      // the health check has not run at this point in the flow. That is consent fatigue
+      // install does not run a health check. That is consent fatigue
       // (the H12 concern), and it made the warning meaningless where it matters.
       // Still says what was NOT checked: quieter, not silent.
       if (!jsonMode) {
         output(
-          chalk.cyan("No findings. The health check runs after install, so this is not a verified pass.")
+          chalk.cyan("No findings. Install does not run a health check. Server health is unknown.")
         );
       }
       shouldProceed = await confirm(`Install '${name}'?`);
@@ -919,9 +920,9 @@ export function registerInstallCommand(program: Command): void {
     .option("-c, --client <id>", "install to a specific client only")
     .option("-y, --yes", "skip all confirmation prompts")
     .option("-f, --force", "overwrite if server already installed")
-    .option("--skip-health-check", "skip post-install health check")
+    .option("--skip-health-check", "accepted for compatibility only (install does not run a health check)")
     .option("--json", "output result as JSON")
-    .option("--min-trust <n>", "abort install if pre-install trust score is below this threshold; scored before the health check runs, so a threshold above what install can award is refused as unsatisfiable rather than applied", parseMinTrust)
+    .option("--min-trust <n>", "require this trust score without a health check (unreachable thresholds are refused)", parseMinTrust)
     .option("--min-release-age <hours>", "abort install if the release is younger than this many hours OR its publish timestamp is missing/unparseable (fail-closed when set; also sets the scoring cooldown threshold; bypass with --allow-fresh)", parseMinReleaseAge)
     .option("--allow-fresh", "bypass the --min-release-age gate (including the missing-timestamp block)")
     .option("--secrets <mode>", "where to store secret env vars: 'keychain' (encrypted in ~/.mcpm, resolved by mcpm guard at launch) or 'plaintext' (default)", parseSecretsMode)

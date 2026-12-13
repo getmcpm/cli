@@ -69,8 +69,7 @@ function makeGreenTrustScore(healthCheck = 15): TrustScore {
     maxPossible: 100,
     level: "safe",
     breakdown: {
-      // 15 = health check NOT run, which is what `install` always produces at the point
-      // this is displayed (the check runs after install). Pass 30 for the ran case.
+      // Install never runs a health check. Pass 30 to simulate a successful check.
       healthCheck,
       staticScan: 40,
       externalScan: 20,
@@ -337,7 +336,7 @@ describe("handleInstall — clean but unverified (TODOS #43)", () => {
     await handleInstall("io.github.test/my-server", {}, deps);
     const all = (deps.output as ReturnType<typeof vi.fn>).mock.calls.flat().join("\n");
     expect(all).not.toMatch(/CAUTION:/);
-    expect(all).toMatch(/health check runs after install/i);
+    expect(all).toMatch(/install does not run a health check/i);
   });
 
   it("uses the plain confirm, not the caution-flavoured one", async () => {
@@ -2040,7 +2039,7 @@ describe("handleInstall — --min-trust gate", () => {
     });
     await expect(
       handleInstall("io.github.test/my-server", { minTrust: 63 }, deps)
-    ).rejects.toThrow(/above 62, the highest score/);
+    ).rejects.toThrow(/above 62, the highest score.*does not run a health check/i);
   });
 
   it("uses the CREDITED ceiling (82) when the external bucket was credited", async () => {

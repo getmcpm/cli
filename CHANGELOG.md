@@ -10,6 +10,9 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Correct install health and cancellation guidance, empty-store audit output,
+  guard confirmation and cleanup messages, shell client suggestions, update
+  version limits and backup documentation.
 - Clarify frozen lock creation, verification coverage in published versions,
   guard policy edits, MCP workspace restrictions and versioned JSON outputs.
   List all supported clients in `mcpm guard enable` and `disable` help.
