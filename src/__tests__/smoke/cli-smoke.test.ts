@@ -229,6 +229,19 @@ describe("CLI smoke — empty update queries", () => {
 });
 
 describe("CLI smoke — sanity", () => {
+  it("documents publish authentication and avoids promising version ordering", () => {
+    withHome((home) => {
+      const help = run(["publish", "--help"], home);
+      expect(help.code).toBe(0);
+      expect(help.stdout.split("Options:")[0]).toContain("MCPM_TOKEN");
+      for (const args of [["update", "--help"], ["completions", "zsh"], ["completions", "fish"]]) {
+        const result = run(args, home);
+        expect(result.code).toBe(0);
+        expect(result.stdout).not.toContain("newer versions");
+      }
+    });
+  });
+
   it("--version prints the package version and exits 0", () => {
     withHome((home) => {
       const r = run(["--version"], home);

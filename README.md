@@ -62,7 +62,9 @@ prove your client loaded that configuration.
 
 The relay supports **stdio only**. HTTP/SSE servers have no runtime inspection;
 explicit `--allow-unguarded` consent records that absence, without adding
-protection. **Warnings forward the original traffic; blocks substitute an error.**
+protection. **Warnings forward the original traffic. Blocks drop the frame.**
+The relay returns a JSON-RPC error when the frame has a reply ID. Blocked
+notifications receive no response.
 Optional `guard enable --confine` adds bounded macOS process restrictions;
 network-enabled launchers can still send accessible data, including configured
 credentials. See [guard coverage and confinement](docs/GUARD.md).

@@ -72,7 +72,7 @@ export function registerPublishCommand(program: Command): void {
     });
 
   pub
-    .description("Submit to the official MCP registry (requires GITHUB_TOKEN, or --github-oidc in Actions)")
+    .description("Submit to the official MCP registry using GITHUB_TOKEN, MCPM_TOKEN or --github-oidc in Actions")
     .option("--registry <url>", "Custom registry URL")
     .option("--github-oidc", "Authenticate via GitHub Actions OIDC instead of GITHUB_TOKEN/MCPM_TOKEN")
     .action(async (opts: { registry?: string; githubOidc?: boolean }) => {

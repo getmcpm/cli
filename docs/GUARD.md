@@ -33,7 +33,7 @@ Detection is layered:
 | **Pattern engine** | Every message | NFKC-normalized regex against tool descriptions / responses / arguments / annotations |
 | **Schema pinning** | `tools/list` responses | SHA-256 hash of {description, schema, annotations} vs the pin captured on first runtime observation (TOFU, not install-time approval). Text is folded to Unicode **NFC** first (canonical equivalence only — never NFKC), so a normalization-only change is not drift |
 | **Same-session drift** | 2nd+ `tools/list` in one session | Catches mid-session rug-pull attempts before the pin write commits |
-| **Field-level drift tiering (H4)** | a drifted `tools/list` tool | Per-field hashes split a **description-only** change (cosmetic → warn, forwarded — the parallel description pattern scan still blocks regex-detectable injection) from a **schema / annotations** change (security → block); a pre-H4 pin with no field hashes stays a coarse block. An announced `notifications/tools/list_changed` arms a single-shot re-validation against the pin. `accept-drift` drops the field hashes (reverts that tool to coarse blocking) until the next first-session capture re-derives them. |
+| **Field-level drift tiering (H4)** | A changed tool in `tools/list` | An announced change first uses the retained session baseline when available. Otherwise the stored pin can supply the comparison. Description-only drift warns by default. Schema, annotation and coarse hash changes block by default. See [drift comparisons](SIGNATURES.md#tool-drift-comparisons). |
 | **Policy overrides** | Startup snapshot applied to messages | `~/.mcpm/guard-policy.yaml` signature overrides (ignore / warn / block / log_only) and global pause state (paused_until) |
 
 ### Protocol and carrier coverage
@@ -94,7 +94,10 @@ and full conformance remain unverified; each matrix states its tested scope.
 
 ### Full message flow
 
-The relay inspects each direction independently — a request (parent → child) and the matching response (child → parent) each run the full pattern + pin + policy pipeline before anything is forwarded:
+The relay inspects requests and responses independently. A blocked frame is
+dropped. The relay sends a JSON-RPC error only for a frame with a reply ID.
+A blocked notification has no reply. This diagram shows a client request
+and the matching response.
 
 ```mermaid
 sequenceDiagram
@@ -119,7 +122,7 @@ Child->>Relay: Response
 Relay->>Relay: Inspect content and applicable pin drift, apply policy
 alt block
 Relay->>Events: Log block
-Relay->>Client: Substitute JSON-RPC error
+Relay->>Client: Substitute JSON-RPC error (when replyable)
 else warn
 Relay->>Events: Log warning
 Relay->>Client: Forward original response
@@ -434,7 +437,7 @@ documentation checked **2026-11-10**, not every host or the pinned 2.1.296 fixtu
 | Question | mcpm stdio relay | mcpm `--confine` | Agent lifecycle hooks (Claude Code example) |
 | --- | --- | --- | --- |
 | Where does it act? | Supported MCP request/response frames for explicitly wrapped stdio servers; pattern findings and first-observation tool drift | The spawned server process's OS operations, according to its profile | Host events such as session/prompt, pre-tool and post-tool; can include native Bash/Edit tools and MCP calls |
-| What can it change? | Blocks substitute errors before forwarding; warnings forward original frames | Selected secret-path reads, writes and launcher-dependent network access are denied by macOS Seatbelt | Supported synchronous pre-tool handlers can deny/change input; supported post-tool handlers can replace output, subject to event/host contracts |
+| What can it change? | Blocks drop frames and return errors when replyable. Notifications receive no reply. Warnings forward original frames. | Selected secret-path reads, writes and launcher-dependent network access are denied by macOS Seatbelt | Supported synchronous pre-tool handlers can deny/change input; supported post-tool handlers can replace output, subject to event/host contracts |
 | Is a model required? | No; deterministic local inspection | No; OS enforcement | No for command hooks, which can be deterministic/local too. Prompt/agent hooks may invoke models |
 | What is outside coverage? | HTTP/SSE, unwrapped servers, agent-native tools, uninspected binary/external content and arbitrary server effects | Agent-wide activity and hook processes; secrets outside the denylist or intentionally passed in env; general exfiltration with network enabled | Events/tools the host does not dispatch, disabled/unloaded hooks, other clients and activity outside that host; an event callback is not OS containment |
 | What about failure or timing? | Policy pause/overrides and unsupported carriers affect coverage; a response block cannot undo server effects already performed | Backend absence has documented hybrid/refusal rules; no universal sandbox/cancellation guarantee | Handler error/timeout policy varies by event/config/version. Async hooks cannot block; post-tool decisions cannot undo completed effects |

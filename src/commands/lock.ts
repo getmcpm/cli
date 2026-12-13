@@ -167,11 +167,8 @@ export async function handleLock(
     lockedServers[name] = locked;
   }
 
-  // FAIL-CLOSED: a lock missing a declared server must never reach disk. `mcpm
-  // verify` and `up --frozen` check only what the lock CONTAINS, so a truncated
-  // lock passes every gate — silently narrowing what is enforced. Report every
-  // failure (resolution still ran to completion for all of them), then abort
-  // WITHOUT writing, leaving any previous good lock intact.
+  // Report all failures without replacing the previous lock. Coverage checks
+  // need the stack alongside the lock to detect missing declarations.
   if (errors.length > 0) {
     deps.output("");
     for (const { name, error } of errors) {
@@ -179,7 +176,7 @@ export async function handleLock(
     }
     throw new Error(
       `${errors.length} server(s) failed to resolve — lock not written (${lockPath} left unchanged).\n` +
-        `Fix the entries above and re-run \`mcpm lock\`; a partial lock would verify green while enforcing less than you declared.`
+        `Fix the entries above and re-run \`mcpm lock\`. With the stack present, \`mcpm verify\` reports missing entries declared by the stack.`
     );
   }
 

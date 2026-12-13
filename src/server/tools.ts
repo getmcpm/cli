@@ -8,6 +8,9 @@
 import { z } from "zod";
 import { CLIENT_IDS } from "../config/paths.js";
 
+const UP_PREVIEW = "dryRun requires an existing lock. It skips installation and leaves client configs and locks unchanged. Shadow checks may create ~/.mcpm.";
+export const UP_DESCRIPTION = "Install servers from mcpm.yaml with trust verification. Optionally select a profile. " + UP_PREVIEW;
+
 export const TOOL_DEFINITIONS = [
   {
     name: "mcpm_search",
@@ -28,7 +31,7 @@ export const TOOL_DEFINITIONS = [
       type: "object" as const,
       properties: {
         name: { type: "string", description: "Server name (e.g. io.github.domdomegg/filesystem-mcp)" },
-        client: { type: "string", description: "Install to specific client only (claude-desktop, cursor, vscode, windsurf)" },
+        client: { type: "string", description: `Install to one client (${CLIENT_IDS.join(", ")})` },
         minTrustScore: { type: "number", description: "Minimum trust score to allow install (default 50). Scored before any health check, so 62 is the highest attainable; above that is refused as unsatisfiable rather than applied." },
       },
       required: ["name"],
@@ -106,13 +109,13 @@ export const TOOL_DEFINITIONS = [
   },
   {
     name: "mcpm_up",
-    description: "Install all servers from an mcpm.yaml stack file with trust verification. Equivalent to docker-compose up for MCP servers. Runs trust re-assessment and blocks servers that violate the trust policy. Pass profile to install only servers matching that profile, or dryRun to preview what would be installed without making changes.",
+    description: UP_DESCRIPTION,
     inputSchema: {
       type: "object" as const,
       properties: {
         stackFile: { type: "string", description: "Path to mcpm.yaml (default: mcpm.yaml in CWD)" },
         profile: { type: "string", description: "Install only servers matching this profile" },
-        dryRun: { type: "boolean", description: "Show what would be installed without making changes" },
+        dryRun: { type: "boolean", description: UP_PREVIEW },
       },
       required: [],
     },

@@ -57,7 +57,7 @@
     <section class="boundaries" aria-labelledby="boundaries-title">
       <div class="container boundary-grid"><div><p class="section-label">Security without the overclaim.</p><h2 id="boundaries-title">A guardrail.<br>With clear boundaries.</h2><p class="boundary-intro">Useful evidence starts with being honest about what it can establish.</p><a class="text-link" href="https://github.com/getmcpm/cli/blob/main/docs/GUARD.md">Read the coverage guide <span aria-hidden="true">↗</span></a></div><div class="disclosures">
         <details open><summary>Trust scores are signals, not guarantees.</summary><p>A score is not a safety probability. Metadata checks do not execute servers, and matching package records do not prove safe behavior.</p></details>
-        <details><summary>Guard covers wrapped stdio traffic.</summary><p>Enable the wrapper and restart the affected server. HTTP/SSE servers have no runtime inspection from guard. Warnings forward traffic; blocks substitute an error.</p></details>
+        <details><summary>Guard covers wrapped stdio traffic.</summary><p>Enable the wrapper and restart the affected server. HTTP/SSE servers have no runtime inspection from guard. Warnings forward traffic. Blocks drop the frame and return an error when replyable. Blocked notifications receive no reply.</p></details>
         <details><summary>The first observation becomes a baseline.</summary><p>Tool pins use trust on first observation. Initial malicious definitions can become the baseline. Review actual changes before accepting drift.</p></details>
       </div></div>
     </section>

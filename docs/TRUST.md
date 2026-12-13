@@ -84,13 +84,19 @@ on integrity drift, an unverifiable record, a format mismatch, or a suspicious m
 baseline. Because it needs no AI clients installed, it runs on a hosted CI runner (where
 `mcpm up` cannot).
 
-It also checks that the lock **covers** what `mcpm.yaml` declares. The other gates read
-only the lock, so they pass over a lock that is missing servers — the coverage check is
-what stops a truncated lock from verifying green while enforcing less than you asked
-for. A lock holding no servers at all never passes unless an `mcpm.yaml` beside it
-confirms nothing was declared. Correspondingly, `mcpm lock` is all-or-nothing: if any
-server fails to resolve it reports every failure and writes **nothing**, leaving the
-previous lock intact.
+When `mcpm.yaml` is present, `mcpm verify` checks that each declared server
+has a lock entry. Without the stack it cannot compare declarations and
+rejects an empty lock. On main, an empty lock passes coverage only when
+the stack explicitly declares no servers.
+
+**Published versions through v0.54.10** can miss a declaration whose name
+matches an inherited object property, such as `constructor`, even with an
+empty lock. Check those names explicitly. [The coverage fix on main](CONTRACTS.md#verify---json-schema-version-1)
+requires an entry stored in the lock itself.
+
+If any server fails to resolve, `mcpm lock` reports all resolution failures
+and leaves the previous lock intact. Check it against the current stack
+before relying on it.
 
 It **also re-verifies Sigstore provenance** for every npm server whose lock recorded a
 cryptographically `verified` baseline: it re-runs the offline crypto verification

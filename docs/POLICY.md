@@ -26,7 +26,7 @@ If you edit the file directly:
 signature_overrides: # optional
   - id: owasp-mcp-2-instruction-injection-in-response
     action: ignore                   # one of: ignore | warn | block | log_only
-    expires_at: 2026-06-01T00:00:00Z # optional ISO 8601 — auto-removed on next session
+    expires_at: 2026-06-01T00:00:00Z # optional UTC example, ignored at startup once expired
   - id: owasp-mcp-7-path-exfil-in-args
     action: block                    # promote a default-warn to default-block
 paused_until: 2026-05-17T18:00:00Z    # optional ISO 8601 — sessions started before this time stay paused until restarted
@@ -42,9 +42,14 @@ An array of per-signature overrides. Each entry:
 
 | field | type | required | meaning |
 |---|---|---|---|
-| `id` | string | yes | Must match a shipped signature id (see `mcpm guard list-signatures`) |
+| `id` | string | yes | YAML accepts a string of length 1–256. An override applies only to a matching finding ID. |
 | `action` | enum | yes | `ignore` drops the finding. `warn` and `block` set its action regardless of severity. `log_only` retains the finding in memory and contributes `pass` to the overall verdict. |
-| `expires_at` | ISO 8601 string | no | Override is removed at session startup on or after this timestamp; running sessions retain their snapshot |
+| `expires_at` | ISO 8601 string | no | Sessions starting at or after this time ignore the override. Startup does not rewrite the file. |
+
+`mcpm guard mute` validates IDs against `mcpm guard list-signatures`. The
+YAML reader does not impose that catalog check. For example, a policy can
+match the runtime finding `guard-unsupported-input-request`. An unknown
+ID has no effect unless a finding with that ID reaches policy evaluation.
 
 ### `paused_until`
 

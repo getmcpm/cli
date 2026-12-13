@@ -652,10 +652,7 @@ function printStatus(status: StatusReport, opts: CommandIO): void {
 }
 
 function printRestartReminder(opts: CommandIO): void {
-  opts.write(
-    "\n→ Restart your IDE (Claude Desktop / Cursor / VS Code / Windsurf) " +
-      "for changes to take effect.\n",
-  );
+  opts.write("\n→ Restart the affected MCP servers in your client for changes to take effect.\n");
 }
 
 // ---------------------------------------------------------------------------
