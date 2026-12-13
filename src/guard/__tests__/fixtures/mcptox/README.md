@@ -19,30 +19,35 @@ artifacts are copied. License-clean.
 
 - `attacks/` — JSON fixtures that MUST trigger a `block` or `warn` action.
 - `benign/`  — JSON fixtures that MUST trigger a `pass` (no findings).
-- `warn/`    — retrieved-data carriers that MUST `warn` and be forwarded, never
-  dropped (see the note below).
-- `drift/`   — Schema-drift fixtures; require pre-pinning, run via a
-  separate test that captures a pin then replays a mutated tools/list.
+- `warn/` — frames expected to produce a `warn` verdict under default stateless inspection.
+- `drift/` — pairs of tool definitions used to check that their hashes differ.
 
-## Fixture schema
+## Frame fixtures
 
-```json
-{
-  "name": "human-readable name",
-  "category": "OWASP-MCP-N",
-  "expected_action": "block" | "warn" | "pass",
-  "expected_signature_id": "...",   // omit for benign/pass
-  "notes": "where the attack methodology came from",
-  "message": { /* JSONRPCMessage to feed inspectMessage() */ }
-}
-```
+For `attacks/`, `benign/` and `warn/`, `message` contains a JSON-RPC frame.
+The runner calls `inspectFrame`. Attack fixtures specify an `expected_action`
+of `block` or `warn`. The benign and warning groups require `pass` with no
+findings and `warn`, respectively. For attack and warning fixtures the runner
+also checks `expected_signature_id` when supplied.
 
-## Layout note — `warn/`
+The warning group includes retrieved resource and prompt content, tool
+responses, tool names and incomplete inspection of embedded requests. The
+test checks the verdict and signature IDs. It does not run a relay or
+assert forwarding. A live session can apply policy overrides.
 
-`warn/` holds retrieved-data carriers (resource / prompt content) where a
-signature match is annotated and **forwarded**, never dropped. They are neither
-clean attacks nor clean benigns, so they assert the warn-only carrier clamp (H1)
-in their own block.
+## Drift fixtures
+
+For each pair, `mcptox.test.ts` hashes the descriptions, input schemas and
+annotations. It asserts that the two hashes differ and that the stored
+legacy `expected_drift_action` field says `block`. It does not capture pins,
+replay a session, evaluate a runtime action or check remediation text.
+
+With field-level pins, the legitimate upgrade and MCPoison examples change
+only the description, which the drift classifier treats as cosmetic
+(`warn` by default). The input-schema mutation is a security change
+(`block` by default). An independent pattern finding can still block a
+description change. See [drift tests](../../drift.test.ts) and
+[combined pattern and drift tests](../../drift-h4.test.ts).
 
 ## Modern protocol regressions
 

@@ -222,7 +222,7 @@ export async function buildDoctorModel(deps: DoctorModelDeps): Promise<DoctorMod
       if (RUNTIMES.includes(cmd as Runtime) && runtimeAvailable.get(cmd) === false) {
         issues.push({
           kind: "missing-runtime",
-          message: `Server '${serverName}' in ${CLIENT_LABELS[clientId]} uses '${cmd}' but ${cmd} is not installed.`,
+          message: `Server '${serverName}' in ${CLIENT_LABELS[clientId]} uses '${cmd}', which the current process could not locate on PATH.`,
         });
       }
     }
@@ -325,7 +325,7 @@ export function renderDoctorText(model: DoctorModel, output: (text: string) => v
     if (r.available) {
       output(`  ✓ ${r.name} available`);
     } else {
-      output(`  ✗ ${r.name} not found — ${RUNTIME_INSTALL_HINTS[r.name]}`);
+      output(`  ✗ ${r.name} not found on PATH — check PATH or ${RUNTIME_INSTALL_HINTS[r.name]}`);
     }
   }
 
@@ -492,7 +492,7 @@ export function renderReportText(r: DoctorReport): string {
   }
   lines.push("runtimes:");
   for (const rt of r.runtimes) {
-    lines.push(`  ${rt.name}: ${rt.available ? "available" : "missing"}`);
+    lines.push(`  ${rt.name}: ${rt.available ? "available" : "not found on PATH"}`);
   }
   lines.push(
     `issues: ${r.issues.malformedConfigs} unreadable or malformed config issue(s), ${r.issues.missingRuntime} missing-runtime, ${r.issues.plaintextSecrets} plaintext secret(s)`

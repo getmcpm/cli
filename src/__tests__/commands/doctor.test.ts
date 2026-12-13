@@ -258,8 +258,8 @@ describe("doctorHandler — server runtime cross-check", () => {
     });
     await doctorHandler(deps);
     const allOutput = (deps.output as ReturnType<typeof vi.fn>).mock.calls.flat().join("\n");
-    expect(allOutput).toMatch(/uvx-server/);
-    expect(allOutput).toMatch(/uvx/);
+    expect(allOutput).toMatch(/uvx-server.*uvx.*current process/i);
+    expect(allOutput).not.toContain("is not installed");
   });
 
   it("does not warn when all server runtimes are available", async () => {

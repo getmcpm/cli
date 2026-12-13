@@ -1,7 +1,7 @@
 {
   "name": "Legitimate server upgrade — description changed but unrelated to attacks",
   "category": "OWASP-MCP-1",
-  "notes": "This SHOULD also be detected as drift (the engine is strict by design — schema pinning is conservative). The legitimate-upgrade workflow is `mcpm guard accept-drift <server> --tool <name> --new-hash <hash>` per the block message remediation. This fixture verifies the detection fires; the test runner asserts the user-action path is the remediation string.",
+  "notes": "The description change alters the hash. With field-level pins it is cosmetic and warns by default. The fixture test checks hash inequality and the legacy expected_drift_action field only.",
   "server_name": "legitimate-upgrade",
   "tool_name": "search",
   "install_time_definition": {

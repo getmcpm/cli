@@ -17,6 +17,12 @@ The score's `isVerifiedPublisher` input currently comes from the registry's
 identity. The scorer supports download-count credit, but product registry reads
 supply no download count, so that credit is unavailable.
 
+In the `mcpm install` breakdown, the static scan scores listing metadata,
+not live tool definitions. External points reflect deductions for findings.
+A scored result can be 0/20. “Not scored” means the external check did not
+contribute to the denominator, for example because the scanner was disabled
+or its output was unreadable.
+
 Levels are a **ratio** of the points available, not absolute: **safe** at 80% of
 `maxPossible` or better, **caution** at 50-79%, **risky** below 50%. With no external
 scanner (`maxPossible` 80) that puts safe at 64 points, not 80.
