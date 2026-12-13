@@ -385,7 +385,7 @@ async function planForClient(
       }
       const unwrapped = unwrapEntry(entry);
       if (unwrapped === null) {
-        skipped.push({ name, reason: "wrap marker malformed; .bak restore may be required" });
+        skipped.push({ name, reason: WRAP_REPAIR_MESSAGE });
         continue;
       }
       transforms.push({ name, nextEntry: unwrapped });

@@ -53,7 +53,7 @@ export function registerGuardCommand(program: Command, disconnect?: AbortSignal)
     )
     .option(
       "--confine [mode]",
-      "enroll wrapped stdio servers in an OS sandbox (macOS Seatbelt): standard | off (default when flag present: standard)",
+      "enroll unwrapped stdio candidates before writing wrappers (macOS Seatbelt, standard | off, bare flag selects standard)",
     )
     .action(
       async (rawOpts: {

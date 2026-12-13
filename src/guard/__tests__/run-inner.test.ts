@@ -411,6 +411,8 @@ describe("runInner orig-hash spawn-verify (warn-once, Phase 1)", () => {
     const stderr = stderrSpy.mock.calls.flat().join("");
     expect(stderr).toContain("[mcpm-guard] ORIG-HASH-MISMATCH");
     expect(stderr).toContain("trusted client-config backup");
+    expect(stderr).toContain("--client <id> --server <name>");
+    expect(stderr).toContain("--confine");
     expect(stderr).not.toContain("re-pin");
     expect(stderr).toContain("victim");
     expect(exitSpy).not.toHaveBeenCalled(); // NOT fail-closed in Phase 1

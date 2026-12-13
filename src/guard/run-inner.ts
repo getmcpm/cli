@@ -34,7 +34,7 @@ import { readPins, updatePins } from "./pins.js";
 import { readPolicy, expireStale, PolicyIntegrityError, type GuardPolicyFile } from "./policy.js";
 import { appendEvent } from "./event-log.js";
 import { CHILD_ENV_FIELD, isChildOnlyEnvKey, readChildEnv, restoreChildEnv } from "./child-env.js";
-import { hashOriginalEntry } from "./wrap.js";
+import { hashOriginalEntry, WRAP_RECOVERY_GUIDANCE } from "./wrap.js";
 import { loadProfile } from "./confine/store.js";
 import { isConfineBackendAvailable, wrapForConfinement } from "./confine/apply.js";
 import { decideConfine, type ConfineEventName } from "./confine/decide.js";
@@ -208,8 +208,7 @@ export async function runInner(parsed: RunInnerArgs): Promise<number> {
   if (typeof parsed.origHash === "string" && parsed.origHash.length > 0) {
     const recomputed = hashOriginalEntry(parsed.command, parsed.args, parsed.declaredEnvKeys);
     if (recomputed !== parsed.origHash) {
-      const remediation = "Review ~/.mcpm/guard-events.jsonl. Restore the original unwrapped entry " +
-        "from a trusted client-config backup before running `mcpm guard enable` again.";
+      const remediation = "Review ~/.mcpm/guard-events.jsonl. " + WRAP_RECOVERY_GUIDANCE;
       process.stderr.write(
         `[mcpm-guard] ORIG-HASH-MISMATCH ${safeName}: the wrapped command/args/declared-env ` +
           `no longer match the integrity hash embedded at \`mcpm guard enable\` time — the ` +

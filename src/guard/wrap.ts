@@ -229,7 +229,12 @@ function launcherMarkerIndex(entry: McpServerEntry): number {
 }
 
 export type WrapState = "plain" | "recognized" | "ambiguous";
-export const WRAP_REPAIR_MESSAGE = "Ambiguous guard wrapper; refusing to rewrite it. Restore the original server from a trusted client-config backup, then run mcpm guard enable again.";
+export const WRAP_RECOVERY_GUIDANCE =
+  "Stop the affected server. Verify its original settings and any confinement profile first. " +
+  "If unsure, keep it stopped. Restore only the original unwrapped entry from a trusted client-config backup. " +
+  "Scope mcpm guard enable to --client <id> --server <name> and retain --confine if originally used. " +
+  "Verify the wrapper and all expected confinement markers before restarting.";
+export const WRAP_REPAIR_MESSAGE = "Ambiguous guard wrapper. Refusing to rewrite it. " + WRAP_RECOVERY_GUIDANCE;
 
 export function classifyWrap(entry: McpServerEntry): WrapState {
   if (!entry.args) return "plain";

@@ -94,6 +94,9 @@ describe("enableGuardAcrossClients", () => {
     expect(status.totalWrapped).toBe(0);
     expect(status.totalUnwrapped).toBe(0);
     expect(status.clients[0]!.servers[0]).toMatchObject({ malformed: true, wrapError: expect.stringContaining("trusted client-config backup") });
+    const repair = status.clients[0]!.servers[0]!.wrapError;
+    expect(repair).toContain("--client <id> --server <name>");
+    expect(repair).toContain("--confine");
     for (const transform of [enableGuardAcrossClients, disableGuardAcrossClients]) {
       const summary = await transform(deps);
       expect(summary.totalChanged).toBe(0);

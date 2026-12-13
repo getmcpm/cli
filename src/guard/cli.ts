@@ -172,7 +172,7 @@ interface ConfineTarget {
 }
 
 /**
- * De-duped (by name) set of servers `enable` will wrap and therefore need a
+ * De-duped (by name) set of candidates for wrapping that need a
  * confine profile: unwrapped STDIO servers only (url/HTTP have no command;
  * already-wrapped servers aren't re-wrapped), respecting `--client`/`--server`.
  */
@@ -205,8 +205,8 @@ async function collectConfineTargets(opts: ConfineComputeOpts): Promise<Map<stri
       if (!entry.command || classifyWrap(entry) !== "plain") continue;
       // Tie-breaker: first client wins. If the same server NAME runs a different
       // command across clients (e.g. `npx` in one, `node` in another), the net
-      // classification is taken from the first-seen command. Pass `--client` to
-      // enroll per-client and avoid the ambiguity.
+      // classification is taken from the first-seen command for new profiles.
+      // --client scopes the write, but existing profiles are shared by name.
       if (!targets.has(name)) targets.set(name, { command: entry.command, args: entry.args });
     }
   }
@@ -214,7 +214,7 @@ async function collectConfineTargets(opts: ConfineComputeOpts): Promise<Map<stri
 }
 
 /**
- * Build the name→marker map for the servers `enable` will wrap, persisting a
+ * Build the name→marker map before attempting client writes, persisting a
  * ConfineProfile for genuinely-new servers. Returns markers for the orchestrator
  * to embed. Two load-bearing properties:
  *
@@ -309,7 +309,8 @@ function printConfineNotice(
   }
   opts.write(
     `\n🔒 ${confineMarkers.size} server(s) enrolled in OS confinement (standard tier). ` +
-      "Run `mcpm guard doctor-confine` for status.\n",
+      "Enrollment does not confirm wrapping or runtime enforcement. Check the per-client results " +
+      "and confinement markers before restarting. Run `mcpm guard doctor-confine` to review profiles.\n",
   );
   if (!isConfineBackendAvailable()) {
     opts.write(

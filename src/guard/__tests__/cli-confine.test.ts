@@ -118,6 +118,18 @@ describe("computeConfineMarkers", () => {
 });
 
 describe("runEnableCommand --confine (end-to-end)", () => {
+  test("distinguishes enrollment from a failed client write", async () => {
+    const original = { probe: { command: "node", args: ["x.js"] } };
+    writeCursor(original);
+    mkdirSync(`${cursorConfig()}.tmp`); // prevent the adapter's atomic replacement
+    const io = collect();
+    await runEnableCommand({ client: "cursor", server: "probe", confine: "standard", write: io.write });
+    expect(readCursor()).toEqual(original);
+    expect((await readConfineStore()).servers.probe).toBeDefined();
+    expect(io.text()).toContain("0 wrapped, 1 skipped");
+    expect(io.text()).toContain("Enrollment does not confirm wrapping");
+  });
+
   test("wraps the server WITH the confine marker + writes the profile to the store", async () => {
     writeCursor({ probe: { command: "node", args: ["x.js"] } });
     const io = collect();
