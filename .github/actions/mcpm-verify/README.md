@@ -9,8 +9,15 @@ cannot, and it checks three independent dimensions:
    `verified`, the npm SLSA attestation is **re-verified offline** and the signer
    identity compared against the locked baseline. Evidence-gated: a lock with no
    verified baseline is unaffected.
-3. **Coverage** — every server `mcpm.yaml` declares must appear in the lock, so a
-   truncated lock cannot pass vacuously.
+3. **Coverage** — the CLI checks declared server names against the lock.
+
+> **Version limit.** Published CLI versions through `0.54.10`, including
+> `0.54.0` in the examples below, can count inherited object properties as
+> lock entries. For example, a missing server named `constructor` can escape
+> the coverage check. Verify that each declared name has its own lock entry
+> independently if you rely on this gate. [#377](https://github.com/getmcpm/cli/pull/377)
+> fixes the check on main. Pin the CLI to a reviewed release containing that
+> fix once available. Changing just the Action ref leaves the CLI check unchanged.
 
 The step fails (non-zero) on integrity **drift**, an **unverifiable** record, an
 integrity **format mismatch**, a **suspicious missing baseline**, a provenance

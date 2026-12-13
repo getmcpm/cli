@@ -293,17 +293,20 @@ or universal containment claim. [Hook kinds and lifecycle](https://code.claude.c
   promoting any of them.
 
 
-## Maintenance intake — checked 2026-12-12
+## Maintenance intake — checked 2026-12-13
 
 The November harness updates ([351](https://github.com/getmcpm/cli/pull/351), [352](https://github.com/getmcpm/cli/pull/352), [354](https://github.com/getmcpm/cli/pull/354), [355](https://github.com/getmcpm/cli/pull/355)),
 [Playground 36](https://github.com/getmcpm/guard-playground/pull/36) and the root
 updates ([331](https://github.com/getmcpm/cli/pull/331), [358](https://github.com/getmcpm/cli/pull/358), [359](https://github.com/getmcpm/cli/pull/359)) merged.
 
-Evaluate the [SDK 2.5.0 changes](https://github.com/modelcontextprotocol/typescript-sdk/releases/tag/v2.5.0)
-across [client](https://github.com/getmcpm/cli/pull/412) and
-[server](https://github.com/getmcpm/cli/pull/413) together. Both proposals
-initially dropped all nine lockfile overrides. Require a [frozen install](../CONTRIBUTING.md),
-default telemetry off and packed direct/guarded checks for both protocol eras,
-including structured and text tool results. Keep the existing fixture pins.
+[PR #417](https://github.com/getmcpm/cli/pull/417) merged the root MCP client
+and server updates to [SDK 2.5.0](https://github.com/modelcontextprotocol/typescript-sdk/releases/tag/v2.5.0)
+together, retaining all nine lockfile overrides.
+The separate [client](https://github.com/getmcpm/cli/pull/412) and
+[server](https://github.com/getmcpm/cli/pull/413) proposals closed unmerged.
+Keep the [protocol fixtures](SERVE-PROTOCOL-VALIDATION.md) pinned independently.
+Continue to require a [frozen install](../CONTRIBUTING.md), telemetry off by
+default and packed direct/guarded checks for both protocol eras, including
+structured and text tool results.
 
 The optional macOS closeout job for CLI PR 357 was cancelled before running a step. GitHub's annotations record that a hosted runner could not be acquired after multiple attempts and cite macOS arm64 capacity constraints. The diagnosis is complete. Revisit scheduling if capacity delays recur. [Check annotations](https://api.github.com/repos/getmcpm/cli/check-runs/132014957578/annotations) · [Workflow run](https://github.com/getmcpm/cli/actions/runs/43463105106)

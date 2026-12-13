@@ -13,7 +13,7 @@ do-not-proceed.
 |---|---|---|---|
 | `mcpm --version` | always | — | prints `X.Y.Z` |
 | `mcpm up` | applied cleanly | `1` | blocks the run when any server is **blocked** (trust floor, integrity, policy) or **failed**, regardless of `--ci` |
-| `mcpm up --frozen` | lockfile verified, applied | `1` | fail-closed pre-install verify: blocks on integrity drift, an unverifiable record, a format mismatch, or a missing stack/lock |
+| `mcpm up --frozen` | frozen checks passed before installation, or no matching servers | `1` | blocks on a missing stack, integrity drift, an unverifiable record, a format mismatch or a provenance regression. A missing lock triggers automatic locking unless `--dry-run` is set. |
 | `mcpm verify` | lockfile integrity verified | `1` | repo-only, **client-free** CI gate: the same fail-closed integrity pass as `up --frozen` (drift / unverifiable / format mismatch / suspicious missing baseline), plus `1` when no lock file is found. `--json` emits the verify model |
 | `mcpm up --ci` | applied, no prompts | `1` | non-interactive; also non-zero on shadow collisions when combined with `--check-shadowing` |
 | `mcpm sync --check` | all clients in sync **and every config readable** | **`2`** on drift/conflict, on an entry that failed shape validation, or on a config that could not be read at all; `1` on error | **`2` is the drift signal** — the value CI consumes. `--json` emits the drift model. Since 0.37.0 (`#59`), `2` also covers "could not verify": previously an unreadable entry or config exited `0`, reporting in-sync over input never compared |
@@ -32,6 +32,11 @@ Any command exits `1` on an unhandled error. New non-zero codes may be *added* f
 new failure modes, but the meanings above will not be repurposed within `0.x`.
 
 ## Config & lockfile formats (stable, versioned)
+
+If you require an existing reviewed lock, check out the reviewed files and run
+`mcpm verify && mcpm up --frozen` in the same unchanged workspace. On its own,
+`up --frozen` can create a missing lock before checking it. With `--dry-run`,
+`up` refuses a missing lock without creating one.
 
 - **`mcpm.yaml`** carries a top-level `version: "1"`. New optional fields may be
   added; a breaking change bumps this and ships a documented migration.
@@ -169,14 +174,24 @@ the same keyword. This aligns the MCP surface with the CLI's `mcpm install` /
 absent status do not. The message names the status and carries the registry's
 `statusMessage`, control-character-stripped and truncated to 256 characters.
 
+**MCP workspace restrictions on main ([#409](https://github.com/getmcpm/cli/pull/409), after v0.54.10).**
+`mcpm_up` resolves the stack beneath the server's working directory and binds
+stack and lock I/O to the verified containing directory. Existing files must be
+regular files. Symlinked directory components, stack files and lock files are
+refused. Check for both tool-call errors and a top-level `error` in the JSON
+text result. On Windows, directory binding is unavailable and the tool returns
+that `error` without installing anything. Use the separate `mcpm up` CLI there.
+
 ## `--json` output (mostly UNSTABLE for now)
 
 `--json` is available on `search`, `install`, `list`, `info`, `audit`, `update`,
-`outdated`, `diff`, `sync`, `why`, `doctor`, `verify`, `guard list-signatures`,
+`outdated`, `diff`, `sync`, `why`, `doctor`, `verify`, `scope`, `review-artifacts`, `guard list-signatures`,
 `guard doctor-confine`, `guard inspect`, and `publish check`. **Treat these
 shapes as unstable in `0.x`** — fields may be added or renamed — with these
 exceptions:
 
+- `scope --json` emits the [version-1 inventory](PROJECT-SCOPE.md).
+  `review-artifacts --json` emits the [version-1 review receipt](ARTIFACT-REVIEW.md).
 - **`mcpm sync --json`** (the drift model) is **frozen** because CI consumes it
   alongside the exit-`2` contract above.
   **Changed in 0.37.0 (`#59`), deliberately and not additively:** `ServerDrift`
@@ -248,7 +263,10 @@ Combining it with `--output` is an invocation error (exit 1).
 ### `verify --json`, schema version 1
 
 **Since v0.46.0: the existing `VerifyModel` has a stable versioned contract.**
-No result fields, gate decisions or exit codes change. Required fields:
+On main, [#377](https://github.com/getmcpm/cli/pull/377) requires an actual
+lock entry for each declared server. In v0.54.10 and earlier, a name inherited
+from the JavaScript object prototype can be missing from the lock without
+appearing in `uncovered`. The result fields are unchanged.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -321,4 +339,5 @@ in-place migrations — they are **not** part of the public contract:
 - **macOS, Linux** — supported and CI-tested (Ubuntu matrix; macOS runs the confine
   dogfood).
 - **Windows** — code paths exist (config paths, DPAPI keychain) but are **not yet
-  CI-verified**; treat as best-effort. `--confine` is macOS-only.
+  CI-verified**; treat as best-effort. On main the MCP tool `mcpm_up` refuses
+  Windows. Use the `mcpm up` CLI instead. `--confine` is macOS-only.

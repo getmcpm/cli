@@ -24,7 +24,8 @@ fetch packages independently. An external scanner runs only if you explicitly
 name an already-installed executable.
 
 <p align="center">
-  <img src="./assets/demo.gif" alt="mcpm CLI demonstration" width="680">
+  <img src="./assets/demo.gif" alt="Historical mcpm v0.3.2 CLI demonstration" width="680">
+  <br>Historical v0.3.2 recording. See the current client list and commands below.
 </p>
 
 Visit the [project homepage](https://mcpm.m1ngshum.com/), or
@@ -136,7 +137,7 @@ published artifact, compatibility and synchronized companion evidence.
 | Find available updates | `mcpm outdated` |
 | Compare clients | `mcpm sync --check` |
 | Start a project stack | `mcpm init`, edit `mcpm.yaml`, then `mcpm lock` |
-| Install a reviewed stack with frozen checks | `mcpm up --frozen` |
+| Check an existing lock and install a reviewed stack | `mcpm verify && mcpm up --frozen` |
 | Check a committed lock in CI | `mcpm verify --json` |
 | Inspect captured MCP frames without a server | `mcpm guard inspect frames.ndjson --json` |
 | Inventory a project | `mcpm scope /path/to/project --json` |
