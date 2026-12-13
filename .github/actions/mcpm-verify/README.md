@@ -23,8 +23,17 @@ The step fails (non-zero) on integrity **drift**, an **unverifiable** record, an
 integrity **format mismatch**, a **suspicious missing baseline**, a provenance
 **signer-changed** / **regression** / **unverifiable** verdict, **uncovered** declared
 servers, or a **vacuous** run (an empty lock with no `mcpm.yaml` to confirm that is
-intentional). It writes a job **step summary** from the `--json` model naming every
-blocking server and its reason, grouped by dimension.
+intentional).
+
+The **step summary** groups failures by check. Integrity and provenance
+rows show the package identifier when available, so different servers can
+appear under the same package. For exact server names, inspect
+`blocked[].name` and `provenanceBlocked[].name` in the logged JSON.
+`uncovered` lists declared names missing from the lock.
+
+When `noBaselines` is true, the failure applies to the lock as a whole.
+There is no per-server integrity list for this case. Inspect the npm
+entries in the lock to identify the affected servers.
 
 A stack containing only PyPI, OCI or URL entries can pass with zero npm
 checks. Read `unenforceable` in the JSON output. Older Action revisions,

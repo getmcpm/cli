@@ -12,8 +12,8 @@ do-not-proceed.
 | Command | `0` | non-zero | Notes |
 |---|---|---|---|
 | `mcpm --version` | always | — | prints `X.Y.Z` |
-| `mcpm up` | no server reported as blocked or failed | `1` | Skips and partial client writes can still exit 0. Inspect warnings and resulting client configurations. |
-| `mcpm up --frozen` | applicable frozen checks passed, or no matching servers | `1` | blocks on a missing stack, integrity drift, an unverifiable record, a format mismatch or a provenance regression. A missing lock triggers automatic locking unless `--dry-run` is set. |
+| `mcpm up` | completed with no server reported as blocked or failed | `1` | Requires a detected client config, including with `--dry-run`. Skips and partial client writes can still exit 0. Inspect warnings and resulting client configurations. |
+| `mcpm up --frozen` | same as `up`, with applicable frozen checks passed | `1` | mcpm reads the stack, reads or creates the lock, then checks for a supported client config. Without one it exits 1. An empty selection after client detection exits 0 before frozen checks. A dry run requires an existing lock. |
 | `mcpm verify` | applicable integrity, provenance and coverage checks passed | `1` | Requires a lock but no installed clients. A run can pass without checking any npm packages. Inspect `verified`, `checkedProvenanceCount` and `unenforceable` in `--json` output. |
 | `mcpm up --ci` | same as `up`, without prompts | `1` | Partial writes and skips remain possible. Detected shadow collisions also fail the run when shadow checking is enabled. |
 | `mcpm sync --check` | no drift or unreadable input detected, including when zero or one client leaves nothing to compare | **`2`** on drift/conflict, on an entry that failed shape validation, or on a config that could not be read at all; `1` on error | **`2` is the drift signal** — the value CI consumes. `--json` emits the drift model. Since 0.37.0 (`#59`), `2` also covers "could not verify": previously an unreadable entry or config exited `0`, reporting in-sync over input never compared |
@@ -39,6 +39,11 @@ one client write succeeds. Failed writes to other clients appear as warnings,
 including with `--ci` or `--frozen`. If all attempted writes for that server
 fail, the command exits 1. Check each target configuration and review skipped
 servers before relying on the summary.
+
+For a nonempty selection, `up --frozen` checks the lock before installation.
+Integrity drift, missing npm baselines, unverifiable records, format
+mismatches and provenance regressions can block the run. Use `mcpm verify`
+for a repository-only check without a client config.
 
 If you require an existing reviewed lock, check out the reviewed files and run
 `mcpm verify && mcpm up --frozen` in the same unchanged workspace. On its own,

@@ -117,9 +117,12 @@ It refuses to clobber an existing `mcpm.yaml` (pass `--force` to overwrite). mcp
 deliberately doesn't ship curated packs — blessing specific community servers is a trust
 decision a security tool shouldn't bake in.
 
-Commit `mcpm.yaml` and `mcpm-lock.yaml`; run `mcpm verify` in CI without installed AI
-clients. `up --frozen` checks integrity and provenance before installation but
-can create a missing lock first. If an existing reviewed lock is required,
+Commit `mcpm.yaml` and `mcpm-lock.yaml`. Use `mcpm verify` in CI without
+client configs. Even with `--dry-run` or an empty stack, `mcpm up` needs
+at least one detected client config. It checks for clients before selecting
+servers by profile. With a nonempty selection, `up --frozen` checks integrity
+and provenance before installation but can create a missing lock first.
+If an existing reviewed lock is required,
 run `mcpm verify && mcpm up --frozen` with the reviewed files in place.
 Review drift instead of automatically re-locking it. Check `mcpm verify --json`
 for coverage, including `unenforceable` entries. A successful run can verify

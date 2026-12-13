@@ -10,6 +10,8 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Clarify client detection before frozen checks and where to find server
+  names behind the verification Action's package-level summary.
 - Report the release age used by `mcpm_up` and clarify offline import,
   startup and server-name checks. The revised npm launcher and typosquatting
   messages change the corresponding message-based SARIF fingerprints.
