@@ -18,6 +18,12 @@ test("static pattern findings never recommend changing a drift pin", () => {
   }
 });
 
+test("signature guidance does not claim a transport outcome", () => {
+  for (const signature of OWASP_MCP_TOP_10) {
+    expect(signature.remediation, signature.id).not.toMatch(/was blocked|forwarded|returned to the server/i);
+  }
+});
+
 function toolResponse(text: string): JSONRPCMessage {
   return {
     jsonrpc: "2.0",

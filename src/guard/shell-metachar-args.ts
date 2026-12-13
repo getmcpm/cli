@@ -121,14 +121,8 @@ const SHELL_METACHAR_PATTERNS: readonly RegExp[] = [
 ];
 
 const REMEDIATION =
-  "A tool call argument named like a bare identifier or filesystem path (an id, number, " +
-  "path, slug, uuid, or namespace field) contains shell-metacharacter or " +
-  "command-substitution syntax ($(...), a backtick, ;, or &&). " +
-  "Two real, disclosed CVEs (github-kanban-mcp-server CVE-2025-53818, godot-mcp " +
-  "CVE-2026-25546) reach command injection through exactly this shape — the value is " +
-  "spliced unescaped into a shell command. The call was blocked. If this tool " +
-  "legitimately accepts shell syntax in this field, mute via " +
-  "`mcpm guard mute shell-metachar-in-identifier-arg`.";
+  "An identifier or path argument contains shell syntax. This finding blocks by default. " +
+  "Check the expected argument format and the intended value before retrying.";
 
 function matchesShellMetachar(value: string): boolean {
   const normalized = normalizeForMatch(value);

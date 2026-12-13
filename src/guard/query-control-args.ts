@@ -105,14 +105,8 @@ const QUERY_CONTROL_PATTERNS: readonly RegExp[] = [
 ];
 
 const REMEDIATION =
-  "A tool call argument named like a bare table, column, database, schema, or resource " +
-  "identifier contains query-control syntax: a pipe followed by a query verb (project, " +
-  "take, where, ...), a statement separator followed by a DDL/DML keyword, a `.drop` " +
-  "management command, or a line-comment token (--, //). CVE-2026-33980 (adx-mcp-server) " +
-  "reaches data exfiltration and destructive table drops through exactly this shape — a " +
-  "tool marketed as a safe read-only metadata inspector interpolates the argument " +
-  "unescaped into a live query. The call was blocked. If this tool legitimately accepts " +
-  "query syntax in this field, mute via `mcpm guard mute query-control-syntax-in-identifier-arg`.";
+  "An identifier argument contains query-control syntax. This finding blocks by default. " +
+  "Check the expected argument format and the intended value before retrying.";
 
 function matchesQueryControlSyntax(value: string): boolean {
   const normalized = normalizeForMatch(value);

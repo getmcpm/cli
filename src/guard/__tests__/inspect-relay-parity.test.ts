@@ -55,12 +55,12 @@ function load(dir: string): { file: string; fixture: Fixture }[] {
 }
 
 /** Drive the real CLI entry point — the same code path an external harness gets. */
-function inspectViaCli(msg: unknown): { action: string; findings: Array<{ signature_id: string }> } {
+function inspectViaCli(msg: unknown): { action: string; findings: Array<{ signature_id: string; remediation: string }> } {
   let out = "";
   runInspectCommand({ source: JSON.stringify(msg), json: true, write: (s) => (out += s) });
   const lines = out.split("\n").filter((l) => l.trim() !== "");
   expect(lines).toHaveLength(1);
-  return JSON.parse(lines[0]) as { action: string; findings: Array<{ signature_id: string }> };
+  return JSON.parse(lines[0]) as { action: string; findings: Array<{ signature_id: string; remediation: string }> };
 }
 
 // ───────────────── the three signatures the seam used to miss ─────────────────
@@ -127,6 +127,11 @@ describe(`every attack/warn fixture is caught by the public seam (${detections.l
   for (const { file, fixture } of detections) {
     test(`${file}`, () => {
       const v = inspectViaCli(fixture.message);
+      for (const finding of v.findings) {
+        expect(finding.remediation, finding.signature_id).not.toMatch(
+          /was blocked|forwarded|returned to the server/i,
+        );
+      }
       // The corpus records the relay's expected action; the CLI must match it.
       expect(v.action, `guard inspect returned ${v.action} for ${file}`).toBe(fixture.expected_action);
       if (fixture.expected_signature_id !== undefined) {
