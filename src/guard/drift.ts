@@ -270,7 +270,7 @@ export function buildDriftFinding(args: {
   const { cls, safeServer, safeTool, expected, actual, newDescriptionExcerpt } = args;
   const fields = cls.changedFields.length > 0 ? cls.changedFields.join(",") : "definition";
   const change = args.baseline === "session"
-    ? `Tool "${safeTool}" ${fields} changed since the previous observation in this session.`
+    ? `Tool "${safeTool}" ${fields} changed relative to the retained session baseline.`
     : `Tool "${safeTool}" ${fields} changed relative to the stored pin.`;
   const target = args.pinnedAs ?? safeTool;
   const alias =
@@ -278,7 +278,7 @@ export function buildDriftFinding(args: {
       ? ` This name is a look-alike of the pinned tool "${args.pinnedAs}", which is the name to pass to \`--tool\`.`
       : "";
   const guidance = args.baseline === "session"
-    ? "Review both observations and check for a stored pin before accepting any change."
+    ? "Compare the current definition with that baseline and check for a stored pin before accepting any change."
     : `If intended, run \`mcpm guard accept-drift ${safeServer} --tool ${target} --new-hash ${actual}\` to preview the change. Re-run with --yes to apply.${alias}`;
   if (cls.kind === "cosmetic") {
     const newExcerpt = newDescriptionExcerpt ? ` new="${newDescriptionExcerpt}"` : "";

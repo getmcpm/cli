@@ -262,8 +262,9 @@ previews the change and exits 1 without prompting. To apply it, supply
 
 `--tool` scopes to one tool; otherwise applies to all tools on that server.
 
-Drift can be measured against a stored pin or an earlier observation in the
-same session. A session change does not establish that a pin was saved. If
+Drift can be measured against a stored pin or the retained session baseline.
+An unannounced change does not replace that baseline, even if a policy
+override lets the frame through. A session change does not establish that a pin was saved. If
 the relay reports `PIN-COMMIT-UNCONFIRMED`, check the affected tool entries
 in `~/.mcpm/pins.json` and investigate write permissions, free space and
 storage errors. `guard status` cannot confirm pin persistence.

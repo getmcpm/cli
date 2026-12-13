@@ -145,15 +145,22 @@ describe("inspectForDriftSync — H4 tiered drift against a pin", () => {
 });
 
 describe("inspectForDriftSync — single-shot re-validation arm", () => {
-  test("announced annotation change names the session baseline and changed field", () => {
+  test("announced annotation change uses the retained baseline after an unannounced mutation", () => {
     const state = freshState();
     const pins = emptyPinsFile();
-    const frame = (readOnlyHint: boolean) => toolsListMsg("read", "v1", { annotations: { readOnlyHint } });
-    inspectForDriftSync(frame(true), "srv", pins, state);
+    const inspect = (description: string, readOnlyHint: boolean) =>
+      inspectForDriftSync(toolsListMsg("read", description, { annotations: { readOnlyHint } }), "srv", pins, state);
+    expect(inspect("A", true).action).toBe("pass");
+    const unannounced = inspect("B", false);
+    expect(unannounced.action).toBe("block");
+    expect(applyPolicy(unannounced, {
+      signature_overrides: [{ id: "schema-drift-in-session", action: "log_only" }],
+    }).action).toBe("pass");
+    // The forwarded B/false frame did not replace the A/true baseline.
     state.revalidationArmed = true;
-    const result = inspectForDriftSync(frame(false), "srv", pins, state);
+    const result = inspect("A", false);
     expect(result.action).toBe("block");
-    expect(result.findings[0]?.remediation).toContain("annotations changed since the previous observation in this session");
+    expect(result.findings[0]?.remediation).toContain("annotations changed relative to the retained session baseline");
     expect(result.findings[0]?.remediation).not.toContain("since install");
     expect(result.findings[0]?.remediation).not.toContain("accept-drift");
   });
