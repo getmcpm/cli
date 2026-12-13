@@ -134,7 +134,7 @@ function renderDashboard(model: DriftModel, output: (text: string) => void): voi
     output(
       (model.unreadableClients ?? []).length > 0
         ? "No READABLE client configs found — fix the configs named above, then re-run."
-        : "No client configs found. Install a server first (e.g. `mcpm install <name>`)."
+        : "No client configs found. Initialize or check a supported client config, then retry."
     );
     return;
   }

@@ -448,6 +448,8 @@ servers:
       .map((c) => c[0])
       .join("\n");
     expect(outputCalls).toContain("API_TOKEN");
+    expect(outputCalls).toContain("process.env or .env");
+    expect(outputCalls).not.toContain("mcpm_up");
   });
 
   it("includes servers without a profiles field even for an unknown profile", async () => {
@@ -739,6 +741,20 @@ servers:
   io.github.test/remote:
     url: "${url}"
 `;
+
+  it("describes the stack installer limit when only VS Code is detected", async () => {
+    const stackFile = await writeStackAndLock(urlStack("https://example.invalid/mcp"), basicLock);
+    const adapter = makeAdapter();
+    const deps = makeDeps({
+      detectClients: async () => ["vscode"],
+      getAdapter: () => adapter,
+    });
+    await handleUp({ stackFile, dryRun: true, allowUnguarded: true }, deps);
+    expect(deps.output).toHaveBeenCalledWith(expect.stringContaining(
+      "mcpm up installs URL entries only into a detected Cursor config"
+    ));
+    expect(adapter.addServer).not.toHaveBeenCalled();
+  });
 
   it("installs a valid https url: server to Cursor (with H9 consent)", async () => {
     const stackPath = await writeStackAndLock(urlStack("https://api.example.com/mcp"), basicLock);

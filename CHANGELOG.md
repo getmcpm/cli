@@ -10,6 +10,8 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Explain which environment sources `mcpm_up` excludes, when the CLI skips
+  URL entries and how to recover when `sync` detects no client configs.
 - Scope strict removal and diff messages to the selected stack. Limit
   keychain setup advice to affected entries and distinguish empty,
   undetected and unreadable client configurations.

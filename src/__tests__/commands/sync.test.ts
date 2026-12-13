@@ -95,6 +95,8 @@ describe("handleSync", () => {
     const result = await handleSync({}, deps);
     expect(result.drift).toBe(false);
     expect(result.model.clients).toEqual([]);
+    expect(cap.text()).toMatch(/initialize or check a supported client config/i);
+    expect(cap.text()).not.toContain("mcpm install");
   });
 });
 
