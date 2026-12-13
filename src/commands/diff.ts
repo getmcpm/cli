@@ -157,8 +157,8 @@ export async function handleDiff(
       const installedVersion = extractInstalledVersion(inst[0].entry, locked.identifier);
       const packageDetail = installedVersion === null
         ? "package version not verifiable"
-        : `package v${installedVersion}`;
-      const comparison = `locked publication v${locked.version}, ${packageDetail} (${inst[0].client} only, packageVersion not checked)`;
+        : `package ${installedVersion}`;
+      const comparison = `locked publication ${locked.version}, ${packageDetail} (${inst[0].client} only, packageVersion not checked)`;
       if (installedVersion !== null && installedVersion !== locked.version) {
         entries.push({
           name,
@@ -348,7 +348,7 @@ function extractInstalledVersion(
 
 function formatLocked(locked: LockedServer): string {
   if (isLockedRegistryServer(locked)) {
-    return `locked publication v${locked.version}, locked trust ${locked.trust.score}/${locked.trust.maxPossible}`;
+    return `locked publication ${locked.version}, locked trust ${locked.trust.score}/${locked.trust.maxPossible}`;
   }
   return "remote URL (locked)";
 }

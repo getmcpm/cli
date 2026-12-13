@@ -117,9 +117,9 @@ describe("handleDiff", () => {
     await handleDiff({ stackFile: stackPath, json: true }, deps);
     const [row] = JSON.parse(output.mock.calls[0][0]);
     expect(row).toMatchObject({ status, clients: ["cursor", "claude-desktop"] });
-    expect(row.detail).toContain("locked publication v1.2.0");
+    expect(row.detail).toContain("locked publication 1.2.0");
     expect(row.detail).toContain("cursor only");
-    expect(row.detail).toContain("package v" + version);
+    expect(row.detail).toContain("package " + version);
     expect(row.detail).toContain("packageVersion not checked");
 
     output.mockClear();
@@ -145,7 +145,7 @@ describe("handleDiff", () => {
       .map((c) => c[0])
       .join("\n");
     expect(outputCalls).toContain("No mismatch detected");
-    expect(outputCalls).toContain("v1.2.0");
+    expect(outputCalls).toContain("locked publication 1.2.0");
     expect(outputCalls).toContain("locked trust 75/80");
   });
 
@@ -266,13 +266,13 @@ servers: {}
 
   // Fix #7: when the installed version is recoverable from config (OCI image:tag)
   // and differs from the locked version, report a mismatch (not "match").
-  it("flags version mismatch when installed OCI tag differs from lock", async () => {
+  it.each(["1.0.0", "v1.2.0", "stable"])("shows the literal mismatched OCI tag %s", async (tag) => {
     const ociLock = `
 lockfileVersion: 1
 lockedAt: "2026-04-05T10:00:00Z"
 servers:
   io.github.test/server-a:
-    version: "2.0.0"
+    version: "v2.0.0"
     registryType: oci
     identifier: "ghcr.io/test/server-a"
     trust:
@@ -282,13 +282,14 @@ servers:
       assessedAt: "2026-04-05T10:00:00Z"
 `;
     const stackPath = await writeStackAndLock(basicStack, ociLock);
+    const output = vi.fn();
     const deps = makeDeps({
+      output,
       getAdapter: vi.fn().mockReturnValue(
         makeAdapter({
-          // installed v1.0.0 but lock says v2.0.0
           "io.github.test/server-a": {
             command: "docker",
-            args: ["run", "--rm", "-i", "ghcr.io/test/server-a:1.0.0"],
+            args: ["run", "--rm", "-i", `ghcr.io/test/server-a:${tag}`],
           },
         })
       ),
@@ -296,13 +297,13 @@ servers:
 
     await handleDiff({ stackFile: stackPath, json: true }, deps);
 
-    const parsed = JSON.parse(
-      (deps.output as ReturnType<typeof vi.fn>).mock.calls[0][0]
-    ) as Array<{ name: string; status: string; detail: string }>;
-    const row = parsed.find((e) => e.name === "io.github.test/server-a")!;
+    const [row] = JSON.parse(output.mock.calls[0][0]);
     expect(row.status).toBe("mismatch");
-    expect(row.detail).toContain("2.0.0");
-    expect(row.detail).toContain("1.0.0");
+    expect(row.detail).toContain(`locked publication v2.0.0, package ${tag} (`);
+
+    output.mockClear();
+    await handleDiff({ stackFile: stackPath }, deps);
+    expect(output).toHaveBeenCalledWith(expect.stringContaining(row.detail));
   });
 
   it("shows mismatch section in human-readable output", async () => {
