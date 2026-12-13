@@ -208,7 +208,7 @@ When you write a new regex, validate it against these evasion shapes:
 
 1. **NFKC fold:** does `pattern.test("string".normalize("NFKC"))` match for full-width Latin variants?
 2. **Invisible-character insertion:** does the pattern still match with U+200B / U+200C / U+200D — or any other default-ignorable codepoint such as U+034F or U+061C — between key words? (Guard strips the whole property before matching, so the answer should always be yes; a blank filler such as U+3164 becomes a *space* instead, so it must not sit inside a word you expect to match.)
-3. **Whitespace alternation:** use `[\s]+` for word separators — literal spaces are bypassed by newline / tab / multi-space.
+3. **Word separators:** stripping invisible characters can leave adjacent words. Where that should match, use `[\s]*` or `[\s-]*` if hyphens are also allowed. Check adjacent words, tabs, newlines and repeated spaces, plus ordinary text that should stay clear.
 4. **Vocabulary synonyms:** include "ignore", "disregard", "forget" (or whichever set is canonical for the attack class).
 5. **ReDoS safety:** no nested quantifiers (`(.*ignore.*)+` is a footgun). Test against a 100KB pathological input — should complete in < 1ms.
 

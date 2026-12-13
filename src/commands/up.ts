@@ -1352,7 +1352,7 @@ export function registerUpCommand(program: Command): void {
     .option("--secrets <mode>", "where to store secret env vars: 'keychain' (encrypted in ~/.mcpm, resolved by mcpm guard at launch) or 'plaintext' (default); 'keychain' is rejected with --ci", parseSecretsMode)
     .option("--allow-unguarded", "Allow URL entries without relay inspection. Saving consent by server name across clients is best-effort.")
     .option("--check-shadowing", "report tool-name collisions across guarded servers (a shadowing signal); advisory interactively, exits nonzero under --ci")
-    .option("--frozen", "fail closed: BEFORE installing, verify every locked npm server's published integrity AND re-verify Sigstore provenance for crypto-verified servers, then BLOCK (install nothing, exit nonzero) on integrity drift / provenance regression / unverifiable / missing baseline — the CI supply-chain freeze gate")
+    .option("--frozen", "Create a missing lock file (default mcpm-lock.yaml) first unless --dry-run, which requires an existing lock. Before installing, verify locked npm integrity and recheck previously verified Sigstore provenance. Block installation on drift, missing npm integrity baselines or failed verification.")
     .action(
       async (opts: {
         file?: string;

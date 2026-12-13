@@ -10,6 +10,7 @@ import { describe, expect, test } from "vitest";
 import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
 import { inspectMessage, defaultActionForFinding } from "../patterns.js";
 import { OWASP_MCP_TOP_10 } from "../signatures.js";
+import { sanitizeForTerminal } from "../sanitize.js";
 import type { InspectFinding } from "../types.js";
 
 test("static pattern findings never recommend changing a drift pin", () => {
@@ -22,6 +23,24 @@ test("signature guidance does not claim a transport outcome", () => {
   for (const signature of OWASP_MCP_TOP_10) {
     expect(signature.remediation, signature.id).not.toMatch(/was blocked|forwarded|returned to the server/i);
   }
+});
+
+test("mute guidance shows the policy and session scope before terminal truncation", () => {
+  for (const signature of OWASP_MCP_TOP_10) {
+    if (!signature.remediation.includes("mcpm guard mute")) continue;
+    const rendered = sanitizeForTerminal(signature.remediation);
+    expect(rendered, signature.id).toContain("new sessions for all servers sharing this policy");
+    expect(rendered, signature.id).toContain(`mcpm guard mute ${signature.id}`);
+  }
+});
+
+test.each([
+  ["hidden-chars-in-metadata", toolsListResponse(["a\u200bb"])],
+  ["unicode-tag-concealment", toolResponse("a\u{E0061}")],
+  ["variation-selector-concealment", toolResponse("a\uFE0F\uFE0F")],
+] as const)("inline mute guidance matches the catalog for %s", (id, message) => {
+  const finding = inspectMessage(message, OWASP_MCP_TOP_10).findings.find((f) => f.signature_id === id);
+  expect(finding?.remediation).toBe(OWASP_MCP_TOP_10.find((s) => s.id === id)!.remediation);
 });
 
 function toolResponse(text: string): JSONRPCMessage {
@@ -429,7 +448,9 @@ describe("patterns: JSON leaf walk", () => {
     // walk or recursion would overflow/time out, not merely edge over this).
     expect(Date.now() - start).toBeLessThan(3_000);
     expect(r.action).not.toBe("pass");
-    expect(r.findings.some((f) => f.signature_id === "guard-inspection-truncated")).toBe(true);
+    const id = "guard-inspection-truncated";
+    expect(r.findings.find((f) => f.signature_id === id)?.remediation)
+      .toBe(OWASP_MCP_TOP_10.find((s) => s.id === id)!.remediation);
   });
 });
 

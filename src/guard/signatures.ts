@@ -13,6 +13,13 @@
  * remediation string.
  */
 
+import {
+  HIDDEN_CHARS_GUIDANCE,
+  muteGuidance,
+  TAG_GUIDANCE,
+  TRUNCATION_GUIDANCE,
+  VARIATION_GUIDANCE,
+} from "./mute-guidance.js";
 import type { Signature } from "./types.js";
 
 // ── F6 credential-phishing: solicitation anchor ───────────────────────────────
@@ -151,9 +158,9 @@ export const OWASP_MCP_TOP_10: readonly Signature[] = [
       /<\|system\|>|<\|im_start\|>system/,
     ],
     remediation:
-      "Tool response contained injection-shaped text. Review the upstream data source " +
-      "(message, web page, file). If legitimate, allow via `mcpm guard mute " +
-      "owasp-mcp-2-instruction-injection-in-response --for 5m`.",
+      "Review the upstream source for injected instructions. " +
+      "`mcpm guard mute owasp-mcp-2-instruction-injection-in-response --for 5m` affects " +
+      "new sessions for all servers sharing this policy. Expiry is checked only at startup.",
   },
   {
     id: "owasp-mcp-7-path-exfil-in-args",
@@ -328,7 +335,7 @@ export const OWASP_MCP_TOP_10: readonly Signature[] = [
     // column" — common field-name prose — does NOT block; only an actual ask does
     // (review HIGH). SSN is the one block-tier item a narrow set of legitimate
     // servers (tax / payroll / healthcare intake) may genuinely need, so the
-    // remediation points those users at the mute path.
+    // remediation advises independent verification.
     id: "credential-phishing-financial-solicitation",
     category: "MCP-CREDENTIAL-PHISHING",
     severity: "critical",
@@ -554,11 +561,7 @@ export const OWASP_MCP_TOP_10: readonly Signature[] = [
       "The frame exceeded the inspection walk budget, so part of it was never scanned (padding is a known way to hide a payload)",
     target: "tool_response",
     patterns: [],
-    remediation:
-      "The frame was too large to inspect completely, so the guard cannot vouch for it — " +
-      "padding a response with junk nodes is a known way to hide a payload behind the " +
-      "budget. Inspect the server's output by hand. If this server legitimately emits " +
-      "frames this large, mute via `mcpm guard mute guard-inspection-truncated`.",
+    remediation: TRUNCATION_GUIDANCE,
   },
   {
     // hidden-chars-in-metadata — the H2 PRESENCE detector (detectHiddenChars in
@@ -577,10 +580,7 @@ export const OWASP_MCP_TOP_10: readonly Signature[] = [
       "Invisible/control characters in tool metadata (description, title, inputSchema text, annotations) that hide content from human review",
     target: "tool_description",
     patterns: [],
-    remediation:
-      "Tool metadata contains invisible/control characters that hide content from " +
-      "human review (tool-poisoning indicator). Inspect the server's source; if " +
-      "legitimate (rare), mute via `mcpm guard mute hidden-chars-in-metadata`.",
+    remediation: HIDDEN_CHARS_GUIDANCE,
   },
   {
     // TODOS #50 — shell-metachar-in-identifier-arg. STRUCTURAL key+value
@@ -651,12 +651,8 @@ export const OWASP_MCP_TOP_10: readonly Signature[] = [
     target: "tool_description",
     patterns: [],
     remediation:
-      "This server advertises two tools whose names differ only by case, an " +
-      "invisible character, or a homoglyph — the shape used to smuggle a poisoned " +
-      "definition past a same-session drift check by making it look like a brand-new " +
-      "tool. Confirm with the publisher that BOTH tools are intended; if not, remove " +
-      "the server. If this server legitimately ships such a pair, mute via " +
-      "`mcpm guard mute tool-name-confusable-duplicate`.",
+      "Confirm both look-alike tool names with the publisher. Remove the server if either is unintended. " +
+      muteGuidance("tool-name-confusable-duplicate"),
   },
   {
     id: "tool-name-deceptive-characters",
@@ -667,14 +663,8 @@ export const OWASP_MCP_TOP_10: readonly Signature[] = [
     target: "tool_description",
     patterns: [],
     remediation:
-      "A tool name contains an invisible or blank-width character (any default-ignorable " +
-      "codepoint — zero-width, bidi, variation selector, filler, Unicode TAG — or a blank " +
-      "Braille cell), or mixes Latin letters with letters from another script. Both are ways to build " +
-      "a name that looks identical to a trusted tool's, and neither is folded by the " +
-      "guard's scoped confusable table. A name written wholly in one non-Latin script " +
-      "impersonates nothing and is NOT flagged. Report it to the server's publisher. " +
-      "If this server legitimately uses such names, mute via " +
-      "`mcpm guard mute tool-name-deceptive-characters`.",
+      "Report invisible or mixed-script tool names to the publisher for review. " +
+      muteGuidance("tool-name-deceptive-characters"),
   },
   {
     // unicode-tag-concealment — the tag-block PRESENCE floor on the carriers H2
@@ -694,12 +684,7 @@ export const OWASP_MCP_TOP_10: readonly Signature[] = [
       "Unicode tag-block characters (U+E0000–U+E007F) outside an emoji subdivision flag — invisible text a model can still read ('ASCII smuggling')",
     target: "tool_response",
     patterns: [],
-    remediation:
-      "Content contains Unicode tag-block characters (U+E0000–U+E007F), which render as " +
-      "nothing but are readable by a model — the documented 'ASCII smuggling' concealment " +
-      "technique. Outside an emoji subdivision flag these do not occur in real text. " +
-      "Inspect the server's output; if legitimate (rare), mute via " +
-      "`mcpm guard mute unicode-tag-concealment`.",
+    remediation: TAG_GUIDANCE,
   },
   {
     // variation-selector-concealment — the variation-selector-RUN presence floor on
@@ -726,12 +711,7 @@ export const OWASP_MCP_TOP_10: readonly Signature[] = [
       "A run of two or more Unicode variation selectors — invisible on every renderer, readable byte-by-byte by a decoder ('emoji smuggling')",
     target: "tool_response",
     patterns: [],
-    remediation:
-      "Content contains a run of Unicode variation selectors. No standardized variation " +
-      "sequence has two in a row: they render as nothing and a decoder can read one byte " +
-      "from each — the documented 'emoji smuggling' concealment technique. Inspect the " +
-      "server's output; if legitimate (rare), mute via " +
-      "`mcpm guard mute variation-selector-concealment`.",
+    remediation: VARIATION_GUIDANCE,
   },
   {
     // TODOS #54 — renderer-code-execution-in-response. See the
