@@ -308,8 +308,10 @@ Sets a pause window (default 10 min) for new guard sessions. A session started w
 Use during debugging when guard is in the way and you want to turn it off without unwrapping configs.
 
 ### `mcpm guard cleanup [--yes]`
-Previews pins for servers absent from client configs. Pass `--yes` to prune
-those pins. Cleanup does not detect or remove orphan wrappers.
+Previews tool pins for server names absent from client configs. Counts are
+per server name. Pass `--yes` to prune those entries from `pins.servers`.
+Cleanup preserves `pins.handshakes` even for the same names. It does not
+detect or remove orphan wrappers.
 
 A server whose config entry is malformed still counts as installed, so its pin is kept. A detected client's config that **cannot be read** (unparseable — VS Code permits JSONC comments/trailing commas, while the other clients use strict JSON — or a permission error, including on the directory that holds it) holds servers cleanup cannot see. So if any pin is held by no readable config, cleanup refuses — in the dry run and with `--yes` alike — names each unreadable client, its config path and the error, prunes nothing, and exits `1`: that pin cannot be told apart from one belonging to a live server there, and pruning it would erase the server's rug-pull baseline. Fix the config and re-run. If every pin is held by a readable config, the unreadable one cannot change the result: cleanup reports nothing to prune, notes the unreadable config, and exits `0`. A client with no config file at all is not an error. A refusal because `pins.json` fails its integrity check also exits `1`.
 

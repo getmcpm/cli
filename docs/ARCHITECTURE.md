@@ -16,7 +16,7 @@
 | `registry/` | Typed HTTP client for the official MCP Registry API (v0.1 at registry.modelcontextprotocol.io) |
 | `config/` | OS-aware config paths, client detection, and per-client config adapters with atomic writes |
 | `scanner/` | Trust scoring engine: tier 1 (built-in static pattern analysis over registry metadata — secrets, prompt injection, typosquatting, exfil-shaped args), tier 2 (the opt-in external scanner named by `MCPM_EXTERNAL_SCANNER`, off by default), composite score |
-| `store/` | Local state in `~/.mcpm/` — installed server registry, server name aliases, the AES-GCM encrypted secret store (`secrets.enc.json`, master key in the OS keychain), guard pins + policy + confine + events. There is no HTTP cache: every registry read is a live fetch |
+| `store/` | Local state in `~/.mcpm/` — installed server registry, server name aliases, the AES-GCM encrypted secret store (`secrets.enc.json`, per-entry OS keychain or machine-derived encryption), guard pins + policy + confine + events. There is no HTTP cache: every registry read is a live fetch |
 | `utils/` | Output formatting, confirmation prompts, trust display helpers |
 
 ## Commands
@@ -128,8 +128,8 @@ send accessible data. The [CI section](#cicd) describes the macOS enforcement jo
 ~/.mcpm/
 ├── servers.json                  — installed server registry (name, version, clients, install date)
 ├── aliases.json                  — short aliases for server names
-├── secrets.enc.json              — AES-GCM encrypted credential store (master key in the OS keychain)
-├── pins.json                     — guard schema pins (v0.5.0)
+├── secrets.enc.json              — AES-GCM credentials (keychain and machine-derived entries can coexist)
+├── pins.json                     — Guard tool pins and optional handshake pins
 ├── pins.json.integrity           — sha256 sidecar over pins.json
 ├── guard-policy.yaml             — user overrides (mute/pause)
 ├── guard-policy.yaml.integrity   — sha256 sidecar over guard-policy.yaml

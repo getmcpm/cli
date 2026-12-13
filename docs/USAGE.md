@@ -187,7 +187,7 @@ and review any warnings about unreadable entries.
 | `mcpm guard mute <signature-id>` | Ignore a signature for all servers using the policy. New sessions check `--for <duration>` at startup. |
 | `mcpm guard unmute <signature-id>` | Remove the shared override. Restart affected servers to reload policy. |
 | `mcpm guard pause` | Pause inspection for new sessions; restart to load or clear pause |
-| `mcpm guard cleanup` | Preview orphan pins. Use `--yes` to prune them. Wrappers are outside this check. |
+| `mcpm guard cleanup` | Preview orphaned tool pins. Use `--yes` to prune them. Handshake pins and wrappers are unchanged. |
 | `mcpm guard inspect [file]` | Run the signature catalog over MCP JSON-RPC frame(s), offline — no relay, no server |
 | `mcpm guard list-signatures` | Show the shipped OWASP MCP Top 10 signature catalog |
 | `mcpm guard doctor-confine` | Report sandbox-backend availability and which servers are enrolled in confinement (`--json`) |

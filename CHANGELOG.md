@@ -10,6 +10,9 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Distinguish tool pins from handshake pins in cleanup. Clarify audit
+  exit codes, verification failures, mixed secret storage, build signer
+  identity and the limits of checking retained tool names.
 - Clarify offline Guard limits, pin previews, interactive JSON prompts,
   external scan scoring, per-entry secret storage, version ordering,
   lock naming and network use during publication.

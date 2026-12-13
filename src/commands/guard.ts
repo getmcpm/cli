@@ -238,8 +238,8 @@ export function registerGuardCommand(program: Command, disconnect?: AbortSignal)
 
   guard
     .command("cleanup")
-    .description("Preview orphan pins for servers absent from client configs")
-    .option("--yes", "prune orphan pins instead of previewing them")
+    .description("Preview tool pins for servers absent from client configs. Handshake pins are preserved.")
+    .option("--yes", "prune the orphaned tool pins instead of previewing them")
     .action(async (opts: { yes?: boolean }) => {
       const { runCleanupCommand } = await import("../guard/cli.js");
       // process.exitCode (not process.exit): stdout may be a pipe, and exiting

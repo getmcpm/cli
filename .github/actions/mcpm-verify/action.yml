@@ -33,12 +33,10 @@ runs:
 
         # Render a job step summary from --json (node is preinstalled on GH runners).
         #
-        # `ok:false` has FOUR independent causes and only one of them fills `blocked`:
-        # integrity blocks (`blocked`), provenance regressions (`provenanceBlocked`),
-        # servers mcpm.yaml declares that the lock omits (`uncovered`), and an empty
-        # lock with no mcpm.yaml to confirm that is intentional (`vacuous`). Rendering
-        # `blocked` alone printed "verification failed - 0 server(s):" with nothing
-        # under it whenever the cause was one of the other three.
+        # `blocked` covers per-server integrity failures only. A failed check can
+        # also report provenanceBlocked, uncovered declarations, a vacuous lock,
+        # noBaselines or an operational error. Render these separately so that
+        # an empty blocked array cannot hide the reason verification failed.
         printf '%s' "$out" | node -e '
           let d; try { d = JSON.parse(require("fs").readFileSync(0, "utf8")); } catch { process.exit(0); }
           const fs = require("fs"); const sum = process.env.GITHUB_STEP_SUMMARY;

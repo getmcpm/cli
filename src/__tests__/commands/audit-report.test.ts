@@ -59,6 +59,15 @@ describe("audit --report-json", () => {
     expect(model.summary).toMatchObject({ assessed: 1, unassessed: 2 }); expect(model.servers).toHaveLength(1);
     expect(JSON.stringify(model)).not.toContain("secret");
   });
+  it("exits 1 for a risky score even when the assessment is complete", async () => {
+    await fixture(JSON.stringify([row]));
+    const { code, model } = await report(deps({
+      scanTier1: () => [{ severity: "critical", type: "secrets", message: "fixture", location: "test" }],
+    }));
+    expect(model.assessmentComplete).toBe(true);
+    expect(model.servers[0].score.level).toBe("risky");
+    expect(code).toBe(1);
+  });
   it("reports no findings only for the bounded selected checks", async () => {
     await fixture(JSON.stringify([row]));
     const d = deps(); const { model, code } = await report(d);

@@ -11,7 +11,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { _resetCachedStorePath } from "../../store/index.js";
-import { emptyPinsFile, readPins, updatePins, upsertToolPin } from "../pins.js";
+import { emptyPinsFile, handshakeFieldHashesOf, hashHandshake, readPins, updatePins, upsertHandshakePin, upsertToolPin } from "../pins.js";
 import { fileSha } from "../store-integrity.js";
 
 let tmpHome: string;
@@ -64,7 +64,7 @@ describe("runCleanupCommand on a tampered pins file", () => {
 // re-derives the orphan set fresh at commit time rather than reusing the
 // (possibly stale) set the dry-run report above was built from.
 describe("runCleanupCommand --yes (apply)", () => {
-  test("prunes every orphan pin against a real filesystem, no client configs installed", async () => {
+  test("prunes orphan tool pins but retains the handshake for the same server", async () => {
     let pins = emptyPinsFile();
     pins = upsertToolPin(pins, "orphan-a", "tool", {
       current_hash: "sha256:" + "a".repeat(64),
@@ -80,6 +80,16 @@ describe("runCleanupCommand --yes (apply)", () => {
       captured_via: "install",
       signature_list_version: "v0.5.0",
     });
+    const fields = handshakeFieldHashesOf({ capabilities: {}, serverInfo: { name: "orphan-a" } });
+    pins = upsertHandshakePin(pins, "orphan-a", {
+      current_hash: hashHandshake(fields),
+      previous_hashes: [],
+      captured_at: "2026-06-14T00:00:00Z",
+      captured_via: "first-session",
+      signature_list_version: "v0.5.0",
+      field_hashes: fields,
+      capability_keys: [],
+    });
     await updatePins(() => pins);
 
     const { runCleanupCommand } = await import("../cli.js");
@@ -87,9 +97,10 @@ describe("runCleanupCommand --yes (apply)", () => {
     await runCleanupCommand({ apply: true, write: (s) => out.push(s) });
 
     const text = out.join("");
-    expect(text).toContain("Pruned 2 orphan pin entries");
+    expect(text).toContain("Pruned tool pins for 2 servers");
     const after = await readPins();
     expect(after.servers).toEqual({});
+    expect(after.handshakes).toEqual(pins.handshakes);
   });
 
   test("the prune applies to pins.json as it is at commit time, not to the earlier report read", async () => {
@@ -111,7 +122,7 @@ describe("runCleanupCommand --yes (apply)", () => {
       write: (s) => {
         // A guard session for `live` commits its first pin between the report
         // and the prune (synchronously, so it has fully landed first).
-        if (raced || !s.includes("orphan pin entr")) return;
+        if (raced || !s.includes("Found orphaned tool pins")) return;
         raced = true;
         const file = path.join(tmpHome, ".mcpm", "pins.json");
         const content = `${JSON.stringify(upsertToolPin(JSON.parse(readFileSync(file, "utf-8")), "live", "tool", entry("b")), null, 2)}\n`;
@@ -211,14 +222,14 @@ describe("runCleanupCommand when a client config cannot be read (#118)", () => {
 
     const { text, code } = await cleanup(false);
 
-    expect(text).toContain("1 pin entry is not held by any readable client config");
+    expect(text).toContain("tool pins for 1 server have no matching name in any readable client config");
     expect(text).toContain("gemini-cli");
     expect(text).toContain("VS Code accepts JSONC comments and trailing commas");
     expect(text).toContain("strict JSON");
     expect(text).toContain("Refusing to prune");
     // The bug: server-b was listed as an orphan, then pruned by --yes.
     expect(text).not.toContain("server-b");
-    expect(text).not.toContain("orphan pin entr");
+    expect(text).not.toContain("Found orphaned tool pins");
     expect(text).not.toContain("nothing to prune");
     expect(code).toBe(1);
     expect(snapshot()).toEqual(before);
@@ -295,7 +306,7 @@ describe("runCleanupCommand when a client config cannot be read (#118)", () => {
 
     const { text, code } = await cleanup(true);
 
-    expect(text).toContain("Pruned 1 orphan pin entry");
+    expect(text).toContain("Pruned tool pins for 1 server");
     expect(code).toBe(0);
   });
 
@@ -306,7 +317,7 @@ describe("runCleanupCommand when a client config cannot be read (#118)", () => {
 
     const { text, code } = await cleanup(true);
 
-    expect(text).toContain("Pruned 1 orphan pin entry");
+    expect(text).toContain("Pruned tool pins for 1 server");
     expect(code).toBe(0);
     expect(Object.keys((await readPins()).servers)).toEqual(["server-a"]);
   });
@@ -317,12 +328,12 @@ describe("runCleanupCommand when a client config cannot be read (#118)", () => {
     await seedPins("server-a", "server-b", "server-gone");
 
     const dry = await cleanup(false);
-    expect(dry.text).toContain("1 orphan pin entry found");
+    expect(dry.text).toContain("Found orphaned tool pins for 1 server");
     expect(dry.text).toContain("server-gone");
     expect(dry.code).toBe(0);
 
     const applied = await cleanup(true);
-    expect(applied.text).toContain("Pruned 1 orphan pin entry");
+    expect(applied.text).toContain("Pruned tool pins for 1 server");
     expect(applied.code).toBe(0);
     expect(Object.keys((await readPins()).servers).sort()).toEqual(["server-a", "server-b"]);
   });
@@ -358,7 +369,7 @@ describe("runCleanupCommand when a client config cannot be read (#118)", () => {
 
     const { text, code } = await cleanup(true);
 
-    expect(text).toContain("Pruned 1 orphan pin entry");
+    expect(text).toContain("Pruned tool pins for 1 server");
     expect(code).toBe(0);
     expect(Object.keys((await readPins()).servers).sort()).toEqual(["server-a", "server-b"]);
   });

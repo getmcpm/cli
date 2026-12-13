@@ -702,7 +702,7 @@ export async function runCleanupCommand(opts: CleanupOpts): Promise<number> {
   const status = await statusAcrossClients(deps);
 
   // Collect the union of server names seen across detected client configs.
-  // Anything pinned that doesn't appear here is an orphan pin entry.
+  // Only the tool pins for names missing here are cleanup candidates.
   // #28: compare RAW names — pins.json is keyed by the raw server name, so
   // sanitizing here would mismatch every pin key and wrongly flag live pins as
   // orphans (or miss real orphans). sanitize() is for terminal display only.
@@ -751,7 +751,7 @@ export async function runCleanupCommand(opts: CleanupOpts): Promise<number> {
     if (!installedServerNames.has(serverName)) orphanPinned.push(serverName);
   }
 
-  // Cleanup checks pins only. It does not test wrapper reachability.
+  // Cleanup preserves handshake pins and does not test wrapper reachability.
 
   // #118: a client whose config exists but could not be read contributes no
   // names. Its servers can only REMOVE candidates, never add one, so "nothing
@@ -773,7 +773,7 @@ export async function runCleanupCommand(opts: CleanupOpts): Promise<number> {
   };
 
   if (orphanPinned.length === 0) {
-    opts.write("mcpm guard cleanup: nothing to prune (0 orphan pins).\n");
+    opts.write("mcpm guard cleanup: nothing to prune (0 orphaned tool pins). Handshake pins are preserved.\n");
     if (unreadable.length > 0) {
       opts.write(
         `Note: ${one ? "this config" : "these configs"} could not be read, ` +
@@ -787,7 +787,7 @@ export async function runCleanupCommand(opts: CleanupOpts): Promise<number> {
   if (unreadable.length > 0) {
     const n = orphanPinned.length;
     opts.write(
-      `mcpm guard cleanup: ${n} pin entr${n === 1 ? "y is" : "ies are"} not held by any readable client config, ` +
+      `mcpm guard cleanup: tool pins for ${n} server${n === 1 ? "" : "s"} have no matching name in any readable client config, ` +
         `but ${one ? "this config" : "these configs"} could not be read:\n`,
     );
     writeUnreadable();
@@ -801,7 +801,7 @@ export async function runCleanupCommand(opts: CleanupOpts): Promise<number> {
     return 1;
   }
 
-  opts.write(`mcpm guard cleanup: ${orphanPinned.length} orphan pin entr${orphanPinned.length === 1 ? "y" : "ies"} found:\n`);
+  opts.write(`mcpm guard cleanup: Handshake pins are preserved. Found orphaned tool pins for ${orphanPinned.length} server${orphanPinned.length === 1 ? "" : "s"}:\n`);
   for (const s of orphanPinned) opts.write(`  - ${sanitize(s)}\n`);
 
   if (!opts.apply) {
@@ -831,6 +831,6 @@ export async function runCleanupCommand(opts: CleanupOpts): Promise<number> {
     }
     throw err;
   }
-  opts.write(`\nPruned ${prunedCount} orphan pin entr${prunedCount === 1 ? "y" : "ies"} from ~/.mcpm/pins.json.\n`);
+  opts.write(`\nPruned tool pins for ${prunedCount} server${prunedCount === 1 ? "" : "s"} from ~/.mcpm/pins.json.\n`);
   return 0;
 }

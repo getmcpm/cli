@@ -731,11 +731,19 @@ describe("CLI smoke — CI-gate exit codes (docs/CONTRACTS.md)", () => {
     });
   });
 
+  it("limits cleanup help to tool pins", () => {
+    withHome(home => {
+      const help = run(["guard", "cleanup", "--help"], home);
+      expect(help.code).toBe(0);
+      expect(help.stdout.replace(/\s+/g, " ")).toContain("Handshake pins are preserved");
+    });
+  });
+
   it("cleanup reports only the orphan pins it checked", () => {
     withHome((home) => {
       const result = run(["guard", "cleanup"], home);
       expect(result.code).toBe(0);
-      expect(result.stdout).toContain("0 orphan pins");
+      expect(result.stdout).toContain("0 orphaned tool pins");
       expect(result.stdout).not.toContain("wrap");
     });
   });
@@ -782,7 +790,7 @@ describe("CLI smoke — CI-gate exit codes (docs/CONTRACTS.md)", () => {
       writeFileSync(path.join(home, ".gemini", "settings.json"), '{"mcpServers":{}}');
       const pruned = run(["guard", "cleanup", "--yes"], home);
       expect(pruned.code).toBe(0);
-      expect(pruned.out).toMatch(/pruned 1 orphan pin entry/i);
+      expect(pruned.out).toMatch(/pruned tool pins for 1 server/i);
     });
   });
 });
