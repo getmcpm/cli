@@ -690,20 +690,18 @@ export async function handleInstall(
     const consented = options.allowUnguarded === true || alreadyConsented;
     if (!consented) {
       throw new Error(
-        `Server '${name}' uses a URL/HTTP transport and runs UNGUARDED — no runtime ` +
+        `Server '${name}' would be UNGUARDED over URL/HTTP — no runtime ` +
           `inspection is possible (mcpm's guard relay only wraps stdio servers). ` +
-          `Re-run with --allow-unguarded to install it WITHOUT protection.`
+          `If you accept this, keep the original client selection and add --allow-unguarded. Consent applies by server name across clients.`
       );
     }
-    // First-time consent: warn once and persist so a future install stays quiet.
+    // First-time consent: warn in human output and try to save the name.
     if (!alreadyConsented) {
       if (!jsonMode) {
         output(
           chalk.yellow(
-            "⚠ UNGUARDED: this URL/HTTP-transport server runs WITHOUT runtime " +
-              "inspection (the guard relay only wraps stdio servers). This grants consent — " +
-              "it does NOT add protection. The only true fix is a streamable-HTTP relay " +
-              "(not yet implemented)."
+            "⚠ UNGUARDED: the relay cannot inspect this URL/HTTP entry. Consent does NOT add protection. " +
+              "Saving consent by server name across clients is best-effort."
           )
         );
       }
@@ -926,7 +924,7 @@ export function registerInstallCommand(program: Command): void {
     .option("--min-release-age <hours>", "abort install if the release is younger than this many hours OR its publish timestamp is missing/unparseable (fail-closed when set; also sets the scoring cooldown threshold; bypass with --allow-fresh)", parseMinReleaseAge)
     .option("--allow-fresh", "bypass the --min-release-age gate (including the missing-timestamp block)")
     .option("--secrets <mode>", "where to store secret env vars: 'keychain' (encrypted in ~/.mcpm, resolved by mcpm guard at launch) or 'plaintext' (default)", parseSecretsMode)
-    .option("--allow-unguarded", "permit a URL/HTTP-transport server to run WITHOUT runtime guard inspection (no relay wraps a non-stdio transport); records consent so future installs stay quiet")
+    .option("--allow-unguarded", "Allow URL/HTTP installation without relay inspection. Saving consent by server name across clients is best-effort.")
     .action(async (name: string, opts: { client?: string; yes?: boolean; force?: boolean; skipHealthCheck?: boolean; json?: boolean; minTrust?: number; minReleaseAge?: number; allowFresh?: boolean; secrets?: SecretsMode; allowUnguarded?: boolean }) => {
       const { RegistryClient } = await import("../registry/client.js");
       const client = new RegistryClient();

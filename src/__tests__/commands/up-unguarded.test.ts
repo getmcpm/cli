@@ -122,7 +122,8 @@ describe("handleUp — H9 url-server deny-by-default", () => {
     expect(records(deps).find((r) => r.name === "url-mcp")?.status).toBe("installed");
     expect(recordConsent).toHaveBeenCalledWith(["url-mcp"]);
     const out = (deps.output as ReturnType<typeof vi.fn>).mock.calls.flat().join("\n");
-    expect((out.match(/run WITHOUT runtime inspection/gi) ?? []).length).toBeGreaterThanOrEqual(1);
+    expect(out).toContain("configured without relay inspection");
+    expect(out).toContain("best-effort");
     expect(out).toMatch(/does NOT add protection/);
   });
 

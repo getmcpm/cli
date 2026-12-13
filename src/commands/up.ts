@@ -450,7 +450,7 @@ export async function handleUp(
   // H9: the set of url servers that installed UNGUARDED this run (consent was
   // given). Warn ONCE — full warning only when this run ADDS a server to the
   // consented set (additions re-warn; unchanged/removed stay quiet). Then
-  // persist the newly-consented names so the next `up` stays quiet.
+  // try to save the newly consented names for later invocations.
   const urlServerNames = new Set(
     serverEntries.filter(([, s]) => isUrlServer(s)).map(([n]) => n)
   );
@@ -470,17 +470,15 @@ export async function handleUp(
       const alreadyNote =
         alreadyCount > 0 ? ` (+${alreadyCount} previously consented)` : "";
       deps.output(
-        "\n⚠ UNGUARDED: the following URL/HTTP-transport server(s) now run WITHOUT runtime " +
-          `inspection (no relay wraps a non-stdio transport): ${newlyConsented.join(", ")}${alreadyNote}. ` +
-          "This grants consent — it does NOT add protection. The only true fix is a streamable-HTTP " +
-          "relay (not yet implemented). Future `up` runs stay quiet unless a NEW unguarded server appears."
+        `\n⚠ UNGUARDED: URL/HTTP entries configured without relay inspection: ${newlyConsented.join(", ")}${alreadyNote}. ` +
+          "Consent does NOT add protection. Saving consent by server name across clients is best-effort."
       );
       if (deps.recordUnguardedConsent) {
         await deps.recordUnguardedConsent(newlyConsented).catch(() => undefined);
       }
     } else {
       deps.output(
-        `\n${installedUnguarded.length} server(s) running unguarded (previously consented): ` +
+        `\n${installedUnguarded.length} unguarded server(s) configured (previously consented): ` +
           `${installedUnguarded.join(", ")}`
       );
     }
@@ -1119,9 +1117,9 @@ async function processUrlServer(
       name,
       status: "blocked",
       message:
-        "URL/HTTP-transport server runs UNGUARDED — no runtime inspection is possible " +
-        "(mcpm's guard relay only wraps stdio servers). Re-run with --allow-unguarded or set " +
-        "policy.allowUrlServers: true to install it WITHOUT protection.",
+        "URL/HTTP entry blocked. It would be UNGUARDED because the relay only wraps stdio. " +
+        "Review the selected stack and profile before using --allow-unguarded or policy.allowUrlServers. " +
+        "Consent applies by server name across clients.",
     };
   }
 
@@ -1352,7 +1350,7 @@ export function registerUpCommand(program: Command): void {
     .option("--strict", "remove servers not declared in mcpm.yaml")
     .option("-y, --yes", "skip confirmation prompts (required with --strict --ci)")
     .option("--secrets <mode>", "where to store secret env vars: 'keychain' (encrypted in ~/.mcpm, resolved by mcpm guard at launch) or 'plaintext' (default); 'keychain' is rejected with --ci", parseSecretsMode)
-    .option("--allow-unguarded", "permit URL/HTTP-transport servers to run WITHOUT runtime guard inspection (no relay wraps a non-stdio transport); records consent so future runs stay quiet")
+    .option("--allow-unguarded", "Allow URL entries without relay inspection. Saving consent by server name across clients is best-effort.")
     .option("--check-shadowing", "report tool-name collisions across guarded servers (a shadowing signal); advisory interactively, exits nonzero under --ci")
     .option("--frozen", "fail closed: BEFORE installing, verify every locked npm server's published integrity AND re-verify Sigstore provenance for crypto-verified servers, then BLOCK (install nothing, exit nonzero) on integrity drift / provenance regression / unverifiable / missing baseline — the CI supply-chain freeze gate")
     .action(

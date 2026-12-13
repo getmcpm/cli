@@ -1,21 +1,9 @@
 /**
- * Unguarded-consent store for mcpm-guard (H9 — fail-closed posture).
- *
- * URL/HTTP-transport server entries have no `command`, so the stdio MITM relay
- * cannot wrap them — they run with ZERO runtime inspection. H9 converts the
- * old silent skip into an explicit, informed-consent DENY-BY-DEFAULT: such a
- * server is refused unless the user opts in (`--allow-unguarded` /
- * `policy.allowUrlServers`). This store records the SET of server names the
- * user has consented to run unguarded, so we can:
- *
- *   1. warn ONCE at allow-time, then suppress on subsequent runs UNLESS the
- *      unguarded set CHANGES (re-warning every run trains rubber-stamping —
- *      SECURITY-HARDENING.md §5 H9 critique fix), and
- *   2. let `mcpm guard enable` recognise a previously-consented server.
- *
- * Asymmetry (documented): ADDITIONS re-warn (a new unguarded server is new
- * risk); REMOVALS silently update the store (dropping a server only reduces
- * risk). See {@link isNewUnguarded}.
+ * Consent for URL entries is shared by server name across clients.
+ * CLI install and up check consent before installing URL entries. Guard
+ * enable leaves existing URL entries configured even without consent.
+ * Callers merge new names on a best-effort basis. Removing a configuration
+ * does not automatically revoke its saved consent.
  *
  * Storage: ~/.mcpm/guard-unguarded.json — { servers: string[] } (sorted,
  * deduped). Routed through the store's hardened atomic writer (symlink-safe,

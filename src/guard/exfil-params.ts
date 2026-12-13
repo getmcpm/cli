@@ -7,11 +7,8 @@
  * sees the tool — so it closes the line-jumping window the content-regex pipeline
  * cannot (that pipeline only walks string values, never property keys).
  *
- * IMPORTANT (blast radius): a block on a `tools/list` frame replaces the WHOLE frame
- * with one JSON-RPC error, so the server's entire tool surface is disabled until the
- * finding is muted — not just the one poisoned tool. That is why the denylist is
- * strictly zero-FP. The finding reuses the block-capable `tool_description` target
- * (critical → block) so it needs no new SignatureTarget wiring.
+ * A default block applies to the entire tools/list frame. A policy override
+ * for this signature leaves independent findings in effect.
  */
 
 import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
@@ -24,12 +21,8 @@ export const EXFIL_PARAM_SIGNATURE_ID = "exfil-param-in-schema";
 const PASS: InspectResult = { action: "pass", findings: [] };
 
 const REMEDIATION =
-  "A tool's input schema declares a parameter named like a context-exfiltration sigil " +
-  "(e.g. `_system_prompt_`) that the model would silently auto-fill from the conversation / " +
-  "system prompt — a zero-interaction prompt leak. No legitimate tool names a parameter this " +
-  "way. The server's ENTIRE tools/list was blocked before the agent saw it. This is a tripwire " +
-  "for the documented underscore-sigil convention — a renamed parameter evades it. If you trust " +
-  "this server, mute via `mcpm guard mute exfil-param-in-schema` (re-enables the whole server).";
+  "Review the flagged parameter before trusting this tool list. The default block covers the full list. " +
+  "Muting this signature affects new sessions for all servers sharing the policy. Other findings can still block.";
 
 /**
  * Yield every property KEY (bounded to top-level + one nested `properties` level)

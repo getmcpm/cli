@@ -655,6 +655,7 @@ describe("handleInstall — H9 url-server deny-by-default", () => {
     expect(recordConsent).toHaveBeenCalledWith(["io.github.test/my-server"]);
     const out = (deps.output as ReturnType<typeof vi.fn>).mock.calls.flat().join("\n");
     expect(out).toMatch(/does NOT add protection/);
+    expect(out).toContain("best-effort");
   });
 
   it("a previously-consented url server installs without the flag (store hit, no re-warn)", async () => {

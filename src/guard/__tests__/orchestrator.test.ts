@@ -117,7 +117,7 @@ describe("enableGuardAcrossClients", () => {
     expect(summary.clients[0]?.servers[0]?.reason).toBe("already wrapped");
   });
 
-  test("H9: DENIES HTTP-transport servers (no command field) by default", async () => {
+  test("skips existing HTTP-transport servers without disabling them", async () => {
     const state: Record<string, McpServerEntry> = {
       "http-mcp": { url: "https://example.com/mcp" },
     };
@@ -128,8 +128,7 @@ describe("enableGuardAcrossClients", () => {
     expect(summary.totalSkipped).toBe(1);
     const server = summary.clients[0]?.servers[0];
     expect(server?.status).toBe("skipped");
-    // No longer a silent "deferred to V2" — an explicit informed-consent DENY.
-    expect(server?.reason).toContain("DENIED");
+    expect(server?.reason).toContain("left configured");
     expect(server?.reason).toContain("UNGUARDED");
   });
 

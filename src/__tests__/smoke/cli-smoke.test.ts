@@ -277,6 +277,28 @@ it.each(["enable", "disable"])("guard %s help lists every supported client", (co
 });
 
 describe("CLI smoke — rendered recovery guidance", () => {
+  it("leaves an existing URL configured and preserves the retry scope", () => {
+    withHome((home) => {
+      const config = path.join(home, ".cursor/mcp.json");
+      mkdirSync(path.dirname(config));
+      const original = JSON.stringify({ mcpServers: {
+        remote: { url: "https://example.invalid/mcp" },
+        sibling: { command: "fixture" },
+      } });
+      writeFileSync(config, original);
+      const args = ["guard", "enable", "--client", "cursor", "--server", "remote"];
+      for (const extra of [["--dry-run"], []]) {
+        const result = run([...args, ...extra], home);
+        expect(result.code).toBe(0);
+        expect(result.stdout).toContain("left configured");
+        expect(result.stdout).toContain("--client and --server");
+        expect(result.stdout).toContain("by server name");
+        expect(readFileSync(config, "utf8")).toBe(original);
+        expect(existsSync(path.join(home, ".mcpm/guard-unguarded.json"))).toBe(false);
+      }
+    });
+  });
+
   it("preserves scope and confinement in the keychain placeholder warning", () => {
     withHome((home) => {
       const entry = { command: "fixture", env: { TOKEN: "mcpm:keychain:demo/TOKEN" } };

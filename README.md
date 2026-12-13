@@ -61,9 +61,12 @@ Use `--client <name>` or `--server <name>` to narrow enrollment. Status reports
 recognized wrappers in client configuration. It does not show pin state or
 prove your client loaded that configuration.
 
-The relay supports **stdio only**. HTTP/SSE servers have no runtime inspection;
-explicit `--allow-unguarded` consent records that absence, without adding
-protection. **Warnings forward the original traffic. Blocks drop the frame.**
+The relay supports **stdio only**. Guard skips existing URL entries and
+leaves them configured without relay inspection. `--allow-unguarded`
+acknowledges this limitation. [Saved consent](docs/GUARD.md#mcpm-guard-enable----allow-unguarded)
+applies by server name across clients.
+
+**Warnings forward the original traffic. Blocks drop the frame.**
 The relay returns a JSON-RPC error when the frame has a reply ID. Blocked
 notifications receive no response.
 Optional `guard enable --confine` adds bounded macOS process restrictions;

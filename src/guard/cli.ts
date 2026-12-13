@@ -436,8 +436,7 @@ export function printUnguardedWarning(
     const alreadyCount = current.length - newlyConsented.length;
     opts.write(
       chalk.yellow(
-        "\n⚠ UNGUARDED: the following server(s) run WITHOUT runtime inspection — " +
-          "the guard relay cannot wrap a non-stdio (URL/HTTP) transport:",
+        "\n⚠ UNGUARDED: these URL/HTTP entries remain configured without relay inspection:",
       ) + "\n",
     );
     for (const name of newlyConsented) opts.write(`  ⚠ ${sanitize(name)}\n`);
@@ -445,13 +444,11 @@ export function printUnguardedWarning(
       opts.write(`  (+${alreadyCount} previously consented)\n`);
     }
     opts.write(
-      "This grants consent to run them UNGUARDED — it does NOT add protection. The only " +
-        "true fix is a streamable-HTTP relay (not yet implemented). Future `enable` runs " +
-        "stay quiet unless a NEW unguarded server appears.\n",
+      "Consent does NOT add protection. Saving it by server name across clients is best-effort.\n",
     );
   } else {
     opts.write(
-      `\n${current.length} server(s) running unguarded (previously consented): ` +
+      `\n${current.length} server name(s) configured without relay inspection (previously consented): ` +
         `${current.map((n) => sanitize(n)).join(", ")}\n`,
     );
   }

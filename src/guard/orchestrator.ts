@@ -22,10 +22,7 @@ export interface ClientReport {
   /** Servers visited in this client's config. */
   readonly servers: ReadonlyArray<{
     readonly name: string;
-    // "unguarded" (H9): a URL/HTTP-transport server the user CONSENTED to run
-    // without the relay. It is NOT "wrapped" (no relay covers it) and NOT a
-    // silent "skipped" — a distinct, visible status so the operator sees that a
-    // server runs with zero runtime inspection.
+    // "unguarded" denotes consent for a configured URL entry, not observed activity.
     readonly status: "wrapped" | "unwrapped" | "skipped" | "unguarded";
     readonly reason?: string;
   }>;
@@ -58,9 +55,8 @@ export interface OrchestratorDeps {
    */
   readonly confineMarkers?: ReadonlyMap<string, ConfineMarker>;
   /**
-   * H9: per-invocation consent to run URL/HTTP-transport (unwrappable) servers
-   * UNGUARDED. Set from the `--allow-unguarded` flag. When absent/false, a url
-   * server is permitted only if the persistent consent store already lists it.
+   * Acknowledge selected URL entries as unguarded for this invocation.
+   * Existing entries stay configured even without consent.
    */
   readonly allowUnguarded?: boolean;
   /**
@@ -349,27 +345,21 @@ async function planForClient(
         continue;
       }
       if (!entry.command) {
-        // H9: a URL/HTTP-transport server has no stdio process to wrap, so the
-        // relay can give it ZERO runtime inspection. DENY by default; permit
-        // only with explicit informed consent (`--allow-unguarded` this run, or
-        // a name already in the persistent consent store). Even when consented
-        // it CANNOT be wrapped (no relay) — it stays out of `transforms` and is
-        // reported with a distinct `unguarded` status, never silently dropped.
+        // A URL entry stays configured either way. Consent changes reporting
+        // and may be saved by name, but the relay can only wrap stdio.
         if (deps.allowUnguarded === true || consentedSet.has(name)) {
           unguarded.push({
             name,
             reason:
-              "unguarded (consented) — runs WITHOUT runtime inspection; this grants " +
-              "consent, it does not add protection. The only true fix is a streamable-HTTP " +
-              "relay (not yet implemented).",
+              "unguarded (consented) — URL/HTTP entry left configured with no relay inspection.",
           });
         } else {
           skipped.push({
             name,
             reason:
-              "DENIED: URL/HTTP-transport server runs UNGUARDED — no runtime inspection is " +
-              "possible (the guard relay only wraps stdio servers). Re-run `mcpm guard enable " +
-              "--allow-unguarded` to permit it without protection.",
+              "UNGUARDED: URL/HTTP entry skipped and left configured without relay inspection. " +
+              "If you accept this, keep your original --client and --server filters when adding " +
+              "--allow-unguarded. Consent is shared by server name across clients.",
           });
         }
         continue;
