@@ -229,6 +229,23 @@ describe("CLI smoke — empty update queries", () => {
 });
 
 describe("CLI smoke — sanity", () => {
+  it("warns that up can partially succeed in CI", () => {
+    withHome((home) => {
+      const help = run(["up", "--help"], home);
+      expect(help.code).toBe(0);
+      expect(help.stdout.replace(/\s+/g, " ")).toContain("partial client writes can exit 0");
+    });
+  });
+
+  it("distinguishes the unused publish check registry option from submission", () => {
+    withHome((home) => {
+      const check = run(["publish", "check", "--help"], home);
+      expect(check.code).toBe(0);
+      expect(check.stdout.replace(/\s+/g, " ")).toContain("--registry <url> Ignored by this local preview");
+      expect(run(["publish", "--help"], home).stdout).toContain("Custom registry URL");
+    });
+  });
+
   it("documents publish authentication and avoids promising version ordering", () => {
     withHome((home) => {
       const help = run(["publish", "--help"], home);

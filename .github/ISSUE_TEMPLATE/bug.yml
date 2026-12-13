@@ -6,9 +6,11 @@ body:
     attributes:
       value: |
         Thanks for reporting a bug. mcpm collects **no telemetry**, so the environment
-        report below is how we learn what setup hit the problem. It is **redacted** —
-        `--report` prints only counts, versions, and OS info, never your server names,
-        arguments, or secrets.
+        report below helps us understand your setup. `mcpm doctor --report`
+        includes versions, OS details, client config presence and readability,
+        server and issue counts, runtime availability, confinement backend
+        availability and OS keychain support. The report omits server names,
+        arguments and secret values. Review it before posting.
 
   - type: textarea
     id: report

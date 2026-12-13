@@ -20,7 +20,7 @@ and let every team member replicate the setup with one command.
 ```bash
 mcpm export > mcpm.yaml          # dump current setup
 mcpm lock                        # resolve versions + trust snapshot
-mcpm up                          # install everything from mcpm.yaml
+mcpm up                          # apply the stack and check for warnings
 mcpm diff                        # compare installed vs declared state
 ```
 
@@ -81,7 +81,11 @@ Commit `mcpm.yaml` and `mcpm-lock.yaml`; run `mcpm verify` in CI without install
 clients. `up --frozen` checks integrity and provenance before installation but
 can create a missing lock first. If an existing reviewed lock is required,
 run `mcpm verify && mcpm up --frozen` with the reviewed files in place.
-Review drift instead of automatically re-locking it. See the [verification
+Review drift instead of automatically re-locking it. Check `mcpm verify --json`
+for coverage, including `unenforceable` entries. A successful run can verify
+zero npm packages. After `up`, inspect warnings, skips and each target
+configuration. Even with `--ci`, a registry server can count as installed
+when only one client write succeeds. See the [verification
 Action](../.github/actions/mcpm-verify/README.md) and [versioned
 contracts](CONTRACTS.md) for failure and coverage semantics.
 
@@ -134,7 +138,7 @@ and review any warnings about unreadable entries.
 | `mcpm outdated` | Show version drift for servers in the mcpm store (use `mcpm audit` for current security findings) |
 | `mcpm secrets` | Manage MCP server credentials (AES-GCM encrypted at rest; key held in the OS keychain — macOS Keychain / libsecret / Windows DPAPI — so a copied store can't be decrypted off-machine, with a machine-derived-key fallback where no keychain is available). `mcpm secrets migrate` upgrades older entries |
 | `mcpm publish scaffold` | Create a .mcpm-publish.yaml manifest interactively |
-| `mcpm publish check` | Dry-run: show trust score and what would be submitted (`--json` emits the exact request body) |
+| `mcpm publish check` | Preview the trust score and submission locally. `--json` emits the request body. `--registry` has no effect on this preview. |
 | `mcpm publish` | Submit to the official MCP registry (requires `GITHUB_TOKEN`/`MCPM_TOKEN`, or `--github-oidc` in GitHub Actions with `id-token: write`) |
 | `mcpm scope <project-root>` | Read-only source metadata (`--json`). Claude Code (default) and `--client vscode` include instruction candidates; `--client codex` inventories two fixed TOML sources and declared tool restrictions; [coverage and unknown states](PROJECT-SCOPE.md) |
 | `mcpm review-artifacts <before.tar> <after.tar> --profile <profile>` | Compare explicit local USTAR Agent Skills or Claude plugin snapshots, with byte/mode changes, declarations, literal references and coverage gaps (`--json`); [format and limits](ARTIFACT-REVIEW.md) |
@@ -146,8 +150,8 @@ and review any warnings about unreadable entries.
 | `mcpm alias` | Create short aliases for long MCP server names |
 | `mcpm export` | Export installed servers as an mcpm.yaml stack file. Use `--preflight` for a read-only JSON coverage report. |
 | `mcpm lock` | Resolve versions and create mcpm-lock.yaml with trust snapshots (+ npm provenance identity, WARNs on drift) |
-| `mcpm up` | Install all servers from mcpm.yaml with trust verification |
-| `mcpm verify` | Repo-only CI gate: verify lockfile integrity + re-verify Sigstore provenance vs npm's published record (`--json`) |
+| `mcpm up` | Apply the selected stack entries with trust checks. Review skips and client warnings. |
+| `mcpm verify` | Check applicable lock integrity, provenance and stack coverage without clients. Inspect coverage with `--json`. |
 | `mcpm diff` | Compare installed servers against mcpm.yaml and lock file |
 | `mcpm sync` | Show cross-client config drift across all detected clients (`--check` gates CI with exit 2, `--json`) |
 | `mcpm completions <shell>` | Generate shell completion scripts (bash, zsh, fish) |

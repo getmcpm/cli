@@ -10,6 +10,9 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Clarify partial client writes, verification coverage, the minimum trust
+  score for `mcpm_setup`, doctor report fields and the unused registry
+  option in `publish check`.
 - Explain why client-specific removal clears tracking across clients. Scope
   empty audit and update messages to the mcpm store and clarify VS Code
   JSONC support in guard cleanup advice.

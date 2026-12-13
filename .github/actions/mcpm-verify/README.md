@@ -31,9 +31,9 @@ checks. Read `unenforceable` in the JSON output. Older Action revisions,
 including the example pin below, can also label such a stack empty in the
 summary. The correction on main affects the summary only.
 
-> Honesty boundary: a failure means npm's *published record* diverged from (or
-> can't be matched against) your lock — **not** that mcpm caught malicious bytes.
-> npx/uvx fetch the artifact independently at server launch.
+An integrity failure can mean the published npm record differs from the
+lock or could not be checked. Coverage and provenance can fail independently.
+The Action does not inspect the bytes fetched by npx or uvx at server launch.
 
 ## Usage
 
@@ -91,7 +91,12 @@ Once the gate is in your CI, advertise it with a static badge:
 
 ## Exit codes
 
-`0` verified · `1` block or no lock file found. A block is any of: integrity drift /
-unverifiable / format mismatch / missing baseline; a provenance signer-changed /
-regression / unverifiable verdict; declared servers the lock does not cover; or a
-vacuous run over an empty lock. See [contracts](../../../docs/CONTRACTS.md).
+- `0` means the applicable checks passed. Inspect `verified`,
+  `checkedProvenanceCount` and `unenforceable` in the logged JSON to see
+  what was checked. A PyPI-only lock can pass with zero npm checks.
+- `1` means `mcpm verify` could not load the required inputs or a check
+  failed. An absent lock fails. On main, an empty lock passes only when the
+  stack confirms that it declares no servers. The published versions through
+  `0.54.10` have the name-coverage limitation described above.
+
+See the [verification contract](../../../docs/CONTRACTS.md).
