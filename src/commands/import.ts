@@ -279,7 +279,7 @@ export async function handleImport(
 
   // Display table
   const table = new Table({
-    head: [chalk.bold("Clients"), chalk.bold("Server Name"), chalk.bold("Command / URL (first client)")],
+    head: [chalk.bold("Clients"), chalk.bold("Server Name"), chalk.bold("Command / url (first client)")],
     style: { head: ["cyan"] },
   });
 
@@ -292,7 +292,8 @@ export async function handleImport(
   }
 
   output(table.toString());
-  output("For each name, the preview uses the first listed client. The offline scan uses only that definition for new names.");
+  output("The preview uses the first listed client for each name. Only new names receive an offline scan of that definition.");
+  output("For endpoints, both use only the url field. Gemini httpUrl is omitted.");
   output("");
 
   // Determine which are already tracked

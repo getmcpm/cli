@@ -396,6 +396,7 @@ describe("doctorHandler — cross-client (advisory)", () => {
     expect(cap.text()).toContain("Cross-client (advisory):");
     expect(cap.text()).toContain("consistent across 2 clients on compared fields");
     expect(cap.text()).toContain("values and disabled state");
+    expect(cap.text()).toContain("httpUrl");
     expect(code).toBe(0);
   });
 

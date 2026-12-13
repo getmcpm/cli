@@ -181,9 +181,13 @@ Combining `--sarif` with `--fix` exits 2. See the [audit contract](CONTRACTS.md)
 
 ### Importing and comparing client entries
 
-`mcpm import` groups readable entries by server name. The preview shows
-the command or URL from the first listed client for each name. Only new
-names receive an offline scan, using fields from that same definition.
+`mcpm import` groups readable entries by server name. For each name the
+preview uses the first listed client's nonempty `url` field or falls back
+to its command and arguments. Only new names receive an offline scan,
+using fields from that same definition. Both omit `httpUrl`. A Gemini
+entry with only `httpUrl` displays `(no command)` and its endpoint goes
+unscanned.
+
 Other clients can use different definitions. Review each copy or narrow
 the import with `--client <id>`. Review flagged configurations locally.
 `mcpm audit` checks registry metadata separately and cannot repeat the
@@ -195,9 +199,9 @@ but fails the [audit report's inventory rules](AUDIT-REPORT.md). Registry
 lookups and updates also depend on the name resolving to a suitable listing.
 
 `mcpm sync` and Doctor compare presence, command, ordered arguments, `url`
-and environment and header key sets. Check values and enabled state
-separately. See [Doctor evidence](CONTRACTS.md#doctor-evidence) for the
-limits of cross-client comparison.
+and environment and header key sets. Check `httpUrl`, environment and
+header values, and enabled state separately. See [Doctor evidence](CONTRACTS.md#doctor-evidence)
+for the limits of cross-client comparison.
 
 ### Removing a server from one client
 

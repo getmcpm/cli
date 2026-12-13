@@ -569,6 +569,25 @@ describe("handleImport — de-duplication across clients", () => {
     expect(scan.mock.calls[0][0].server.packages?.[0].runtimeArguments).toEqual(["cursor.js"]);
   });
 
+  it("explains that a Gemini httpUrl is absent from the preview and offline scan", async () => {
+    const lines: string[] = [];
+    const scan = vi.fn(scanTier1);
+    const remote = { httpUrl: "https://gemini.example.invalid/mcp" };
+    const deps = makeDeps({
+      detectClients: async () => ["gemini-cli"],
+      getAdapter: id => makeAdapter(id, { demo: remote as McpServerEntry }),
+      output: line => lines.push(line),
+      scanTier1: scan,
+    });
+    await handleImport({ yes: true }, deps);
+    const text = lines.join("\n");
+    expect(text).toContain("(no command)");
+    expect(text).not.toContain(remote.httpUrl);
+    expect(scan.mock.calls[0][0].server.remotes).toBeUndefined();
+    expect(text).toContain("use only the url field");
+    expect(text).toContain("httpUrl is omitted");
+  });
+
   it("treats servers with the same name from different clients as one entry", async () => {
     const addToStoreMock = vi.fn().mockResolvedValue(undefined);
     // Same server name "filesystem" in both claude-desktop and cursor

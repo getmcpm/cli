@@ -143,8 +143,8 @@ function fieldProjection(entry: McpServerEntry): Record<string, string> {
 }
 
 export const COMPARISON_SCOPE =
-  "Only command, ordered arguments, URL, environment keys and header keys are compared. " +
-  "Environment and header values and disabled state are excluded.";
+  "Only command, ordered arguments, the url field, environment keys and header keys are compared. " +
+  "The httpUrl field, environment and header values and disabled state are excluded.";
 
 const COMPARED_FIELDS = ["command", "args", "env keys", "url", "header keys"] as const;
 
