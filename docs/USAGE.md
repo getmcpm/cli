@@ -156,9 +156,9 @@ and review any warnings about unreadable entries.
 | `mcpm list` | List all installed MCP servers across detected AI clients |
 | `mcpm remove <name>` | Remove client entries and clear all store records with the same name |
 | `mcpm audit` | Assess servers in the mcpm store. See the inventory and output limits above. |
-| `mcpm update` | Check for and apply available updates to servers in the mcpm store. Verify the direction of changes between non-SemVer labels. |
+| `mcpm update` | Check for and apply publication version changes to servers in the mcpm store. Verify the direction of changes between non-SemVer labels. |
 | `mcpm outdated` | Show version drift for servers in the mcpm store (use `mcpm audit` for current security findings) |
-| `mcpm secrets` | Manage MCP server credentials (AES-GCM encrypted at rest; key held in the OS keychain — macOS Keychain / libsecret / Windows DPAPI — so a copied store can't be decrypted off-machine, with a machine-derived-key fallback where no keychain is available). `mcpm secrets migrate` upgrades older entries |
+| `mcpm secrets` | Manage AES-GCM encrypted credentials. Each value can use an OS keychain key or a machine-derived fallback that guards only against casual inspection. A store can contain both. `mcpm secrets migrate` upgrades readable legacy entries when the keychain is available. |
 | `mcpm publish scaffold` | Create a .mcpm-publish.yaml manifest interactively |
 | `mcpm publish check` | Preview the trust score and submission locally. `--json` emits the request body. `--registry` has no effect on this preview. |
 | `mcpm publish` | Submit to the official MCP registry (requires `GITHUB_TOKEN`/`MCPM_TOKEN`, or `--github-oidc` in GitHub Actions with `id-token: write`) |

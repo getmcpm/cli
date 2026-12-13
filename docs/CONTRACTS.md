@@ -49,6 +49,9 @@ create `~/.mcpm` while looking for pins.
 
 - **`mcpm.yaml`** carries a top-level `version: "1"`. New optional fields may be
   added; a breaking change bumps this and ships a documented migration.
+- For a custom stack, the lock path inserts `-lock` before a final `.yaml` or
+  `.yml` (case-insensitive). Otherwise it appends `-lock`, so `team.yaml.bak`
+  maps to `team.yaml.bak-lock`.
 - **`mcpm-lock.yaml`** carries `lockfileVersion: 1`. The `integrity` block is
   additive/optional (older locks still parse); a breaking change bumps the number.
 
@@ -225,6 +228,12 @@ with that result. URL rows report the mismatch category without printing endpoin
 values. The comparison uses literal URL strings and distinguishes URL entries from
 command entries.
 
+**Interactive JSON limits.** Both `install --json` and `update --json` can
+write confirmation prompts to stdout, so the entire stream may fail to parse
+as JSON. Declining an install exits 0 without a JSON result. Declining an
+update exits 0 with JSON after the prompt. `--yes` authorizes the operation
+and skips confirmation. Installation can still prompt for environment values.
+
 With an empty mcpm store, `mcpm update --json` and `mcpm outdated --json`
 exit 0 and write `[]` to stdout. Plain invocations on main after v0.54.10
 print `No servers recorded in the mcpm store.` The older message in v0.54.10,
@@ -246,7 +255,10 @@ For unique names, both commands compare the installed and latest registry **publ
 If the registry returns an older SemVer version, both commands report a per-server
 `error` and skip it even with `--yes`. Equal precedence (including build metadata changes) needs no
 update. Identical opaque labels are unchanged. Distinct opaque labels still count
-as drift with unknown ordering. Deleted and mismatched listings are ineligible.
+as drift with unknown ordering and can be applied even with `--yes`. Check
+their direction before authorizing an update. An `outdated --json` change
+label of `unknown` can also represent an ordered prerelease change without a
+major, minor or patch change. Deleted and mismatched listings are ineligible.
 Check each row for errors before treating the inventory as current.
 
 ### `audit --report-json`, schema version 1

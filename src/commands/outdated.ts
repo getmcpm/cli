@@ -1,5 +1,5 @@
 /**
- * `mcpm outdated` — show installed servers with available updates.
+ * `mcpm outdated` — show publication version differences for stored servers.
  *
  * Every registry read here is a live fetch; mcpm keeps no registry cache.
  *
@@ -12,7 +12,7 @@
  * silently masked), and `update` stored nothing at all — it rebuilt the record
  * without the field, which killed the check outright for any server ever updated.
  *
- * `mcpm audit` is where degradation is reported. It re-scans every installed server
+ * `mcpm audit` is where degradation is reported. It re-scans servers in the mcpm store
  * against the current registry entry and reports the FINDING rather than a delta:
  * score, level and a finding count in the table, with severity, message and location
  * under `--json`/`--sarif`, plus an exit code.
@@ -21,7 +21,7 @@
 import { Command } from "commander";
 import chalk from "chalk";
 import ora from "ora";
-import { checkUpdate, fetchUpdateEntries, type UpdateCheck } from "./update-check.js";
+import { checkUpdate, fetchUpdateEntries, hasOpaqueVersion, type UpdateCheck } from "./update-check.js";
 import type { InstalledServer } from "../store/servers.js";
 import type { ServerEntry } from "../registry/types.js";
 import type { Finding } from "../scanner/tier1.js";
@@ -171,7 +171,7 @@ export async function handleOutdated(
     return;
   }
 
-  output(chalk.bold("\nOutdated servers:"));
+  output(chalk.bold("\nPublication version differences:"));
   const colWidth = Math.max(...outdated.map((r) => sanitizeForTerminal(r.name).length), 10);
 
   // Every surviving row has a version change, so this is one line per row. The
@@ -187,10 +187,11 @@ export async function handleOutdated(
     const trustStr = r.latestTrustScore !== null && r.latestLevelLabel
       ? `  [${levelColor(r.latestLevelLabel)}]`
       : "";
-    output(`  ${nameCol}  ${chalk.yellow(installedVer)} → ${diffColor(latest)}${trustStr}`);
+    const order = r.latestVersion !== null && hasOpaqueVersion(r.installedVersion, r.latestVersion) ? " (ordering unknown)" : "";
+    output(`  ${nameCol}  ${chalk.yellow(installedVer)} → ${diffColor(latest)}${order}${trustStr}`);
   }
 
-  output(`\nRun ${chalk.cyan("mcpm update")} to apply updates.`);
+  output("\nVerify the intended versions before using mcpm update. It can apply changes with unknown ordering.");
 }
 
 // ---------------------------------------------------------------------------
@@ -200,7 +201,7 @@ export async function handleOutdated(
 export function registerOutdatedCommand(program: Command): void {
   program
     .command("outdated")
-    .description("Show servers in the mcpm store with available updates")
+    .description("Show publication version differences for servers in the mcpm store")
     .option("--json", "Output raw JSON")
     .action(async (opts: { json?: boolean }) => {
       const { getInstalledServers } = await import("../store/servers.js");

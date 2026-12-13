@@ -17,7 +17,7 @@ import ora from "ora";
 import type { RegistryClient } from "../registry/client.js";
 import type { ServerEntry, EnvVar } from "../registry/types.js";
 import type { Finding } from "../scanner/tier1.js";
-import type { TrustScore, TrustScoreInput } from "../scanner/trust-score.js";
+import { externalCredited, type TrustScore, type TrustScoreInput } from "../scanner/trust-score.js";
 import { NotFoundError } from "../registry/errors.js";
 import { assessReleaseAge } from "../scanner/cooldown.js";
 import { scoreBar, levelColor, levelLabel, extractRegistryMeta } from "../utils/format-trust.js";
@@ -255,12 +255,9 @@ export async function handleWhy(
   lines.push(componentLine("Health check", breakdown.healthCheck, 30, "not run"));
   lines.push(componentLine("Static scan", breakdown.staticScan, 40));
   lines.push(
-    componentLine(
-      "External scan",
-      breakdown.externalScan,
-      20,
-      scannerAvailable ? undefined : "set MCPM_EXTERNAL_SCANNER for deeper analysis"
-    )
+    externalCredited(trust)
+      ? componentLine("External scan", breakdown.externalScan, 20)
+      : "  External scan   not scored (no usable result)"
   );
   lines.push(
     componentLine("Registry meta", breakdown.registryMeta, 10, metaCapped ? "capped: critical/high findings" : undefined)

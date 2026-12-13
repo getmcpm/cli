@@ -279,7 +279,7 @@ Re-pin a tool's schema after a legitimate upgrade. Without `--yes`, the command
 previews the change and exits 1 without prompting. To apply it, supply
 **`--yes`** and one of the following options.
 
-- **`--new-hash sha256:...`** — copy the exact hash from the block-message remediation field. Required by default (no implicit "accept whatever comes next" window).
+- **`--new-hash sha256:...`** — review the change and copy the exact hash from the block-message remediation field. The required format is `sha256:` followed by 64 lowercase hexadecimal digits.
 - **`--remove`** — drop the pin entirely.
 
 `--tool` scopes to one tool; otherwise applies to all tools on that server.
@@ -328,9 +328,11 @@ Exit status makes it a CI gate over captured traffic: `2` if anything would be
 blocked, `1` if anything warns (or a frame would not parse or could not be
 inspected), `0` if all pass.
 
-Verdicts are the same default actions the relay applies, **including the
-warn-only carrier clamp**. Local policy overrides (mutes, `log_only`) are
-deliberately **not** applied. Review [local policy](POLICY.md) separately.
+Each frame uses the relay's **stateless** inspection rules, including the
+warn-only carrier clamp. Offline inspection does not compare stored pins,
+retain session baselines or apply [local policy](POLICY.md) overrides such
+as mutes and `log_only`. Two `tools/list` frames can each pass offline while
+an unannounced change between them blocks in a live session.
 
 `--json` emits exactly one verdict per input frame **in input order**, and an
 unparseable frame — or one that makes a detector throw — yields an explicit

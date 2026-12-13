@@ -187,7 +187,8 @@ describe("mcpm secrets — set backend notice (security #15)", () => {
   it("tells the user the secret is keychain-protected when available", async () => {
     const { deps, out } = makeDeps({ activeBackend: vi.fn(async () => "os-keychain" as const) });
     await handleSecretsSet("gh", "TOKEN", deps);
-    expect(out.join("\n")).toMatch(/OS keychain/i);
+    expect(out.join("\n")).toMatch(/this value.*OS keychain/i);
+    expect(out.join("\n")).toMatch(/other entries/i);
   });
 
   it("warns honestly when only the machine-derived key is available", async () => {
@@ -219,6 +220,7 @@ describe("mcpm secrets — migrate (security #15)", () => {
       migrate: vi.fn(async () => ({ migrated: 0, failed: 0, total: 0, usingKeychain: false })),
     });
     await handleSecretsMigrate(deps);
-    expect(out.join("\n")).toMatch(/nothing to migrate/i);
+    expect(out.join("\n")).toMatch(/migration skipped.*not inspected/i);
+    expect(out.join("\n")).not.toContain("machine-derived");
   });
 });
