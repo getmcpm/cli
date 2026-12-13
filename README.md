@@ -162,9 +162,9 @@ report before uploading it to GitHub. Exit codes and JSON are documented in
 
 When a guard block fires, read its signature and remediation. A legitimate upgrade
 may need explicit `accept-drift` with the reported hash; a false positive may need
-a scoped policy override. Blocks/warnings are recorded in
-`~/.mcpm/guard-events.jsonl`. Pause and mute changes are startup snapshots:
-restart the affected server to load changes or resume after a pause expires.
+a signature override. The relay attempts to record warnings and blocks in
+`~/.mcpm/guard-events.jsonl`. Mutes and pauses affect all servers using the
+policy. Restart affected servers to load changes or resume after expiry.
 See [guard commands](docs/GUARD.md#all-commands) and [policy](docs/POLICY.md).
 
 ## Supported clients

@@ -13,7 +13,10 @@ mcpm guard pause --for 10m
 mcpm guard pause --off
 ```
 
-These commands edit `guard-policy.yaml` for you AND keep the integrity sidecar in sync.
+These commands edit `guard-policy.yaml` and keep the integrity sidecar in sync.
+The policy applies to **all servers using this file**. Restart affected wrapped
+servers to load any change. Running sessions keep their startup settings even
+after a mute expires.
 
 ## When you DO hand-edit
 
@@ -40,7 +43,7 @@ An array of per-signature overrides. Each entry:
 | field | type | required | meaning |
 |---|---|---|---|
 | `id` | string | yes | Must match a shipped signature id (see `mcpm guard list-signatures`) |
-| `action` | enum | yes | `ignore` (drop the finding entirely) / `warn` / `block` / `log_only` (keep the finding for the event log but treat as pass). `warn` and `block` are set **unconditionally** — `applyPolicy` (`src/guard/run-inner.ts`) assigns the override action outright rather than applying it as a severity-conditioned downgrade/upgrade, so `block` on a `low`-severity signature promotes it, and `warn` on a `high` one that would already warn is a no-op |
+| `action` | enum | yes | `ignore` drops the finding. `warn` and `block` set its action regardless of severity. `log_only` retains the finding in memory and contributes `pass` to the overall verdict. |
 | `expires_at` | ISO 8601 string | no | Override is removed at session startup on or after this timestamp; running sessions retain their snapshot |
 
 ### `paused_until`
@@ -71,7 +74,10 @@ Security review Step 7 caught a critical bug where `log_only` on any one finding
 
 - Each finding's contribution to the action is computed independently from its (per-finding) override
 - The overall action is the MAX across all per-finding actions
-- `log_only` only suppresses the finding it overrides — never others
+- The relay writes inspection events only for an overall `warn` or `block`.
+  In that case the event includes retained `log_only` findings alongside the
+  other findings. A frame with only `log_only` findings passes without a
+  JSONL entry. Event writes are best-effort.
 
 **Decoded findings (F10 Detector-B).** A finding recovered from a base64-**decoded**
 payload is WARN-only by default (the decode is heuristic — see `docs/SIGNATURES.md`).

@@ -276,7 +276,7 @@ export async function handleUp(
   // Step 2: Read or create lock file
   let lockFile = await readLock(lockPath);
   if (lockFile === null) {
-    if (options.dryRun) throw new Error("No lock file for dry run; run mcpm lock first (dry run writes nothing)");
+    if (options.dryRun) throw new Error("No lock file for dry run. Review the stack and run mcpm lock first.");
     deps.output("No lock file found. Running mcpm lock first...");
     await deps.runLock(stackPath, stackFile);
     lockFile = await readLock(lockPath);
@@ -393,7 +393,7 @@ export async function handleUp(
 
   // Dry-run header
   if (options.dryRun) {
-    deps.output("Dry run — no changes will be made.\n");
+    deps.output("Dry run — no installations, client config changes or lock writes.\n");
   }
 
   // Step 7: Take single .bak snapshot before batch writes
@@ -1347,7 +1347,7 @@ export function registerUpCommand(program: Command): void {
     .description("Install all servers from mcpm.yaml with trust verification")
     .option("-f, --file <path>", "path to mcpm.yaml", "mcpm.yaml")
     .option("-p, --profile <name>", "install only servers matching this profile")
-    .option("--dry-run", "show what would be installed without making changes")
+    .option("--dry-run", "preview without installing or writing client configs or locks (shadow checks may create ~/.mcpm)")
     .option("--ci", "CI mode: no interactive prompts, exit nonzero on failure")
     .option("--strict", "remove servers not declared in mcpm.yaml")
     .option("-y, --yes", "skip confirmation prompts (required with --strict --ci)")

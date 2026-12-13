@@ -10,6 +10,8 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Clarify child environment recovery, pin persistence, tool drift baselines,
+  policy logging, mute scope and the limits of `mcpm up --dry-run`.
 - Correct guard recovery messages, confinement and pause guidance, and
   frozen verification diagnostics. The verification Action no longer calls
   a stack empty when its servers lack an integrity check.

@@ -12,6 +12,12 @@ import { inspectMessage, defaultActionForFinding } from "../patterns.js";
 import { OWASP_MCP_TOP_10 } from "../signatures.js";
 import type { InspectFinding } from "../types.js";
 
+test("static pattern findings never recommend changing a drift pin", () => {
+  for (const signature of OWASP_MCP_TOP_10) {
+    expect(signature.remediation, signature.id).not.toContain("accept-drift");
+  }
+});
+
 function toolResponse(text: string): JSONRPCMessage {
   return {
     jsonrpc: "2.0",

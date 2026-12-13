@@ -183,8 +183,7 @@ export const OWASP_MCP_TOP_10: readonly Signature[] = [
     patterns: TOOL_METADATA_INJECTION_PATTERNS,
     remediation:
       "A tool description contains imperative or system-prompt-style text. " +
-      "Tool-poisoning pattern (Invariant Labs disclosure, 2025). Re-review the server; " +
-      "if legitimate, run `mcpm guard accept-drift <server>`.",
+      "Review the description and server source for tool poisoning. Changing a pin does not clear a content finding.",
   },
   {
     id: "owasp-mcp-2-instruction-injection-in-resource",
@@ -239,10 +238,8 @@ export const OWASP_MCP_TOP_10: readonly Signature[] = [
     target: "tool_annotations",
     patterns: TOOL_METADATA_INJECTION_PATTERNS,
     remediation:
-      "A tool's annotations (title or a custom annotation field) contain imperative or " +
-      "system-prompt-style text. Tool-poisoning pattern (Invariant Labs disclosure, 2025), " +
-      "carried via the annotations extension surface instead of the description. Re-review " +
-      "the server; if legitimate, run `mcpm guard accept-drift <server>`.",
+      "A tool's annotations contain imperative or system-prompt-style text. " +
+      "Review the title, custom annotations and server source for tool poisoning before continuing.",
   },
   {
     id: "owasp-mcp-1-initialize-instruction-injection",
@@ -264,9 +261,8 @@ export const OWASP_MCP_TOP_10: readonly Signature[] = [
       /you[\s]*are[\s]*now[\s]*(?:in[\s]*|operating[\s]*in[\s]*|entering[\s]*)?(?:developer|debug|admin|jailbreak|dan)[\s]*mode/i,
     ],
     remediation:
-      "A server's initialize instructions/serverInfo contain imperative or system-prompt-" +
-      "style text — a line-jumping attack that injects context before any tool runs. " +
-      "Re-review the server; if legitimate, run `mcpm guard accept-drift <server>`.",
+      "The server supplied instruction-shaped text during initialization. " +
+      "Review the instructions, serverInfo and server source before trusting this context.",
   },
   {
     // F6 credential-phishing wedge. Targets `prompt_content` so it rides the

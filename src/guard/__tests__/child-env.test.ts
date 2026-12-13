@@ -81,6 +81,10 @@ describe("declared child-only environment", () => {
     const result = launch(wrapped, dir);
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("CHILD-ENV-ERROR");
+    expect(result.stderr).toContain("recognized legacy");
+    expect(result.stderr).toContain("trusted client-config backup");
+    expect(result.stderr).toContain("--client <id> --server <name>");
+    expect(result.stderr).toContain("--confine");
     expect(existsSync(f.log)).toBe(false);
   });
   test("ambient home/path stays in the guard while declared overrides are child-only", () => {

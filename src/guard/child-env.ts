@@ -43,7 +43,7 @@ export function readChildEnv(
   const payload = env[CHILD_ENV_FIELD];
   if (payload === undefined) {
     if (keys.length === 0 || (allowLegacy && keys.every((key) => (env[key] !== undefined && (!allowAmbient || isLoaderEnvKey(key)))))) return {};
-    throw new Error("Missing child environment transport; disable then enable the guard again");
+    throw new Error("Missing child environment transport");
   }
   let decoded: unknown;
   try { decoded = JSON.parse(payload); } catch { throw new Error("Malformed child environment transport"); }

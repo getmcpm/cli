@@ -2,7 +2,7 @@
 name: mcpm
 description: Discover, assess, verify and manage MCP servers with the @getmcpm/cli package. Use when working with mcpm evidence, project locks or AI client MCP configuration.
 metadata:
-  version: "1.3.6"
+  version: "1.3.7"
   evidence-contract: "mcpm_search, mcpm_info, advertised mcpm_doctor, verify --json and advertised mcpm_audit_report/audit --report-json schemaVersion 1"
 ---
 
@@ -130,8 +130,10 @@ the intended publication before accepting a change.
 Honor authorization already given for the requested action. If configuration,
 locks or secrets would change beyond that scope, show the concrete proposal and
 ask for the missing authorization. For an existing stack, `mcpm diff --json` and
-`mcpm up --dry-run` help preview; dry-run requires an existing lock and writes
-nothing. Preserve user arguments, credentials, disabled state, native settings
+`mcpm up --dry-run` help preview changes. Dry-run requires an existing lock.
+It does not install servers or change client configs or the lock. Shadow
+checking can create `~/.mcpm` when reading tool pins. Preserve user
+arguments, credentials, disabled state, native settings
 and guard/confinement wrappers. Confirm the resulting configuration and tell the
 user when their client must restart to launch it.
 

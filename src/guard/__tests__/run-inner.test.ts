@@ -131,6 +131,7 @@ describe("inspectForDriftSync — H4 tiered drift against a pin", () => {
     expect(result.action).toBe("warn");
     expect(result.findings[0]?.signature_id).toBe("schema-drift-cosmetic");
     expect(result.findings[0]?.matched_text_excerpt).toContain("description");
+    expect(result.findings[0]?.remediation).toContain("description changed relative to the stored pin");
   });
 
   test("schema drift vs pin → BLOCK (schema-drift)", () => {
@@ -144,6 +145,19 @@ describe("inspectForDriftSync — H4 tiered drift against a pin", () => {
 });
 
 describe("inspectForDriftSync — single-shot re-validation arm", () => {
+  test("announced annotation change names the session baseline and changed field", () => {
+    const state = freshState();
+    const pins = emptyPinsFile();
+    const frame = (readOnlyHint: boolean) => toolsListMsg("read", "v1", { annotations: { readOnlyHint } });
+    inspectForDriftSync(frame(true), "srv", pins, state);
+    state.revalidationArmed = true;
+    const result = inspectForDriftSync(frame(false), "srv", pins, state);
+    expect(result.action).toBe("block");
+    expect(result.findings[0]?.remediation).toContain("annotations changed since the previous observation in this session");
+    expect(result.findings[0]?.remediation).not.toContain("since install");
+    expect(result.findings[0]?.remediation).not.toContain("accept-drift");
+  });
+
   test("when armed, an in-session schema change is NOT F3-blocked, but classified vs pin", () => {
     // Pin description="old"; same-session first list seeds description="v1".
     const pins = pinnedFor("old");
@@ -1331,6 +1345,26 @@ describe("runInner — inspectChildResponse pin-commit wait (issue #27)", () => 
     args: ["server.js"],
     declaredEnvKeys: [] as string[],
   };
+
+  test("unconfirmed pin writes direct users to storage rather than wrapper status", async () => {
+    vi.doMock("../pins.js", async () => {
+      const actual = await vi.importActual<typeof import("../pins.js")>("../pins.js");
+      return { ...actual, readPins: actual.emptyPinsFile, updatePins: async () => { throw new Error("write failed"); } };
+    });
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      const { runInner } = await import("../run-inner.js");
+      await runInner(runInnerArgs);
+      await capturedInspectChildResponse!(toolsList("read", "v1"));
+      const warning = stderr.mock.calls.flat().join("");
+      expect(warning).toContain("PIN-COMMIT-UNCONFIRMED");
+      expect(warning).toContain("~/.mcpm/pins.json");
+      expect(warning).toContain("permissions");
+      expect(warning).not.toContain("guard status");
+    } finally {
+      stderr.mockRestore();
+    }
+  });
 
   test("first tools/list for a never-pinned server is held until the pin write commits", async () => {
     const { runInner } = await import("../run-inner.js");

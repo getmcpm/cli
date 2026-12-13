@@ -131,8 +131,8 @@ Combining `--sarif` with `--fix` exits 2. See the [audit contract](CONTRACTS.md)
 | `mcpm guard status` | Show recognized wrappers and configuration issues by client. Tool pins are outside this report. |
 | `mcpm guard demo` | Run the synthetic prompt-injection scenario (visible block) |
 | `mcpm guard accept-drift <server>` | Preview a pin change with `--new-hash` or `--remove`. Applying it requires `--yes`. |
-| `mcpm guard mute <signature-id>` | Disable a signature with optional `--for <duration>` |
-| `mcpm guard unmute <signature-id>` | Re-enable a muted signature |
+| `mcpm guard mute <signature-id>` | Ignore a signature for all servers using the policy. New sessions check `--for <duration>` at startup. |
+| `mcpm guard unmute <signature-id>` | Remove the shared override. Restart affected servers to reload policy. |
 | `mcpm guard pause` | Pause inspection for new sessions; restart to load or clear pause |
 | `mcpm guard cleanup` | Preview orphan pins. Use `--yes` to prune them. Wrappers are outside this check. |
 | `mcpm guard inspect [file]` | Run the signature catalog over MCP JSON-RPC frame(s), offline — no relay, no server |
