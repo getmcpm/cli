@@ -1,11 +1,6 @@
 /**
- * H9 Part A — orchestrator consent gate for `mcpm guard enable`.
- *
- * A URL/HTTP-transport server entry (no `command`) cannot be wrapped by the
- * stdio relay. The old behavior silently skipped it ("deferred to V2"); H9
- * makes it an explicit DENY-by-default with informed-consent opt-in via
- * `--allow-unguarded`. Even on consent it stays "skipped from wrap" (no relay
- * exists) but is recorded + marked visibly — never silently dropped.
+ * Existing URL entries stay configured even when skipped. Consent changes
+ * reporting and may be saved by name, but never enables stdio wrapping.
  */
 
 import { describe, expect, test, vi } from "vitest";
@@ -53,7 +48,7 @@ function makeDeps(
 }
 
 describe("enableGuardAcrossClients — unguarded consent gate", () => {
-  test("DENIES a url entry by default; a sibling stdio server is still wrapped", async () => {
+  test("skips a url entry by default and wraps its stdio sibling", async () => {
     const state: Record<string, McpServerEntry> = {
       "http-mcp": { url: "https://example.com/mcp" },
       "fs-mcp": { command: "npx", args: ["-y", "fs"] },
@@ -69,7 +64,10 @@ describe("enableGuardAcrossClients — unguarded consent gate", () => {
     const http = summary.clients[0]?.servers.find((s) => s.name === "http-mcp");
     const fs = summary.clients[0]?.servers.find((s) => s.name === "fs-mcp");
     expect(http?.status).toBe("skipped");
-    expect(http?.reason).toContain("DENIED");
+    expect(state["http-mcp"]).toEqual({ url: "https://example.com/mcp" });
+    expect(http?.reason).toContain("left configured");
+    expect(http?.reason).toContain("--client and --server");
+    expect(http?.reason).toContain("by server name");
     expect(http?.reason).toContain("UNGUARDED");
     expect(fs?.status).toBe("wrapped");
     // No consent given → nothing recorded.
@@ -98,6 +96,7 @@ describe("enableGuardAcrossClients — unguarded consent gate", () => {
     // Consented: a distinct "unguarded" status, NOT a silent skip and NOT "wrapped".
     expect(http?.status).toBe("unguarded");
     expect(http?.reason).toContain("consented");
+    expect(http?.reason).toContain("no relay inspection");
     expect(fs?.status).toBe("wrapped");
     // The consent was recorded to the store.
     expect(recordSpy).toHaveBeenCalledWith(["http-mcp"]);

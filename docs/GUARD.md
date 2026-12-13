@@ -58,7 +58,7 @@ and [MRTR contract](https://modelcontextprotocol.io/specification/2026-07-28/bas
 | Skills and resource discovery metadata (v0.48.1) | `skills/list` entries and `skills/get` entry frontmatter/`_meta`, plus resource listing name/title/description/annotations/`_meta`, reach the shared metadata patterns and concealment/budget checks under `discovery_metadata`. Critical instruction matches block; ordinary `resources/read` file text stays warn-and-forward. Directory reads and `resources/list` share a reply shape, so both resource listing surfaces are inspected regardless of URI scheme. |
 | Ordinary tool/resource/prompt results | Existing field-scoped detectors and retrieved-data warn clamp remain unchanged, including results that omit `resultType`. |
 | External schema references, skill archives, binary media | No external `$ref` resolution, archive fetching/extraction, image/audio understanding, or complete extension validation. Existing in-frame string scanning does not establish coverage of these contents. |
-| HTTP transports | No runtime relay inspection. Existing deny-by-default/explicit unguarded consent behavior remains. |
+| HTTP transports | No relay inspection. Guard leaves existing URL entries configured. New CLI URL installations require consent. |
 
 The coverage warning detects unsupported methods and scan-container shapes,
 including skipped sampling message/tool entries and wrong-typed system prompts;
@@ -208,9 +208,28 @@ any declared `DYLD_*` setting therefore refuses to start. Remove unused settings
 or explicitly reconsider confinement; unconfined launches preserve them.
 
 ### `mcpm guard enable [...] --allow-unguarded`
-A URL/HTTP-transport server entry has no `command`, so the stdio MITM relay cannot wrap it — it would run with **zero** runtime inspection. H9 turned that silent skip into a fail-closed deny-by-default: such a server is refused unless you record explicit, informed consent with `--allow-unguarded`. Consent is persisted to `~/.mcpm/guard-unguarded.json` (`src/guard/unguarded.ts`), so later runs stay quiet for the servers you already allowed instead of re-prompting. The same flag exists on `mcpm install` and `mcpm up`.
+The relay wraps stdio commands. It cannot inspect a URL/HTTP entry without
+a command.
 
-Consent does **not** add protection — it records that you accepted its absence. The underlying limitation stands: no relay exists for non-stdio transports (a streamable-HTTP MITM is deferred).
+**Existing configurations.** Without consent, `mcpm guard enable` reports
+the entry as skipped and leaves it configured. The command can exit 0 and
+wrap other selected stdio entries. The client can still use the URL. With
+consent, the entry is reported as unguarded and remains unwrapped. Neither
+result tells you whether the client connected. If you retry, keep your
+original `--client` and `--server` filters and any other options.
+
+**New installations.** By default the CLI refuses to install a URL entry
+without consent. `mcpm install` and `mcpm up` accept `--allow-unguarded`
+or saved consent. For stack URL entries, `mcpm up` also accepts
+`policy.allowUrlServers: true`. Consent adds no relay protection.
+
+**Scope and persistence.** Saving consent to `~/.mcpm/guard-unguarded.json`
+is best-effort. A successful command does not guarantee a saved record.
+Consent is keyed by **server name** across clients. A later command can reuse
+it even for a different URL with the same name. Client and server filters
+limit the current operation, but do not bind saved consent to a client.
+Removing a client entry does not revoke saved consent. A dry run of
+`guard enable` does not save consent.
 
 ### `mcpm guard disable [--client <id>] [--server <name>]`
 Reconstructs the original entry from a recognized wrap marker. Ambiguous or malformed wrappers are skipped with [repair guidance](#recovering-an-ambiguous-wrapper). Disable does not automatically restore a `.bak`. See the [wrapper recognition limits](#mcpm-guard-status).
@@ -483,7 +502,7 @@ its own enrollment, coverage and failure evidence.
 | `~/.mcpm/guard-policy.yaml.integrity` | SHA-256 of `guard-policy.yaml` | One-line sha256 sidecar |
 | `~/.mcpm/guard-confine.yaml` | OS-confinement enrollment (tier / net / require_confine per server) | YAML, subject to the [hybrid launch rules](#hybrid-posture-what-happens-without-a-backend) |
 | `~/.mcpm/guard-confine.yaml.integrity` | SHA-256 of `guard-confine.yaml` | One-line sha256 sidecar |
-| `~/.mcpm/guard-unguarded.json` | H9 consent record: URL/HTTP-transport servers you allowed to run WITHOUT relay inspection (`--allow-unguarded`) | JSON |
+| `~/.mcpm/guard-unguarded.json` | Saved server names with consent for unguarded URL entries across clients | JSON |
 | `~/.mcpm/guard-events.jsonl` | Append-only event log | JSON-Lines |
 | `<client config>.guard-{enable,disable}.bak` | Best-effort pre-batch snapshot | Verify the file and its contents before restoring |
 
@@ -559,7 +578,10 @@ is missing or stale, use a separate trusted copy.
   have a separate matching limit. Oversized strings can be examined only
   in part without producing that finding. A pass does not establish that
   every character was inspected.
-- HTTP-transport servers — v0.5.0 wraps stdio only. HTTP guard is deferred (v0.10.0 made HTTP/SSE fail-closed deny-by-default; a streamable-HTTP MITM relay is still the full fix)
+- **HTTP/SSE traffic.** The relay inspects stdio only. The CLI refuses new
+  URL installations by default without consent. `mcpm guard enable` leaves
+  existing URL entries configured without relay inspection, even when it
+  exits 0. See [URL consent and scope](#mcpm-guard-enable----allow-unguarded).
 
 **Performance budget:** spike measured 0.065ms p99 small / 3.1ms p99 large message overhead through the SDK framing helpers (OQ1 closed). With NFKC + 15 regexes per leaf added on top, expected p99 is < 10ms for large messages.
 

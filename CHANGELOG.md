@@ -10,6 +10,8 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Explain why existing URL entries remain configured when Guard skips them,
+  how consent is shared by name and which sessions a signature mute affects.
 - Clarify partial client writes, verification coverage, the minimum trust
   score for `mcpm_setup`, doctor report fields and the unused registry
   option in `publish check`.

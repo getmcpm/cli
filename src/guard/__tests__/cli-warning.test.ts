@@ -65,6 +65,7 @@ describe("printUnguardedWarning (guard enable warn-once)", () => {
     // …but their count is surfaced quietly.
     expect(text).toContain("+2 previously consented");
     expect(text).toContain("does NOT add protection");
+    expect(text).toContain("best-effort");
   });
 
   it("uses chalk (suppressed in non-TTY), not raw ANSI escape literals", () => {
@@ -80,5 +81,6 @@ describe("printUnguardedWarning (guard enable warn-once)", () => {
     printUnguardedWarning(summaryWithUnguarded(["A"]), ["A"], out);
     expect(out.text()).not.toContain("does NOT add protection");
     expect(out.text()).toContain("previously consented");
+    expect(out.text()).not.toContain("running unguarded");
   });
 });

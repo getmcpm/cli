@@ -48,8 +48,7 @@ export function registerGuardCommand(program: Command, disconnect?: AbortSignal)
     .option("--dry-run", "print the planned changes without writing")
     .option(
       "--allow-unguarded",
-      "permit URL/HTTP-transport servers to run WITHOUT runtime guard inspection " +
-        "(no MITM relay exists for non-stdio transports); records consent so future runs stay quiet",
+      "Acknowledge existing URL entries without relay inspection. Saving consent by server name across clients is best-effort.",
     )
     .option(
       "--confine [mode]",
