@@ -31,6 +31,15 @@ minimum of 60. Separately, `blockOnScoreDrop: true` compares native evidence
 against the locked trust snapshot when present. `mcpm export` omits the
 minimum, disables score-drop blocking and sets a 24-hour release cooldown.
 The MCP tool `mcpm_up` also enforces its own [trust floor](TRUST.md).
+It does not resolve stack variables from the process environment or the
+working directory's `.env` file and cannot prompt. A required variable
+without a declared default can therefore fail installation even when a
+preview succeeds. Review the stack and obtain separate authorization
+before using the CLI with the same stack and profile.
+
+The CLI's `mcpm up` installs URL entries only into a detected Cursor config
+and requires consent for unguarded transport. The `mcpm_up` tool blocks URL
+entries even with stack consent.
 
 Locks record the MCP publication version separately from the actual package version.
 `up` verifies the locked package tuple before writing client configuration that

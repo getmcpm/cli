@@ -242,6 +242,10 @@ servers:
       expect(result.error).toBeDefined();
       expect(result.failed).toContain("io.github.test/server-a");
       expect(result.installed).toEqual([]);
+      const notice = result.notices.join("\n");
+      expect(notice).toContain("mcpm_up does not read process.env or .env");
+      expect(notice).toMatch(/separate authorization.*CLI/);
+      expect(notice).not.toContain("ambient-secret-should-not-be-used");
       // Fix C: the ambient secret was never written into a client config.
       expect(adapter.addServer).not.toHaveBeenCalled();
     } finally {

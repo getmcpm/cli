@@ -1148,7 +1148,7 @@ async function processUrlServer(
     return {
       name,
       status: "skipped",
-      message: "URL server — no Cursor client detected (only Cursor supports URL transport)",
+      message: "URL entry skipped. mcpm up installs URL entries only into a detected Cursor config. None was detected.",
     };
   }
 
@@ -1213,10 +1213,11 @@ async function resolveEnvVars(
       value = fromDefault;
     } else if (decl.required) {
       if (options.ci) {
-        throw new Error(
-          `Required env var "${key}" for "${serverName}" is not set. ` +
-            `Set it in process.env or .env file (--ci mode, no interactive prompt).`
-        );
+        const guidance = options.allowProcessEnv === false && options.allowEnvFile === false
+          ? "mcpm_up does not read process.env or .env for stack variables and cannot prompt. " +
+            "Review the stack and obtain separate authorization before using the CLI with the same stack and profile."
+          : "Set it in process.env or .env in the working directory (--ci mode, no interactive prompt).";
+        throw new Error(`Required env var "${key}" for "${serverName}" is not set. ${guidance}`);
       }
       value = await deps.promptEnvVar(key, decl.secret);
     }
