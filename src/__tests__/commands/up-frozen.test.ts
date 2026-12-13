@@ -192,6 +192,8 @@ describe("handleUp — F3 --frozen BLOCK tier", () => {
     await expect(handleUp({ stackFile: stackPath, frozen: true }, deps)).rejects.toThrow(/failed verification/i);
     const o = out(deps);
     expect(o).toMatch(/could not verify/i);
+    expect(o).toMatch(/investigate/i);
+    expect(o).not.toMatch(/drop.*--frozen/i);
     expect(o).toMatch(/transient registry error/i); // distinct from deterministic drift
     expect(deps.getServer).not.toHaveBeenCalled();
   });

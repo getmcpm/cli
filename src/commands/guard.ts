@@ -202,25 +202,28 @@ export function registerGuardCommand(program: Command, disconnect?: AbortSignal)
 
   guard
     .command("pause")
-    .description("Pause all guard inspection (relay continues forwarding without scanning)")
+    .description("Pause inspection for new sessions only. Restart wrapped servers to pick up changes.")
     .addOption(
       new Option("--for <duration>", "duration: 30s, 5m, 1h, 24h, 7d (default: 10m)").conflicts(
         "off",
       ),
     )
-    .option("--off", "lift any active pause")
+    .option("--off", "clear the pause for new sessions")
     .action(async (opts: { for?: string; off?: boolean }) => {
       const { updatePolicy, setPausedUntil, parseDuration, isoOffsetFromNow } =
         await import("../guard/policy.js");
       if (opts.off === true) {
         await updatePolicy((policy) => setPausedUntil(policy, null));
-        process.stdout.write("mcpm guard pause: cleared.\n");
+        process.stdout.write("mcpm guard pause: cleared for new sessions. Restart paused servers to resume inspection.\n");
         return;
       }
       const ms = parseDuration(opts.for ?? "10m");
       const until = isoOffsetFromNow(ms);
       await updatePolicy((policy) => setPausedUntil(policy, until));
-      process.stdout.write(`mcpm guard pause: inspection paused until ${until}.\n`);
+      process.stdout.write(
+        `mcpm guard pause: new sessions started before ${until} skip inspection for their lifetime. ` +
+        "Running sessions are unchanged. Restart paused servers after expiry or --off to resume inspection.\n",
+      );
     });
 
   guard

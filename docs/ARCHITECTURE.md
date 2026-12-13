@@ -80,7 +80,8 @@ flowchart TD
     C -->|create placeholder| E["Client config file<br/>env: API_KEY =<br/>mcpm:keychain:derived-id/KEY"]
     E -->|secret-marked values| F["Placeholders replace plaintext<br/>in the new config entry"]
 
-    G["User runs<br/>mcpm guard run --inner<br/>wraps server"] -->|at startup| H["resolveEnvPlaceholders<br/>reads declaredEnvKeys"]
+    F -->|mcpm guard enable| G["Restart the server in the client<br/>The client starts the guard relay"]
+    G -->|at startup| H["resolveEnvPlaceholders<br/>reads declaredEnvKeys"]
     H -->|parse &amp; match| I["Find mcpm:keychain:derived-id/KEY<br/>in child env"]
     I -->|lookup in store| J["Read + decrypt<br/>from secrets.enc.json<br/>Route on k1: prefix<br/>keychain or machine scheme"]
     J -->|inject into memory| K["Child process env<br/>API_KEY = decrypted_value<br/>in-memory only"]
@@ -129,8 +130,8 @@ send accessible data. The [CI section](#cicd) describes the macOS enforcement jo
 ├── pins.json.integrity           — sha256 sidecar over pins.json
 ├── guard-policy.yaml             — user overrides (mute/pause)
 ├── guard-policy.yaml.integrity   — sha256 sidecar over guard-policy.yaml
-├── guard-confine.yaml            — confine enrollment store (F1; source of truth for "server X is confined")
-├── guard-confine.yaml.integrity  — sha256 sidecar over guard-confine.yaml (fails closed on mismatch)
+├── guard-confine.yaml            — confinement enrollment profiles, separate from runtime enforcement
+├── guard-confine.yaml.integrity  — SHA-256 sidecar (mismatch rejects the store, see launch rules above)
 ├── sandbox/<server>/             — per-server confine scratch dir (read+write inside the sandbox)
 ├── guard-unguarded.json          — H9 consent record for un-wrappable (HTTP/SSE) servers the user allowed
 └── guard-events.jsonl            — append-only event log (parse with jq)

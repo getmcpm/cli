@@ -6,12 +6,9 @@
  *
  *   Phase 1: read every adapter's current state + compute the new state.
  *            Validate the transform doesn't lose data.
- *   Phase 2: apply each adapter's replaceServer in sequence. Each adapter
- *            already does atomic write-then-rename + `.bak` discipline,
- *            so a partial failure leaves the unmodified clients untouched
- *            and the failed client recoverable from its `.bak`.
- *
- * Pure orchestration — no I/O outside the adapter calls.
+ *   Phase 2: attempt pre-batch snapshots, then apply replaceServer in
+ *            sequence. Individual writes are atomic, but the batch is not.
+ *            A snapshot can fail and an adapter's .bak can predate the batch.
  */
 
 import { readRegularFileNoFollow, writeFileAtomic } from "../utils/fs.js";

@@ -109,11 +109,24 @@ describe("CLI smoke — verify lock coverage", () => {
       expect(summary).toContain("### mcpm verify");
       if (covered) {
         expect(summary).not.toContain("missing from the lock");
+        expect(summary).toContain("not enforced");
+        expect(summary).not.toContain("this stack declares no servers");
       } else {
         expect(summary).toContain("1 declared server(s) missing from the lock");
         expect(summary).toContain(`- \`${name}\``);
       }
     });
+  });
+});
+
+it("guard pause and --off explain the session boundary", () => {
+  withHome((home) => {
+    for (const args of [["--for", "5m"], ["--off"]]) {
+      const result = run(["guard", "pause", ...args], home);
+      expect(result.code).toBe(0);
+      expect(result.stdout).toMatch(/new sessions/i);
+      expect(result.stdout).toMatch(/restart/i);
+    }
   });
 });
 

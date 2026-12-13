@@ -10,6 +10,9 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Correct guard recovery messages, confinement and pause guidance, and
+  frozen verification diagnostics. The verification Action no longer calls
+  a stack empty when its servers lack an integrity check.
 - Correct install health and cancellation guidance, empty-store audit output,
   guard confirmation and cleanup messages, shell client suggestions, update
   version limits and backup documentation.

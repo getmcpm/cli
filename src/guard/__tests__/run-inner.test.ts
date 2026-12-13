@@ -6,9 +6,9 @@
  *    write a PINS-READ-ERROR to stderr and process.exit(1) rather than start
  *    the relay with rug-pull protection silently off.
  *  - Fix 3: a PolicyIntegrityError must be surfaced on stderr before falling
- *    back to the safe `{}` policy (full enforcement).
+ *    back to the default `{}` policy (no overrides).
  *  - Fix 2 (MED): a generic non-ENOENT policy read error (EACCES/EMFILE) must
- *    be surfaced as POLICY-READ-ERROR before the same safe `{}` fallback.
+ *    be surfaced as POLICY-READ-ERROR before the same `{}` fallback.
  *  - Fix 7a: inspectForDriftSync's same-session guard (SECURITY F3).
  */
 
@@ -297,10 +297,12 @@ describe("runInner fail-safe loading", () => {
 
     const { runInner } = await import("../run-inner.js");
     const code = await runInner(runInnerArgs);
-    expect(code).toBe(0); // fell back to full enforcement, relay started
+    expect(code).toBe(0); // fell back to shipped defaults, relay started
     const stderr = stderrSpy.mock.calls.flat().join("");
     expect(stderr).toContain("[mcpm-guard] POLICY-INTEGRITY-ERROR:");
-    // Did NOT fail closed for a policy error (the {} fallback is the safe state).
+    expect(stderr).toContain("shipped defaults");
+    expect(stderr).toContain("stricter");
+    // Did NOT fail closed for a policy error (the {} fallback uses shipped defaults).
     expect(exitSpy).not.toHaveBeenCalled();
   });
 
@@ -332,13 +334,13 @@ describe("runInner fail-safe loading", () => {
 
     const { runInner } = await import("../run-inner.js");
     const code = await runInner(runInnerArgs);
-    expect(code).toBe(0); // fell back to full enforcement, relay started
+    expect(code).toBe(0); // fell back to shipped defaults, relay started
     const stderr = stderrSpy.mock.calls.flat().join("");
     expect(stderr).toContain("[mcpm-guard] POLICY-READ-ERROR:");
     expect(stderr).toContain("EACCES");
     // Must NOT mislabel a generic I/O error as an integrity tamper.
     expect(stderr).not.toContain("POLICY-INTEGRITY-ERROR:");
-    // The {} fallback is the safe state — do NOT fail closed.
+    // The {} fallback uses shipped defaults — do NOT fail closed.
     expect(exitSpy).not.toHaveBeenCalled();
   });
 });
@@ -408,6 +410,8 @@ describe("runInner orig-hash spawn-verify (warn-once, Phase 1)", () => {
     expect(code).toBe(0); // warn-once Phase 1: still starts the relay
     const stderr = stderrSpy.mock.calls.flat().join("");
     expect(stderr).toContain("[mcpm-guard] ORIG-HASH-MISMATCH");
+    expect(stderr).toContain("trusted client-config backup");
+    expect(stderr).not.toContain("re-pin");
     expect(stderr).toContain("victim");
     expect(exitSpy).not.toHaveBeenCalled(); // NOT fail-closed in Phase 1
   });
@@ -1090,7 +1094,10 @@ describe("runInner — F1 confine spawn integration", () => {
       runInner(argsFor({ confineProfileHash: "b".repeat(64) })),
     ).rejects.toThrow("__EXIT__");
     expect(exitSpy).toHaveBeenCalledWith(1);
-    expect(stderrSpy.mock.calls.flat().join("")).toContain("CONFINE-BLOCK");
+    const stderr = stderrSpy.mock.calls.flat().join("");
+    expect(stderr).toContain("CONFINE-BLOCK");
+    expect(stderr).toContain("hash mismatch");
+    expect(stderr).not.toContain("marked require-confine");
   });
 
   test("not enrolled + no marker tokens → normal unconfined spawn, no CONFINE noise", async () => {
@@ -1100,6 +1107,16 @@ describe("runInner — F1 confine spawn integration", () => {
     expect(code).toBe(0);
     expect(startRelayCalls[0]!.command).toBe("node");
     expect(stderrSpy.mock.calls.flat().join("")).not.toContain("CONFINE-");
+  });
+
+  test("store read error without a required marker warns and allows unconfined launch", async () => {
+    mockLoadThrows = new Error("guard-confine.yaml integrity check failed");
+    const { runInner } = await import("../run-inner.js");
+    expect(await runInner(argsFor({ confineProfileHash: hashConfineProfile(P) }))).toBe(0);
+    expect(startRelayCalls[0]!.command).toBe("node");
+    const stderr = stderrSpy.mock.calls.flat().join("");
+    expect(stderr).toContain("CONFINE-STORE-ERROR");
+    expect(stderr).toContain("CONFINE-UNCONFINED");
   });
 
   test("store read error + required marker → fail closed (store wiped/tampered)", async () => {

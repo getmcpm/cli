@@ -373,7 +373,7 @@ export function unwrapEntry(entry: McpServerEntry): McpServerEntry | null {
   // (a downgrade/strip bypass); treating a missing hash as "legacy, trust it"
   // would re-open exactly the hole the hash closes. Every entry this mcpm wraps
   // carries the flag, so refusing here only rejects tampered (or genuinely
-  // pre-hash legacy) markers — callers fall back to a `.bak` restore.
+  // pre-hash legacy) markers. Recovery requires a reviewed original entry.
   if (marker.origHash === null) return null;
   const recomputed = hashOriginalEntry(origCommand, origArgs, marker.declaredEnvKeys);
   if (recomputed !== marker.origHash) return null;

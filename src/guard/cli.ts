@@ -241,7 +241,7 @@ export async function computeConfineMarkers(
   } catch (err) {
     throw new Error(
       `cannot read the confine store (~/.mcpm/guard-confine.yaml): ${(err as Error).message} ` +
-        `Review it for unauthorized changes; if you edited it intentionally, restore or remove it. ` +
+        `Review the store and its integrity sidecar before retrying. ` +
         `Refusing to enroll — the store was left untouched.`,
     );
   }
@@ -314,8 +314,8 @@ function printConfineNotice(
   if (!isConfineBackendAvailable()) {
     opts.write(
       chalk.yellow(
-        "⚠ No OS sandbox backend on this platform — enrolled servers run UNCONFINED until a " +
-          "backend is present (they are NOT blocked; a require_confine server would fail closed).",
+        "⚠ No OS sandbox backend available. Optional profiles can run UNCONFINED. " +
+          "Required profiles refuse to start.",
       ) + "\n",
     );
   }
@@ -388,7 +388,7 @@ function renderDoctorConfineText(
   out.push(backendLine);
   if (!backendAvailable) {
     out.push(
-      "  → enrolled servers run UNCONFINED here (hybrid posture); a require_confine server fails closed.",
+      "  → optional profiles can run UNCONFINED here. Required profiles refuse to start.",
     );
   }
   out.push("");

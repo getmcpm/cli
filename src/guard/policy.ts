@@ -98,7 +98,7 @@ export async function readPolicy(): Promise<GuardPolicyFile> {
   // scheme (HMAC/signature) would need a secret the writable store lacks (same
   // constraint as the secret store, issue #15) — deferred to OS-keychain.
   // On mismatch, refuse to use the policy until the user reviews + runs
-  // `mcpm guard reset-integrity --policy`.
+  // `mcpm guard reset-integrity --policy --yes`.
   let sidecar: string | null = null;
   try {
     sidecar = (await readFile(sidecarP, "utf-8")).trim();
@@ -108,7 +108,7 @@ export async function readPolicy(): Promise<GuardPolicyFile> {
   if (sidecar !== null && fileSha(raw) !== sidecar) {
     throw new PolicyIntegrityError(
       `guard-policy.yaml integrity check failed. If you intentionally edited the file, ` +
-        `run \`mcpm guard reset-integrity --policy\`. Otherwise, review ~/.mcpm/guard-policy.yaml ` +
+        `review it before running \`mcpm guard reset-integrity --policy --yes\`. Otherwise, review ~/.mcpm/guard-policy.yaml ` +
         `for unauthorized changes (signatures disabled, paused_until set far-future, etc.).`,
     );
   }

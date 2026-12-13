@@ -80,9 +80,9 @@ export async function readConfineStore(): Promise<ConfineStore> {
   }
   if (sidecar !== null && fileSha(raw) !== sidecar) {
     throw new ConfineIntegrityError(
-      `guard-confine.yaml integrity check failed. If you intentionally edited it, run ` +
-        `\`mcpm guard reset-integrity --confine\`. Otherwise review ~/.mcpm/guard-confine.yaml ` +
-        `and ~/.mcpm/guard-events.jsonl for unauthorized changes.`,
+      `guard-confine.yaml integrity check failed. Review ~/.mcpm/guard-confine.yaml and ` +
+        `~/.mcpm/guard-events.jsonl for unauthorized changes. Restore the reviewed store and ` +
+        `its matching .integrity sidecar from a trusted backup before relying on confinement.`,
     );
   }
 
@@ -91,8 +91,8 @@ export async function readConfineStore(): Promise<ConfineStore> {
     json = parseYaml(raw) ?? {};
   } catch (err) {
     throw new Error(
-      `guard-confine.yaml is not valid YAML (${(err as Error).message}). Remove ` +
-        `~/.mcpm/guard-confine.yaml to start fresh or restore from a backup.`,
+      `guard-confine.yaml is not valid YAML (${(err as Error).message}). ` +
+        `Restore the store and its matching .integrity sidecar from a trusted backup.`,
     );
   }
   const result = ConfineStoreSchema.safeParse(json);
@@ -100,7 +100,7 @@ export async function readConfineStore(): Promise<ConfineStore> {
     throw new Error(
       `guard-confine.yaml has an invalid structure: ${result.error.issues
         .map((i) => `${i.path.join(".") || "<root>"}: ${i.message}`)
-        .join("; ")}. Remove ~/.mcpm/guard-confine.yaml to start fresh or restore from a backup.`,
+        .join("; ")}. Restore the store and its matching .integrity sidecar from a trusted backup.`,
     );
   }
   const parsed = result.data as ConfineStore;
@@ -168,7 +168,7 @@ export function withoutProfile(store: ConfineStore, serverName: string): Confine
   return { ...store, servers: next };
 }
 
-/** Regenerate the integrity sidecar from the current file (for reset-integrity). */
+/** Internal helper for regenerating the sidecar. The CLI has no confine reset option. */
 export async function resetConfineIntegrity(): Promise<boolean> {
   const filePath = await confinePath();
   const sidecarPath = await integrityPath();

@@ -161,7 +161,11 @@ succeed even if the snapshot is missing or stale. The separate
 [adapter backup](ARCHITECTURE.md#local-state-directory) may be older still.
 If you need a reliable recovery point, save a trusted copy before the batch.
 
-The `--orig-hash` token is now verified at spawn time too (previously it was checked only on `disable`/unwrap). This is **Phase 1: warn-once** on mismatch — it does *not* fail closed yet (a future release promotes it after zero-mismatch dogfood evidence); an absent hash (a legacy pre-`--orig-hash` wrap) is skipped, not failed.
+At startup the relay checks `--orig-hash` when present. A mismatch produces a
+warning and an event but does not itself stop the launch. The configuration
+commands treat the mismatched wrapper as ambiguous. Review the event and
+restore the original unwrapped entry from a trusted backup before enabling
+guard again. Repeating `guard enable` alone cannot repair the wrapper.
 
 Declared startup settings (`NODE_OPTIONS`, `NODE_PATH`, `NODE_EXTRA_CA_CERTS`,
 `NODE_ICU_DATA`, `NODE_V8_COVERAGE`, `NODE_COMPILE_CACHE`, `NODE_REDIRECT_WARNINGS`,
@@ -289,9 +293,9 @@ Shows the vendored OWASP MCP Top 10 signature catalog with id / category / sever
 ### `mcpm guard reset-integrity [--policy] [--yes]`
 Regenerates the integrity sidecar for `~/.mcpm/pins.json` (default) or `~/.mcpm/guard-policy.yaml` (`--policy`). Review the file first: `--yes` is required to apply the reset; without it the command prints a warning and exits 1.
 
-Required when:
-- You copy `pins.json` between machines
-- You hand-edit `guard-policy.yaml` directly (rather than via `mcpm guard mute/unmute/pause`)
+An intentional copy or edit can leave a stale sidecar. Check the file and
+confirm that the change is expected before resetting a mismatched sidecar.
+This command does not reset the confinement store.
 
 A pins mismatch refuses relay startup. A policy mismatch warns and uses shipped
 default actions for the session, discarding stricter block promotions as well as
@@ -327,7 +331,10 @@ mcpm guard enable --confine --server foo    # scope to one server
 mcpm guard enable --confine off             # same as omitting: no enrollment
 ```
 
-`--confine` enrolls only **unwrapped stdio** servers it wraps — url/HTTP servers and already-wrapped servers are skipped. To **unconfine**, run the existing `mcpm guard disable` (optionally `--server <name>`): it removes the wrap marker, which removes confinement. A leftover profile left behind in the store is harmless.
+`--confine` enrolls only **unwrapped stdio** servers it wraps. URL/HTTP and
+already-wrapped servers are skipped. `mcpm guard disable` removes a recognized
+wrapper. The stored profile can remain and affect later wrapping or launch
+decisions for that server name. Restart the affected server to pick up changes.
 
 ### Inspecting
 
@@ -335,11 +342,19 @@ mcpm guard enable --confine off             # same as omitting: no enrollment
 
 ### Hybrid posture (what happens without a backend)
 
-Confinement never fails silently. The store (`~/.mcpm/guard-confine.yaml`) is the source of truth for "is server X enrolled".
+The relay uses the wrapper markers, the stored profile it can read and the
+available backend. Enrollment alone does not establish that a launch was confined.
 
-- **Confine** when the server is enrolled + the profile hash matches + an OS backend is available.
-- **Run unconfined with a loud notice** on a **non-required** server when there is no OS backend (Linux / CI / Windows) or the marker/profile is missing. Never silent — backend availability is pre-checked, never inferred from a spawn error.
-- **Fail closed (refuse to start, exit 1)** at spawn time on: a profile-hash mismatch (tamper), a malformed hash, a stripped marker or missing profile/store on a required server, or an unavailable OS backend when either the marker or stored profile requires confinement.
+- A malformed marker hash or a mismatch with a loaded profile always blocks
+  startup, even when confinement is optional.
+- With a matching profile and marker, the relay uses the available backend.
+  If the backend or marker hash is missing, the relay refuses to start when
+  the marker or loaded profile requires confinement. Otherwise it warns and
+  can launch unconfined.
+- With no usable profile, only the wrapper's `--confine-required` flag can
+  enforce the requirement. It blocks startup. Without that flag, a remaining
+  hash triggers a warning and the server can run unconfined. With neither a
+  profile nor markers, the relay treats the server as unenrolled.
 
 ### Marker tokens
 
@@ -347,7 +362,16 @@ The wrapped config entry carries two new tokens **before** the `--` separator: `
 
 ### Store
 
-`~/.mcpm/guard-confine.yaml` (+ an unkeyed `.integrity` sidecar) is the enrollment source of truth. Like `pins.json`, it **fails closed** on integrity / shape / format-version mismatch. The sidecar is tamper-*evidence*, not authenticity (issue #19) — the same honest labeling as the pins and policy sidecars.
+A missing `~/.mcpm/guard-confine.yaml` reads as an empty store. A read error,
+invalid shape or version, or mismatch with an existing `.integrity` sidecar
+rejects the store. The relay reports `CONFINE-STORE-ERROR` and follows the
+no-profile rules above. An absent sidecar supplies no integrity check.
+The unkeyed hash cannot authenticate changes by a writer who can edit both files.
+
+Investigate unexpected changes before using the affected server. For recovery,
+restore the reviewed store and matching sidecar from a trusted backup. Check
+`mcpm guard doctor-confine --json` for `storeError` before interpreting its
+server list. If the store cannot be verified, do not rely on confinement.
 
 ### Caveats
 
@@ -411,7 +435,7 @@ its own enrollment, coverage and failure evidence.
 | `~/.mcpm/pins.json.integrity` | SHA-256 of `pins.json` content | One-line sha256 sidecar |
 | `~/.mcpm/guard-policy.yaml` | User overrides + pause state | YAML, see `docs/POLICY.md` |
 | `~/.mcpm/guard-policy.yaml.integrity` | SHA-256 of `guard-policy.yaml` | One-line sha256 sidecar |
-| `~/.mcpm/guard-confine.yaml` | OS-confinement enrollment (tier / net / require_confine per server) | YAML, fails closed like pins.json |
+| `~/.mcpm/guard-confine.yaml` | OS-confinement enrollment (tier / net / require_confine per server) | YAML, subject to the [hybrid launch rules](#hybrid-posture-what-happens-without-a-backend) |
 | `~/.mcpm/guard-confine.yaml.integrity` | SHA-256 of `guard-confine.yaml` | One-line sha256 sidecar |
 | `~/.mcpm/guard-unguarded.json` | H9 consent record: URL/HTTP-transport servers you allowed to run WITHOUT relay inspection (`--allow-unguarded`) | JSON |
 | `~/.mcpm/guard-events.jsonl` | Append-only event log | JSON-Lines |
