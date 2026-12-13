@@ -119,7 +119,7 @@ _mcpm() {
   commands=(
     'search:Search the MCP registry for servers'
     'install:Install an MCP server with trust assessment'
-    'info:Show full details for an MCP server'
+    'info:Show selected registry metadata for an MCP server'
     'list:List all installed MCP servers'
     'remove:Remove an MCP server from client configs'
     'audit:Assess servers recorded in the mcpm store'
@@ -191,7 +191,7 @@ function fishScript(): string {
 complete -c mcpm -e
 complete -c mcpm -n '__fish_use_subcommand' -a search -d 'Search the MCP registry'
 complete -c mcpm -n '__fish_use_subcommand' -a install -d 'Install an MCP server'
-complete -c mcpm -n '__fish_use_subcommand' -a info -d 'Show server details'
+complete -c mcpm -n '__fish_use_subcommand' -a info -d 'Show selected registry metadata'
 complete -c mcpm -n '__fish_use_subcommand' -a list -d 'List installed servers'
 complete -c mcpm -n '__fish_use_subcommand' -a remove -d 'Remove an MCP server'
 complete -c mcpm -n '__fish_use_subcommand' -a audit -d 'Assess servers in the mcpm store'

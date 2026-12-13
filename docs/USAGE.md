@@ -1,8 +1,11 @@
 # CLI workflows and command index
 
 Use `mcpm <command> --help` for the current options and flags. Search results show
-registry lifecycle status. The CLI's `info` displays registry metadata. Use
-`mcpm why <name>` for a trust score and its breakdown. The separate MCP tool
+registry lifecycle status. The CLI's `info` displays selected registry
+metadata. Its text summary omits runtime arguments and remote header
+requirements. `mcpm info <name> --json` includes those fields when present
+but omits the registry's lifecycle explanation (`statusMessage`).
+Use `mcpm why <name>` for a trust score and its breakdown. The separate MCP tool
 [`mcpm_info`](CONTRACTS.md#mcp-tool-result-shapes) includes scored evidence. Installation
 changes client configuration; runtime inspection requires explicit `guard enable` and a
 server restart. See [trust](TRUST.md) and [guard](GUARD.md).
@@ -233,7 +236,7 @@ and review any warnings about unreadable entries.
 |---|---|
 | `mcpm search <query>` | Search the MCP registry for servers |
 | `mcpm install <name>` | Install an MCP server from the registry |
-| `mcpm info <name>` | Show full details for an MCP server |
+| `mcpm info <name> [--json]` | Show selected registry metadata for an MCP server |
 | `mcpm list` | List all installed MCP servers across detected AI clients |
 | `mcpm remove <name>` | Remove client entries and clear all store records with the same name |
 | `mcpm audit` | Assess servers in the mcpm store. See the inventory and output limits above. |
