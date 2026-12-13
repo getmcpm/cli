@@ -578,7 +578,10 @@ is missing or stale, use a separate trusted copy.
   have a separate matching limit. Oversized strings can be examined only
   in part without producing that finding. A pass does not establish that
   every character was inspected.
-- HTTP-transport servers — v0.5.0 wraps stdio only. HTTP guard is deferred (v0.10.0 made HTTP/SSE fail-closed deny-by-default; a streamable-HTTP MITM relay is still the full fix)
+- **HTTP/SSE traffic.** The relay inspects stdio only. The CLI refuses new
+  URL installations by default without consent. `mcpm guard enable` leaves
+  existing URL entries configured without relay inspection, even when it
+  exits 0. See [URL consent and scope](#mcpm-guard-enable----allow-unguarded).
 
 **Performance budget:** spike measured 0.065ms p99 small / 3.1ms p99 large message overhead through the SDK framing helpers (OQ1 closed). With NFKC + 15 regexes per leaf added on top, expected p99 is < 10ms for large messages.
 
