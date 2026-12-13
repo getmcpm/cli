@@ -187,12 +187,18 @@ that name and exit 0 while an unassessed client remains configured. One
 record listing multiple clients is distinct from multiple records sharing
 a name. The report is a snapshot and does not lock the store for a later fix.
 
-If `audit --fix --min-trust` rejects a threshold, check each server's
-`checks.external` in the report. A scanner can return usable findings for
-one server and fail on another. In that case one score can reach 82 while
-another is capped at 62. Audit refuses the entire fix when the threshold
-exceeds even one assessed server's ceiling. Investigate missing coverage
-before retrying. In v0.54.10 the suggested threshold can itself be rejected.
+**An accepted threshold can select every npm server for removal.** Audit
+compares raw scores with `--min-trust`. Without external scanner credit,
+it accepts thresholds of 61 and 62 even though an npm listing tops out at
+60. With credit for every assessed server, it accepts 81 and 82 even
+though an npm listing tops out at 80. Review the candidate list before
+confirming and avoid `--yes` during review.
+
+If audit rejects the threshold, check each server's `checks.external` in
+the report. A scanner can succeed for one server and fail for another,
+which leaves the [model ceiling](CONTRACTS.md#audit-removal-threshold) at
+62 for the run. Investigate missing coverage before retrying. In v0.54.10
+the suggested threshold can itself be rejected.
 
 For GitHub code scanning, capture `mcpm audit --sarif > mcpm.sarif` and retain
 the exit code. Upload only a valid SARIF 2.1.0 report, including when risky
