@@ -141,6 +141,8 @@ describe("inspectForDriftSync — H4 tiered drift against a pin", () => {
     const result = inspectForDriftSync(msg, "srv", pins, state);
     expect(result.action).toBe("block");
     expect(result.findings[0]?.signature_id).toBe("schema-drift");
+    const actual = hashToolDefinition({ description: "d", schema: { type: "string" } });
+    expect(result.findings[0]?.remediation).toContain(`--tool read --new-hash ${actual}`);
   });
 });
 
@@ -162,10 +164,11 @@ describe("inspectForDriftSync — single-shot re-validation arm", () => {
     expect(result.action).toBe("block");
     expect(result.findings[0]?.remediation).toContain("annotations changed relative to the retained session baseline");
     expect(result.findings[0]?.remediation).not.toContain("since install");
+    expect(result.findings[0]?.remediation).not.toContain("--new-hash");
     expect(result.findings[0]?.remediation).not.toContain("accept-drift");
   });
 
-  test("when armed, an in-session schema change is NOT F3-blocked, but classified vs pin", () => {
+  test("an announced description change uses the retained session baseline", () => {
     // Pin description="old"; same-session first list seeds description="v1".
     const pins = pinnedFor("old");
     const state = freshState();
@@ -174,7 +177,7 @@ describe("inspectForDriftSync — single-shot re-validation arm", () => {
     // Arm re-validation (as a list_changed notification would).
     state.revalidationArmed = true;
     // A different description arrives → would normally F3-block; armed lets it
-    // through F3 and classifies against the pin (description-only → cosmetic warn).
+    // through F3 and compares with the retained v1 definition (cosmetic warn).
     const result = inspectForDriftSync(toolsListMsg("read", "v2-rebaselined"), "srv", pins, state);
     expect(result.findings.some((f) => f.signature_id === "schema-drift-in-session")).toBe(false);
     expect(result.action).toBe("warn");

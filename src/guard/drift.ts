@@ -239,7 +239,7 @@ function lookupPin(pins: PinsFile, serverName: string, toolName: string): PinEnt
  *  - cosmetic → `schema-drift-cosmetic`, severity high (→ warn). Non-blocking
  *    wording change; still requires `accept-drift` to silence. NOT auto-re-pinned.
  *  - security/coarse → `schema-drift`, severity critical (→ block). Carries which
- *    fields changed + the accept-drift / --new-hash remediation.
+ *    fields changed. Only a stored pin comparison supplies --new-hash.
  *
  * `cls.changedFields` is a fixed-vocabulary enum list (never attacker keys), so
  * naming it in the excerpt is safe. `safeServer` / `safeTool` are pre-sanitized.
@@ -688,10 +688,9 @@ export async function inspectHandshakeForDrift(
 }
 
 /**
- * Apply an accept-drift decision. Re-reads the server's current schema by
- * letting the next session re-pin: clears the pin entry so the first
- * subsequent tools/list captures fresh. Returns the new PinsFile (caller
- * persists). Use when the user is OK with whatever schema arrives next.
+ * Update existing tool pins to the supplied hash or remove them. Removal
+ * allows a later observation to establish a fresh baseline. No live schema
+ * is fetched here. The caller persists the result.
  */
 export function applyAcceptDrift(
   pins: PinsFile,
@@ -718,12 +717,12 @@ export function applyAcceptDrift(
 
   // SECURITY F5: require an explicit --new-hash. Otherwise we'd set
   // current_hash to null which creates an unbounded "accept anything next"
-  // window an attacker could race into. The user copies the hash from the
-  // block-message remediation string.
+  // window an attacker could race into.
   if (options.newHash === undefined || !HASH_REGEX.test(options.newHash)) {
     throw new Error(
       `accept-drift requires --new-hash <sha256:...> (or --remove to drop the pin). ` +
-        `Copy the hash from the block message remediation field.`,
+        "Review the tool definition. A stored pin comparison can supply the new hash. " +
+        "Retained session comparisons do not.",
     );
   }
 

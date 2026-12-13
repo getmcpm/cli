@@ -64,6 +64,15 @@ async function runArgv(argv: readonly string[]): Promise<void> {
   }
 }
 
+test("accept-drift help distinguishes stored pins from session comparisons", () => {
+  const program = new Command();
+  registerGuardCommand(program);
+  const accept = program.commands[0].commands.find(c => c.name() === "accept-drift");
+  const help = accept?.helpInformation().replace(/\s+/g, " ");
+  expect(help).toContain("stored pin");
+  expect(help).toContain("session comparisons");
+});
+
 test("reset-integrity help requires confirmation after review", () => {
   const program = new Command();
   registerGuardCommand(program);

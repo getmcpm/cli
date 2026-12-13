@@ -32,7 +32,9 @@ signature_overrides: # optional
 paused_until: 2026-05-17T18:00:00Z    # optional ISO 8601 — sessions started before this time stay paused until restarted
 ```
 
-Then **you must run `mcpm guard reset-integrity --policy --yes`**, because the integrity sidecar (`~/.mcpm/guard-policy.yaml.integrity`) still holds the SHA-256 of the previous content. The relay refuses to use the policy file if the sidecar mismatches — this detects edits that leave a stale sidecar. The sidecar is an unkeyed hash: a same-user process that can rewrite both files can bypass it.
+Review the edited file before running `mcpm guard reset-integrity --policy --yes`
+to record its new checksum. Restart affected servers to load the change.
+See [integrity sidecar](#integrity-sidecar) for when Guard checks the file.
 
 ## Field reference
 
@@ -95,14 +97,21 @@ In practice: muting one signature can't silently disable detection on a co-occur
 
 ## Integrity sidecar
 
-`~/.mcpm/guard-policy.yaml.integrity` holds the SHA-256 of `guard-policy.yaml` content. Any mismatch on read raises `PolicyIntegrityError`; the relay emits a `POLICY-INTEGRITY-ERROR` warning on stderr and falls back to shipped default actions for the rest of the session (not a per-message block); running `mcpm guard reset-integrity --policy --yes` after review re-trusts the file.
+`~/.mcpm/guard-policy.yaml.integrity` holds the SHA-256 checksum of the
+policy file. At relay startup, Guard handles these cases separately.
 
-The fallback discards stricter block promotions as well as permissive overrides,
-just like the invalid-policy fallback above.
+- A missing, empty or whitespace-only policy file loads the shipped defaults
+  without checking the sidecar or issuing an integrity warning.
+- For a nonblank policy, Guard checks the checksum if the sidecar exists.
+  Without a sidecar, Guard proceeds to YAML parsing and validation.
+- A checksum mismatch raises `PolicyIntegrityError`. The relay writes
+  `POLICY-INTEGRITY-ERROR` to stderr and uses the shipped defaults for
+  the session.
 
-This detects a content change that leaves the sidecar stale. It does not
-authenticate policy against a same-user attacker who can recompute both files;
-see the [guard threat model](GUARD.md).
+With the defaults, custom block promotions, mutes and pauses are inactive.
+If you expected overrides, check the policy file even when startup is quiet.
+The unkeyed checksum cannot authenticate changes by someone who can rewrite
+both files. See the [Guard threat model](GUARD.md).
 
 ## Concurrency
 
