@@ -2,10 +2,9 @@
  * `mcpm secrets` command handler.
  *
  * Manages encrypted credentials for MCP servers, stored AES-GCM-encrypted in
- * ~/.mcpm/secrets.enc.json (see store/keychain.ts). The encryption key is held
- * in the OS keychain (macOS Keychain / libsecret / Windows DPAPI), so a copied
- * store file cannot be decrypted off-machine; where no OS keychain is available
- * it falls back to a machine-derived key that guards casual inspection only
+ * ~/.mcpm/secrets.enc.json (see store/keychain.ts). Entries can use different
+ * keys. New values use the OS keychain when available, otherwise they use
+ * a machine-derived key that guards against casual inspection only
  * (security #15). Instead of writing API keys as plaintext into client config
  * files, a server's env can reference a stored secret via a
  * `mcpm:keychain:server/KEY` placeholder, which `mcpm guard run --inner`
@@ -73,11 +72,10 @@ export async function handleSecretsSet(
   deps.output(
     backend === "os-keychain"
       ? chalk.dim(
-          "  Encrypted with a key held in your OS keychain — a copied secrets.enc.json " +
-            "cannot be decrypted on another machine or account."
+          "  This value uses a key held in your OS keychain. Other entries may still use a machine-derived key."
         )
       : chalk.yellow(
-          "  No OS keychain available: encrypted with a machine-derived key that guards " +
+          "  This value uses a machine-derived key that guards " +
             "casual local inspection only, NOT file exfiltration. Treat ~/.mcpm as sensitive."
         )
   );
@@ -88,8 +86,7 @@ export async function handleSecretsMigrate(deps: SecretsDeps): Promise<void> {
   if (!usingKeychain) {
     deps.output(
       chalk.yellow(
-        "No OS keychain available on this system — nothing to migrate. Secrets remain " +
-          "protected by the machine-derived key (casual-inspection only)."
+        "OS keychain unavailable. Migration skipped. Stored entries were not inspected or changed."
       )
     );
     return;
@@ -245,6 +242,6 @@ export function registerSecretsCommand(program: Command): void {
 
   secrets
     .command("migrate")
-    .description("Re-encrypt existing secrets under your OS keychain (exfiltration-resistant)")
+    .description("Migrate readable machine-key entries to OS keychain encryption when available")
     .action(() => runWithDeps((deps) => handleSecretsMigrate(deps)));
 }

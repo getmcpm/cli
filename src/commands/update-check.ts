@@ -76,6 +76,11 @@ function comparePrereleases(a: string[], b: string[]): number {
   return a.length - b.length;
 }
 
+/** A prerelease change can have a known order but an unknown change label. */
+export function hasOpaqueVersion(installed: string, latest: string): boolean {
+  return !parsePublicationVersion(installed) || !parsePublicationVersion(latest);
+}
+
 /** Compare publication versions, which can differ from the package versions. */
 export function checkUpdate(installed: string, entry: ServerEntry): UpdateCheck {
   const status = assessServerStatus(entry);

@@ -125,9 +125,17 @@ export function registerGuardCommand(program: Command, disconnect?: AbortSignal)
     ) => {
       // Without --yes, show the proposed change and exit without modifying pins.
       if (opts.yes !== true) {
+        const { HASH_REGEX } = await import("../guard/pins.js");
+        if (!opts.remove && !HASH_REGEX.test(opts.newHash ?? "")) {
+          process.stdout.write(
+            "Provide --new-hash sha256:<digest> with 64 lowercase hex digits, or --remove to drop the pin. " +
+            "Keep the intended server and --tool scope. Preview again before confirming.\n",
+          );
+          process.exit(1);
+        }
         const target = opts.tool !== undefined ? `tool "${opts.tool}"` : "all tools";
         const verb = opts.remove === true ? "drop the pin entries for" : "re-pin";
-        const what = opts.remove === true ? "" : ` to ${opts.newHash ?? "(missing --new-hash)"}`;
+        const what = opts.remove === true ? "" : ` to ${opts.newHash}`;
         process.stdout.write(
           `About to ${verb} "${server}" ${target}${what}.\n` +
             `Re-run with --yes to confirm.\n`,

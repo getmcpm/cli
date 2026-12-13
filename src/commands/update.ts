@@ -1,5 +1,5 @@
 /**
- * `mcpm update` command — check for and apply available updates.
+ * `mcpm update` command — check for and apply publication version changes.
  *
  * Exports:
  * - handleUpdate() — pure handler with injectable deps for testing
@@ -27,7 +27,7 @@ import { resolveInstallEntry } from "./install.js";
 import { stdoutOutput } from "../utils/output.js";
 import { sanitizeForTerminal } from "../guard/sanitize.js";
 import { describeRegistryError } from "../registry/errors.js";
-import { checkUpdate, fetchUpdateEntries, type UpdateCheck } from "./update-check.js";
+import { checkUpdate, fetchUpdateEntries, hasOpaqueVersion, type UpdateCheck } from "./update-check.js";
 import { isWrapped, unwrapEntry, rewrapEntry, assertUnambiguousWrap, classifyWrap } from "../guard/wrap.js";
 
 // ---------------------------------------------------------------------------
@@ -281,13 +281,15 @@ export async function handleUpdate(
     return;
   }
 
-  // Show available updates (non-JSON mode)
+  // Distinct opaque labels remain eligible, even though their order is unknown.
+  const unordered = new Set(withUpdates.filter(r => hasOpaqueVersion(r.oldVersion, r.newVersion)));
   if (!isJson) {
-    output(chalk.bold("\nUpdates available:"));
+    output(chalk.bold("\nProposed publication changes:"));
     for (const r of withUpdates) {
       output(
         `  ${chalk.white(sanitizeForTerminal(r.name))}: ` +
-          `${chalk.yellow(sanitizeForTerminal(r.oldVersion))} → ${chalk.green(sanitizeForTerminal(r.newVersion))}`
+          `${chalk.yellow(sanitizeForTerminal(r.oldVersion))} → ${chalk.green(sanitizeForTerminal(r.newVersion))}` +
+          (unordered.has(r) ? " (ordering unknown)" : "")
       );
     }
   }
@@ -295,6 +297,7 @@ export async function handleUpdate(
   // Prompt for confirmation (unless --yes)
   if (options.yes !== true) {
     const confirmed = await confirm(
+      (unordered.size ? `${unordered.size} change(s) with ordering unknown. Verify the intended versions first. ` : "") +
       `Update ${withUpdates.length} server${withUpdates.length !== 1 ? "s" : ""}?`
     );
     if (!confirmed) {
@@ -471,7 +474,7 @@ export async function handleUpdate(
       `skipped and not updated: ` +
       `${unrelated.map(([, e]) => `${sanitizeForTerminal(e.name)} (${e.clientId})`).join(", ")}. ` +
       `Run \`mcpm doctor\` for details.`;
-    // #59: --json has no field for this and stdout must stay parseable, so the
+    // #59: --json has no field for this. Keep the notice off stdout, so the
     // notice goes to stderr — otherwise replacing read()'s stderr default
     // emitted it NOWHERE, leaving a malformed entry LESS visible than before
     // this PR. Same resolution list.ts uses for the same problem.
@@ -511,9 +514,9 @@ export async function handleUpdate(
 export function registerUpdateCommand(program: Command): void {
   program
     .command("update")
-    .description("Check for and apply available updates to servers in the mcpm store")
+    .description("Check for and apply publication version changes to servers in the mcpm store")
     .option("-y, --yes", "Skip confirmation prompt")
-    .option("--json", "Output raw JSON")
+    .option("--json", "output result as JSON. Interactive confirmation prompts use stdout before the JSON, even when declining.")
     .action(async (opts: { yes?: boolean; json?: boolean }) => {
       const { getInstalledServers, addInstalledServer, removeInstalledServer } =
         await import("../store/servers.js");

@@ -10,6 +10,9 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Clarify offline Guard limits, pin previews, interactive JSON prompts,
+  external scan scoring, per-entry secret storage, version ordering,
+  lock naming and network use during publication.
 - Show install assessment points without claiming publisher verification,
   clean tool definitions or an external scan pass. Clarify runtime lookup
   failures and the scope of the MCPTox fixture tests.

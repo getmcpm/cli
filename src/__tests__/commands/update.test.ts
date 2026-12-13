@@ -435,6 +435,21 @@ describe("handleUpdate — all up to date", () => {
     ]);
   });
 
+  it.each([false, true])("warns before confirming unordered labels (json=%s)", async json => {
+    const deps = makeDeps({
+      getInstalledServers: async () => [makeInstalledServer({ version: "release-z" })],
+      getServer: async name => makeServerEntry(name, "release-a"),
+      confirm: vi.fn().mockResolvedValue(false),
+    });
+    await handleUpdate({ json }, deps);
+    expect(deps.confirm).toHaveBeenCalledWith(expect.stringContaining("ordering unknown"));
+    if (!json) {
+      expect(deps.output).toHaveBeenCalledWith(expect.stringMatching(/release-z.*release-a.*ordering unknown/));
+      expect(deps.output).not.toHaveBeenCalledWith(expect.stringContaining("Updates available:"));
+    }
+    expect(deps.addInstalledServer).not.toHaveBeenCalled();
+  });
+
   it("offers only the upgrade when another server is ahead of the registry", async () => {
     const deps = makeDeps({
       getInstalledServers: async () => [

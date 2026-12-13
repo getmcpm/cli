@@ -115,6 +115,18 @@ describe("handleOutdated", () => {
     expect(text).toContain("io.github.a/srv");
   });
 
+  it.each([
+    ["release-z", "release-a", true],
+    ["1.0.0-alpha", "1.0.0-beta", false],
+  ] as const)("labels ordering for %s to %s", async (installed, latest, opaque) => {
+    getInstalledServers.mockResolvedValue([makeInstalled("io.github.a/srv", installed)]);
+    getServer.mockResolvedValue(makeEntry("io.github.a/srv", latest));
+    await run();
+    const text = output.join("\n");
+    expect(text.includes("ordering unknown")).toBe(opaque);
+    if (opaque) expect(text).not.toMatch(/Outdated servers|to apply updates/);
+  });
+
   it("does not offer an update for either record of a duplicate name", async () => {
     const name = "io.github.a/srv";
     getInstalledServers.mockResolvedValue([makeInstalled(name, "2.0.0"), makeInstalled(name, "1.0.0")]);
@@ -320,7 +332,7 @@ describe("handleOutdated — makes no claim about change since install", () => {
     // entered the outdated list on `|| r.trustRegression` despite versionChange
     // being "none".
     const text = await runReal(legacyRecord(100), makeEntry("io.github.a/srv", "1.0.0"));
-    expect(text).not.toContain("Outdated servers:");
+    expect(text).not.toContain("Publication version differences:");
   });
 
   it("--json keeps `latestLevel` raw and adds the display verdict beside it", async () => {

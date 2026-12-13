@@ -71,8 +71,9 @@ you to expect from upstreams:
 - **Pinned, reviewed CI.** All GitHub Actions are pinned to full commit SHAs;
   `.github/workflows/` changes require review via `CODEOWNERS`. Dependencies are
   installed from a frozen lockfile and tracked by Dependabot.
-- **No telemetry.** mcpm sends no usage data, install pings, or crash reports. It only
-  contacts the MCP registry and package registries to resolve the servers you ask it
-  to, and never phones home about mcpm itself.
+- **No telemetry.** mcpm sends no usage data, install pings or crash reports.
+  Assessment and resolution can contact MCP and package registries. Explicit
+  publication can also contact GitHub Actions to request an OIDC token.
+  Configured external scanners and launched servers can make their own network requests.
 - **Continuous scoring.** Project health is published via
   [OpenSSF Scorecard](https://github.com/getmcpm/cli/actions/workflows/scorecard.yml).

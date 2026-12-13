@@ -255,6 +255,31 @@ describe("CLI smoke — sanity", () => {
     });
   });
 
+  it.each(["install", "update"])("warns about interactive %s JSON output", command => {
+    withHome(home => {
+      const text = run([command, "--help"], home).stdout.replace(/\s+/g, " ");
+      expect(text).toContain("confirmation prompts use stdout");
+      expect(text).toContain(command === "install" ? "no JSON" : "before the JSON");
+    });
+  });
+
+  it("describes the lock suffix for non-YAML paths", () => {
+    withHome(home => {
+      expect(run(["verify", "--help"], home).stdout.replace(/\s+/g, " "))
+        .toContain("before .yaml or .yml, otherwise append -lock");
+    });
+  });
+
+  it.each([{ extra: [] }, { extra: ["--new-hash", "invalid"] }])("explains incomplete pin previews $extra", ({ extra }) => {
+    withHome(home => {
+      const r = run(["guard", "accept-drift", "demo", "--tool", "one", ...extra], home);
+      expect(r.code).toBe(1);
+      expect(r.out).toMatch(/--new-hash.*64 lowercase hex.*--remove/);
+      expect(r.out).not.toContain("Re-run with --yes");
+      expect(existsSync(path.join(home, ".mcpm/pins.json"))).toBe(false);
+    });
+  });
+
   it("distinguishes the unused publish check registry option from submission", () => {
     withHome((home) => {
       const check = run(["publish", "check", "--help"], home);

@@ -555,8 +555,8 @@ export async function handleInstall(
   // -------------------------------------------------------------------------
   // Step 3: Display trust score and confirm
   // -------------------------------------------------------------------------
-  // In --json mode suppress all human-readable output; only the final JSON
-  // is written to stdout.
+  // Suppress the formatted summary in JSON mode. Interactive confirmation
+  // still writes to stdout, and declining returns before the JSON result.
   const jsonMode = options.json === true;
 
   if (!jsonMode) {
@@ -914,10 +914,10 @@ export function registerInstallCommand(program: Command): void {
     .command("install <name>")
     .description("Install an MCP server from the registry")
     .option("-c, --client <id>", "install to a specific client only")
-    .option("-y, --yes", "skip all confirmation prompts")
+    .option("-y, --yes", "skip install confirmation (environment prompts may still run)")
     .option("-f, --force", "overwrite if server already installed")
     .option("--skip-health-check", "accepted for compatibility only (install does not run a health check)")
-    .option("--json", "output result as JSON")
+    .option("--json", "output result as JSON. Interactive confirmation prompts use stdout. Declining emits no JSON. Environment prompts may still run with --yes.")
     .option("--min-trust <n>", "require this trust score without a health check (unreachable thresholds are refused)", parseMinTrust)
     .option("--min-release-age <hours>", "abort install if the release is younger than this many hours OR its publish timestamp is missing/unparseable (fail-closed when set; also sets the scoring cooldown threshold; bypass with --allow-fresh)", parseMinReleaseAge)
     .option("--allow-fresh", "bypass the --min-release-age gate (including the missing-timestamp block)")

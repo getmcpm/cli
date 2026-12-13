@@ -143,6 +143,21 @@ describe("mcpm why", () => {
     expect(o).toMatch(/REGION/);
   });
 
+  it.each([
+    [false, [], "not scored"],
+    [true, [{ type: "scanner-error", severity: "low" }], "not scored"],
+    [true, [{ type: "secrets", severity: "critical" }], "0/20"],
+    [true, [], "20/20"],
+  ] as const)("distinguishes external credit (available=%s, findings=%j)", async (available, findings, expected) => {
+    const deps = makeDeps({
+      checkScannerAvailable: async () => available,
+      scanTier2: async () => findings.map(f => ({ ...f, source: "external", message: "fixture", location: "test" })),
+      computeTrustScore,
+    });
+    await handleWhy("srv", {}, deps);
+    expect(out(deps).split("\n").find(line => line.includes("External scan"))).toContain(expected);
+  });
+
   it("merges tier2 findings when an external scanner is available", async () => {
     const deps = makeDeps({
       checkScannerAvailable: vi.fn().mockResolvedValue(true),

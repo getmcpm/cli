@@ -88,7 +88,7 @@ export interface VerifyModel {
 
 export interface VerifyOpts {
   json?: boolean;
-  /** Path to mcpm.yaml; the lock inserts `-lock` before the extension (`mcpm.yml` -> `mcpm-lock.yml`). Default `mcpm.yaml`. */
+  /** Path to mcpm.yaml; insert `-lock` before a final .yaml or .yml (case-insensitive), otherwise append it. Default `mcpm.yaml`. */
   stackFile?: string;
 }
 
@@ -336,7 +336,7 @@ export function registerVerifyCommand(program: Command): void {
       "Verify mcpm-lock.yaml against npm's published record — integrity drift + Sigstore provenance regression (repo-only CI gate)"
     )
     .option("--json", "emit the versioned verify model as JSON (schemaVersion 1)")
-    .option("-f, --file <path>", "path to mcpm.yaml (the lock inserts -lock before the extension)")
+    .option("-f, --file <path>", "stack file path (insert -lock before .yaml or .yml, otherwise append -lock)")
     .action(async (opts: { json?: boolean; file?: string }) => {
       const code = await verifyHandler(
         {
