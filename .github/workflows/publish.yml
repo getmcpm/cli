@@ -38,16 +38,9 @@ jobs:
   # and separately that ci.yml's is admitted by engines.node — so the two lists cannot
   # drift apart, but a NEW major (27, when it ships) still has to be added by hand.
   #
-  # A separate JOB because neither inline shape works, not because it is faster. A step
-  # cannot carry `strategy.matrix`, so three majors inside `publish` would run SERIALLY;
-  # and matrixing the `publish` job itself would run `pnpm publish` three times, which is
-  # fatal rather than slow. Be honest about the cost: measured over the last four releases
-  # the old inline gate was 11-13s of a 62-80s publish job, so three serial legs would have
-  # been ~1.3x, not the "~3x" TODOS #47 quoted — that figure is scoped to the GATE, not the
-  # release. This shape instead adds a job bootstrap ahead of publish (~26-28s per leg, over
-  # half of it checkout/setup/install), taking the release critical path from ~75s to ~95s.
-  # ~20s buys two more majors of artifact coverage, and the legs stay parallel, so the next
-  # major is free.
+  # Test the packed CLI in parallel on the two Node majors in the matrix below.
+  # A step cannot carry a strategy matrix. Keeping the matrix on this separate
+  # job lets the publish job run just once after both checks succeed.
   #
   # `needs:` makes it fail-closed — a leg that fails stops `pnpm publish` from ever
   # running. What this does NOT prove is that the publish job's own `pnpm pack` produces
@@ -56,9 +49,10 @@ jobs:
   # lockfile, and every failure this gate catches is a property of the pack CONFIG, not of
   # one runner.
   #
-  # Reaches each major's LATEST minor, not the declared floor: `setup-node` with `24`
-  # resolves the newest 24.x, so an API added after 24.15.0 is still untested here. The
-  # dependency-floor half of that class is covered independently by engines-invariant.
+  # With check-latest left at its default (false), setup-node can reuse a
+  # cached version matching the requested major. Check the setup log for
+  # the exact version. Neither the latest minor nor the declared minimum
+  # is guaranteed. engines-invariant checks dependency range compatibility.
   dogfood:
     name: pre-publish dogfood · node ${{ matrix.node }}
     # Tag-push releases only. workflow_dispatch (registry-listing-only re-runs,
