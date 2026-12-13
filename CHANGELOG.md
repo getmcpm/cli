@@ -10,6 +10,8 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Explain what stack export omits, when a failed command can still replace
+  a lock or remove entries, and how npm snapshots and Guard files are stored.
 - Clarify which client and version `diff` compares, when `up --strict`
   plans removals and when `sync --check` can succeed without a comparison.
   Link the Guard pin file to its schema.

@@ -14,15 +14,31 @@ the server was added.
 
 ## Stacks and CI
 
-Declare your project's MCP servers in `mcpm.yaml`, lock versions with trust snapshots,
-and let every team member replicate the setup with one command.
+Use `mcpm export` to draft a stack from client configurations. Run
+`mcpm export --preflight` first and inspect the [coverage and duplicate
+report](CONTRACTS.md#export---preflight-schema-version-1). Resolve any
+omissions, unreadable sources or conflicts before exporting.
 
-```bash
-mcpm export > mcpm.yaml          # dump current setup
-mcpm lock                        # resolve versions + trust snapshot
-mcpm up                          # apply the stack and check for warnings
-mcpm diff                        # compare installed vs declared state
-```
+Even with `ready: true`, export keeps only the first readable definition
+for each name. It retains URLs, but writes `version: latest` for command
+entries and drops launcher commands and arguments. Environment keys become
+required declarations with inferred secret flags. Their values are omitted.
+Review URLs before sharing the file.
+
+In a directory without an existing `mcpm.yaml`, run `mcpm export > mcpm.yaml`.
+Check that the names resolve to the intended registry listings, choose
+versions, and review the environment declarations and policy. Account for
+any custom launch arguments separately. Run `mcpm lock` to resolve the
+versions and record trust snapshots.
+
+**Check the lock file even if `mcpm lock` fails.** When adding a new server
+to an existing lock, mcpm can write the replacement and then exit 1 while
+reporting provenance changes. Compare the file with the previous reviewed
+lock before retrying.
+
+After locking succeeds and you review the result, use `mcpm up` to apply
+the stack. Inspect the warnings and run `mcpm diff` to compare configured
+and declared state.
 
 Stack policy is optional. For registry entries, `mcpm up` applies
 `policy.minTrustScore` only when set. It compares the rounded percentage
@@ -111,7 +127,9 @@ name from removal, even under another profile. An empty selection or
 `--dry-run` skips removal planning entirely. Otherwise, mcpm considers
 readable entries absent from the whole stack for removal. Interactive runs
 ask before each removal unless you pass `--yes`. With `--ci`, mcpm refuses
-a removal unless you pass `--yes` and never prompts.
+a removal unless you pass `--yes` and never prompts. **A blocked or failed
+installation can still be followed by removals.** Review undeclared entries
+in every detected client before authorizing removals.
 
 Treat `mcpm diff` as a starting point for checking registry versions. It
 compares the first readable entry's package version or image tag with the
@@ -185,7 +203,7 @@ and review any warnings about unreadable entries.
 | `mcpm enable <name>` | Re-enable a previously disabled MCP server |
 | `mcpm import` | Track existing client entries. Review flagged configuration locally. The store-wide `mcpm audit` checks registry metadata and cannot reproduce the offline import scan. |
 | `mcpm alias` | Create short aliases for long MCP server names |
-| `mcpm export` | Export installed servers as an mcpm.yaml stack file. Use `--preflight` for a read-only JSON coverage report. |
+| `mcpm export` | Draft a stack without launcher arguments or environment values. Use `--preflight` for a read-only JSON coverage report. |
 | `mcpm lock` | Resolve versions and create mcpm-lock.yaml with trust snapshots (+ npm provenance identity, WARNs on drift) |
 | `mcpm up` | Apply the selected stack entries with trust checks. Review skips and client warnings. |
 | `mcpm verify` | Check applicable lock integrity, provenance and stack coverage without clients. Inspect coverage with `--json`. |
