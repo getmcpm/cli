@@ -439,11 +439,17 @@ that flag incorrectly read `true`.
 
 ### Audit removal threshold
 
-For `mcpm audit --fix --min-trust <n>`, the model ceiling is 82 if every
-assessed row received external scanner credit and 62 if any did not.
-Failed registry lookups are excluded. If no rows were assessed, this
-threshold check is skipped. A threshold above the model ceiling stops the
-whole fix with exit 2 before removal.
+For `mcpm audit --fix --min-trust <n>`, only rows scored by `--fix` count
+toward the model ceiling. Failed registry lookups are excluded. If no rows
+were scored, the threshold check is skipped. Otherwise the ceiling is 82
+if every scored row received external scanner credit and 62 if any did
+not. A threshold above that ceiling stops the whole fix with exit 2 before
+removal.
+
+A failed external scan leaves a row eligible for scoring without external
+credit. Even when `audit --report-json` shows `summary.assessed: 0` because
+all external scans failed, `--fix` can still score those rows and propose
+removals.
 
 The model assumes no findings. The npm launcher alone costs two points,
 so even an otherwise clean listing with one npm package can score at most

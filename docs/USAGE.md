@@ -190,7 +190,7 @@ a name. The report is a snapshot and does not lock the store for a later fix.
 **An accepted threshold can select every npm server for removal.** Audit
 compares raw scores with `--min-trust`. Without external scanner credit,
 it accepts thresholds of 61 and 62 even though an npm listing tops out at
-60. With credit for every assessed server, it accepts 81 and 82 even
+60. With credit for every row scored by `--fix`, it accepts 81 and 82 even
 though an npm listing tops out at 80. Review the candidate list before
 confirming and avoid `--yes` during review.
 
