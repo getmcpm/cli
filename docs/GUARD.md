@@ -510,7 +510,9 @@ its own enrollment, coverage and failure evidence.
 | `~/.mcpm/guard-events.jsonl` | Append-only event log | JSON-Lines |
 | `<client config>.guard-{enable,disable}.bak` | Best-effort pre-batch snapshot | Verify the file and its contents before restoring |
 
-All files are written `0o600`; the parent dir is `0o700`.
+On POSIX systems, Guard requests mode `0o600` for new files and `0o700`
+for new directories. Existing directories keep their permissions. Appending
+events also leaves an existing log's permissions unchanged.
 
 To review recorded blocks, for example:
 

@@ -1,11 +1,9 @@
 /**
  * Tests for src/server/tools.ts — MCP tool input schema hardening (security #31).
  *
- * The Zod layer is the declarative enforcement point: bounded strings, an enum
- * for `client`, and strict objects (unknown keys rejected, not silently dropped).
- * These schemas reach the MCP SDK via `.shape`, so each test also confirms the
- * per-field schemas — the part that actually propagates through `.shape` — stay
- * intact for SDK registration.
+ * Production registers whole strict schemas. These tests cover bounded
+ * strings, the client enum and rejection of unknown keys. The separate
+ * .shape example checks field constraints in a reconstructed object.
  */
 
 import { describe, it, expect } from "vitest";
@@ -134,11 +132,9 @@ describe("SearchInput / SetupInput / UpInput stay strict (security #31)", () => 
   });
 });
 
-describe(".shape stays usable for MCP SDK registration (security #31)", () => {
-  it("exposes per-field schemas that validate a real payload via z.object(shape)", () => {
-    // The SDK rebuilds z.object(InstallInput.shape); the bounded fields + client
-    // enum must survive that path (the strict() object setting does not, which is
-    // why the bounds live on the fields).
+describe("Field constraints in InstallInput.shape (security #31)", () => {
+  it("preserves the name bound and client enum when rebuilt as a plain object", () => {
+    // This reconstruction omits object-level strictness.
     const rebuilt = z.object(InstallInput.shape);
     expect(rebuilt.safeParse({ name: VALID_NAME, client: "cursor" }).success).toBe(true);
     expect(rebuilt.safeParse({ name: VALID_NAME, client: "emacs" }).success).toBe(false);

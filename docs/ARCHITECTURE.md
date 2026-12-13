@@ -160,7 +160,9 @@ older `disabled:true` entries need `mcpm disable` again to move them into parked
 storage. See [Cursor validation](CURSOR-CLIENT-VALIDATION.md) and
 [Gemini validation](GEMINI-CLIENT-VALIDATION.md) for measured scope and limits.
 
-All config writes use atomic file operations (write to `.tmp`, then `fs.rename`). Files are written with `mode: 0o600` and directories with `mode: 0o700` to restrict access.
+The base client adapter writes a temporary file and renames it into place.
+On POSIX systems it requests mode `0o600` for the new file and `0o700` when
+creating parent directories. Existing directories keep their permissions.
 
 ## Testing
 
