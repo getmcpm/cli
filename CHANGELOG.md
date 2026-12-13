@@ -10,6 +10,8 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Document the derived confinement scratch directory and the position
+  of wrapper arguments relative to the original command.
 - Clarify client detection before frozen checks and where to find server
   names behind the verification Action's package-level summary.
 - Report the release age used by `mcpm_up` and clarify offline import,
