@@ -48,9 +48,11 @@ Its `status` has three possible values.
   spawn failure, an integrity-sidecar mismatch, a truncated inspection), not
   an attack class.
 
-`mcpm audit --sarif` records the same reference as the taxonomy version in
-`runs[].taxonomies`. Only mapped scanner rules have a `relationships` entry
-of kind `subset`, meaning the rule covers part of its OWASP category.
+With an empty store, `mcpm audit --sarif` prints plain text and exits 0.
+For a nonempty store, the SARIF report records the same reference as the
+taxonomy version in `runs[].taxonomies`. Only mapped scanner rules have a
+`relationships` entry of kind `subset`, meaning the rule covers part of its
+OWASP category.
 Unmapped rules such as `scanner-error` omit the relationship. SARIF results
 refer to rules by `ruleId` and omit the Guard `owasp` object.
 
