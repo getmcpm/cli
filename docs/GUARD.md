@@ -284,10 +284,16 @@ Re-pin a tool's schema after a legitimate upgrade. Without `--yes`, the command
 previews the change and exits 1 without prompting. To apply it, supply
 **`--yes`** and one of the following options.
 
-- **`--new-hash sha256:...`** — review the change and copy the exact hash from the block-message remediation field. The required format is `sha256:` followed by 64 lowercase hexadecimal digits.
+- **`--new-hash sha256:...`** — use the reviewed definition's exact hash,
+  `sha256:` followed by 64 lowercase hexadecimal digits. When a finding
+  compares the tool with a stored pin, its remediation can include the new
+  hash. A comparison with the retained session baseline supplies no
+  replacement hash. Check the stored pin and review the definition before
+  proceeding. A shortened excerpt is insufficient.
 - **`--remove`** — drop the pin entirely.
 
-`--tool` scopes to one tool; otherwise applies to all tools on that server.
+Use `--tool` with the exact stored tool name to change one pin. Without
+it, the same hash or removal applies to all existing tool pins for the server.
 
 Drift can be measured against a stored pin or the retained session baseline.
 An unannounced change does not replace that baseline, even if a policy
@@ -362,10 +368,12 @@ An intentional copy or edit can leave a stale sidecar. Check the file and
 confirm that the change is expected before resetting a mismatched sidecar.
 This command does not reset the confinement store.
 
-A pins mismatch refuses relay startup. A policy mismatch warns and uses shipped
-default actions for the session, discarding stricter block promotions as well as
-mutes and pause state; see [policy fallback](POLICY.md#integrity-sidecar). These
-unkeyed hashes detect stale/corrupt content, not authenticity against a same-user
+A pins mismatch refuses relay startup. A missing, empty or whitespace-only
+policy file loads shipped defaults without a sidecar check or integrity
+warning. For a nonblank policy, a mismatch with an existing sidecar warns
+and loads those same defaults. Custom block promotions, mutes and pauses
+are inactive in both cases. See [policy fallback](POLICY.md#integrity-sidecar).
+These unkeyed hashes cannot authenticate changes by a same-user
 writer who can replace both files. Reset only after reviewing the change.
 
 ### `mcpm guard run --inner --server-name <name> -- <command> [args]`

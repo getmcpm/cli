@@ -10,6 +10,8 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Clarify when Guard warns about policy checksums and which drift
+  comparisons can supply a replacement tool hash.
 - Document the derived confinement scratch directory and the position
   of wrapper arguments relative to the original command.
 - Clarify client detection before frozen checks and where to find server

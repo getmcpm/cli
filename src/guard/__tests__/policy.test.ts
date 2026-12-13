@@ -175,6 +175,13 @@ describe("security review Step 7 — Zod validation + integrity sidecar", () => 
     expect(policy.signature_overrides).toBeUndefined();
   });
 
+  test.each(["", "  \n\t"])("blank policy uses defaults despite a stale sidecar (%j)", async raw => {
+    const { writeFileSync } = await import("node:fs");
+    await updatePolicy(p => setOverride(p, "sig-x", "block"));
+    writeFileSync(path.join(tmpHome, ".mcpm", "guard-policy.yaml"), raw);
+    await expect(readPolicy()).resolves.toEqual({});
+  });
+
   test("policy reads and updates reject integrity mismatches (security review F4)", async () => {
     const { PolicyIntegrityError } = await import("../policy.js");
     // First write a valid policy and let updatePolicy create the sidecar.

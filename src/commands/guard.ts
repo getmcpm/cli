@@ -116,7 +116,7 @@ export function registerGuardCommand(program: Command, disconnect?: AbortSignal)
     .command("accept-drift <server>")
     .description("Re-pin a server's tool schemas after a legitimate upgrade")
     .option("--tool <name>", "scope to a single tool (default: all tools on the server)")
-    .option("--new-hash <hash>", "exact sha256:... to pin (copy from block-message remediation)")
+    .option("--new-hash <hash>", "exact sha256:... for the reviewed tool. A stored pin comparison can supply it. Retained session comparisons do not.")
     .option("--remove", "delete the pin entry entirely instead of re-pinning")
     .option("--yes", "confirm the pin change (required to apply, no interactive prompt)")
     .action(async (

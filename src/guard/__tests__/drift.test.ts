@@ -369,7 +369,7 @@ describe("applyAcceptDrift", () => {
 
   test("without --new-hash or --remove: throws (security F5 — no unbounded re-pin window)", () => {
     const pins = emptyPinsFile();
-    expect(() => applyAcceptDrift(pins, "fs", {})).toThrow(/--new-hash/);
+    expect(() => applyAcceptDrift(pins, "fs", {})).toThrow(/--new-hash.*stored pin.*session comparisons/i);
   });
 
   test("invalid --new-hash format throws", () => {
