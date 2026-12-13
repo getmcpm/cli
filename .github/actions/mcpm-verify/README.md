@@ -33,7 +33,10 @@ appear under the same package. For exact server names, inspect
 
 When `noBaselines` is true, the failure applies to the lock as a whole.
 There is no per-server integrity list for this case. Inspect the npm
-entries in the lock to identify the affected servers.
+entries in the lock to identify the affected servers. Even an online
+`mcpm lock` can succeed without recording a baseline if npm metadata
+lacks a usable `dist.integrity`. Check the exact versions and review the
+resulting `npmIntegrity` snapshots before retrying verification.
 
 A stack containing only PyPI, OCI or URL entries can pass with zero npm
 checks. Read `unenforceable` in the JSON output. Older Action revisions,

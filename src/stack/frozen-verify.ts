@@ -140,9 +140,9 @@ export type FrozenBlock =
   | { name: string; reason: "missing-baseline" };
 
 export interface FrozenVerdict {
-  /** true iff nothing blocks and it is not the benign no-baselines refuse case. */
+  /** True when no blocks or lock-wide baseline gaps were found. */
   readonly ok: boolean;
-  /** benign refuse-to-run: the whole lock predates baselines / was locked offline. */
+  /** The lock contains npm entries but none has an integrity baseline. */
   readonly noBaselines: boolean;
   /** blocking servers, in stable order (drift → format → could-not-verify → missing-baseline). */
   readonly blocks: FrozenBlock[];
@@ -153,8 +153,8 @@ export interface FrozenVerdict {
 }
 
 /**
- * The pass/block decision. A lock where NO npm server has a baseline is benign
- * (`noBaselines`) — a refuse-to-run with instructions, NOT a per-server verdict.
+ * A lock with npm entries but no baseline fails as a whole (`noBaselines`).
+ * The absence of snapshots alone does not explain why they are missing.
  * When some servers DO have baselines, a missing one is a suspicious mixed gap → block.
  */
 export function frozenVerdict(c: IntegrityClassification): FrozenVerdict {

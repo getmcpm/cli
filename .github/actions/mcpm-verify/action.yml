@@ -54,7 +54,7 @@ runs:
             if (d.vacuous)
               L.push("", "✗ this lock contains no servers — this run verified nothing, and there is no `mcpm.yaml` alongside it to confirm that is intentional.");
             if (d.noBaselines)
-              L.push("", "✗ lock has no integrity baselines — run `mcpm lock` online once.");
+              L.push("", "✗ lock has no integrity baselines. Check npm metadata for `dist.integrity`. If you re-lock, review the resulting `npmIntegrity` snapshots before retrying.");
             if (blocked.length) {
               L.push("", "✗ integrity — " + blocked.length + " server(s) blocked:", "");
               for (const b of blocked) L.push("- `" + (b.identifier || b.name) + "` — " + b.reason);

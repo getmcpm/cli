@@ -10,6 +10,8 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Explain why a new lock can lack npm integrity baselines and when
+  verification can report missing server declarations.
 - Explain when a stack and lock conflict takes precedence over individual
   client URL checks in `mcpm diff`.
 - Clarify when Guard warns about policy checksums and which drift

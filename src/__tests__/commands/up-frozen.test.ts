@@ -208,16 +208,16 @@ describe("handleUp — F3 --frozen BLOCK tier", () => {
     expect(out(deps)).toMatch(/integrity format changed/i);
   });
 
-  it("lock-wide-no-baseline (pre-H11 lock) → distinct refuse-to-run, NOT a poison verdict", async () => {
+  it("reports a lock-wide gap without assuming an old or offline lock", async () => {
     const stackPath = await writeStackLock(["a", "b"], npmLock("a") + npmLock("b"));
     const fetchNpmIntegrity = vi.fn();
     const deps = makeDeps({ fetchNpmIntegrity });
 
     // The instruction lives in the thrown error (a refuse-to-run), not a per-server output line.
     await expect(handleUp({ stackFile: stackPath, frozen: true, profile: "dev", dryRun: true }, deps)).rejects.toThrow(
-      /no integrity baselines.*mcpm lock --file <same-stack-path>.*online once.*--profile.*--dry-run/i
+      /no integrity baselines.*incomplete npm metadata.*dist\.integrity.*mcpm lock --file <same-stack-path>.*npmIntegrity.*--profile.*--dry-run/i
     );
-    // It's a benign un-upgraded lock — never fetches and never emits a per-server "✗ FROZEN" verdict.
+    // No baseline to fetch against and no per-server verdict.
     expect(fetchNpmIntegrity).not.toHaveBeenCalled();
     expect(out(deps)).not.toMatch(/✗ FROZEN/);
   });
@@ -230,7 +230,7 @@ describe("handleUp — F3 --frozen BLOCK tier", () => {
 
     await expect(handleUp({ stackFile: stackPath, frozen: true }, deps)).rejects.toThrow(/failed verification/i);
     expect(out(deps)).toMatch(/no integrity baseline recorded for b/i);
-    expect(out(deps)).toMatch(/mcpm lock --file <same-stack-path>.*--profile.*--dry-run/);
+    expect(out(deps)).toMatch(/mcpm lock --file <same-stack-path>.*npmIntegrity.*--profile.*--dry-run/);
   });
 
   it("non-npm (pypi) server → coverage notice, NOT a block; clean npm install proceeds", async () => {
@@ -352,9 +352,9 @@ describe("handleUp — F8/B3 --frozen provenance gate", () => {
     expect(adapter.addServer).toHaveBeenCalledTimes(1);
   });
 
-  it("noBaselines lock carrying a verified provenance regression → BLOCKS (not the benign refuse)", async () => {
+  it("reports a verified provenance regression alongside a lock-wide integrity gap", async () => {
     // Integrity is lock-wide-empty (no baseline), but a sticky verified provenance
-    // baseline regressed — the block must NOT be hidden behind the benign refuse-to-run.
+    // baseline regressed. Both failures must be visible.
     const stackPath = await writeStackLock(["a"], verifiedProvNoIntegrityLock("a"));
     const deps = makeDeps({
       fetchNpmIntegrity: vi.fn().mockResolvedValue({ npmVersion: "1.0.0", integrity: SRI_OLD } as NpmIntegritySnapshot),
@@ -367,7 +367,7 @@ describe("handleUp — F8/B3 --frozen provenance gate", () => {
     expect(out(deps)).toMatch(/provenance for .* regressed/i);
     // The integrity-gap notice is still shown (parallel to `mcpm verify`), not hidden.
     expect(out(deps)).toMatch(/no integrity baselines/i);
-    // The benign "no integrity baselines" refuse must NOT be the thrown reason.
+    expect(out(deps)).toMatch(/dist\.integrity.*npmIntegrity/);
     expect(deps.getServer).not.toHaveBeenCalled();
   });
 });

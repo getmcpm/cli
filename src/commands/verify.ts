@@ -7,15 +7,13 @@
  * drift / unverifiable record / format mismatch / suspicious missing baseline → BLOCK
  * (exit 1). It does NOT detect clients, read `~/.mcpm`, or write anything.
  *
- * ONE verb: B3 later extends `mcpm verify` with Sigstore provenance. Integrity now,
- * provenance later — never two meanings.
- *
- * HONESTY BOUNDARY (inherited from F3): a block means npm's PUBLISHED RECORD diverged
- * from your lock — NOT that mcpm caught malicious bytes. npx/uvx fetch the artifact
- * independently at server launch.
+ * Integrity and provenance checks compare registry evidence against the lock.
+ * Missing evidence can fail verification without establishing record drift.
+ * Package managers fetch the artifact independently at server launch.
  */
 
 import type { LockFile, StackFile } from "../stack/schema.js";
+import { BASELINE_RECOVERY } from "./lock-guidance.js";
 import { lockPathFor } from "../stack/paths.js";
 import { assertLockedPackageConsistency } from "../registry/package-coordinate.js";
 import {
@@ -60,7 +58,7 @@ export interface VerifyModel {
   verified: number;
   /** npm servers that had a baseline to check. */
   checkedNpmCount: number;
-  /** the benign refuse-to-run: the whole lock predates baselines / was locked offline. */
+  /** The lock contains npm entries but none has an integrity baseline. */
   noBaselines: boolean;
   blocked: VerifyBlocked[];
   /** pypi/oci/url servers with no baseline mechanism — reported, never blocked. */
@@ -205,7 +203,7 @@ const REASON_PHRASE: Record<FrozenBlock["reason"], string> = {
   "could-not-verify":
     "could not verify npm's published record this run (offline, a yanked version, or no comparable dist.integrity) — re-run; if it persists, investigate before dropping the check",
   "missing-baseline":
-    "no integrity baseline recorded, though other servers in this lock have one — re-run `mcpm lock --file <same-stack-path>` online",
+    "no integrity baseline recorded, though other servers in this lock have one. " + BASELINE_RECOVERY,
 };
 
 const PROVENANCE_PHRASE: Record<ProvenanceBlock["reason"], string> = {
@@ -243,15 +241,10 @@ function renderVerifyText(model: VerifyModel, output: (text: string) => void): v
 
   // Integrity dimension (H11).
   if (model.noBaselines) {
-    // Lock-wide integrity gap — benign (predates baselines / offline lock), normally a
-    // refuse-to-run. But the sticky provenance carry-forward (lock.ts) can leave a
-    // crypto-`verified` baseline on a lock whose integrity fetch failed, so a
-    // provenance regression can coexist — print the benign note but DON'T stop before
-    // the provenance blocks below (hiding a real signer swap behind it).
-    output(
-      "  ✗ this lock has no integrity baselines (it predates them, or was last locked offline)."
-    );
-    output("    Run `mcpm lock --file <same-stack-path>` online once to record them, then repeat the original verification with the same options.");
+    // A retained provenance baseline can still fail independently.
+    output("  ✗ this lock has no integrity baselines for its npm entries.");
+    output("    " + BASELINE_RECOVERY);
+    output("    Repeat the original verification with the same options.");
     if (model.provenanceBlocked.length === 0) return;
   } else {
     if (model.unenforceable.length > 0) {

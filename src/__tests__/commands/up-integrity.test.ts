@@ -379,6 +379,7 @@ servers:
     // Exactly ONE absent-baseline line
     const absentMatches = (output.match(/integrity baseline missing/g) ?? []).length;
     expect(absentMatches).toBe(1);
+    expect(output).toMatch(/dist\.integrity.*npmIntegrity/);
     expect(output).toMatch(/2 npm server\(s\)/);
 
     // fetchNpmIntegrity must NOT have been called for absent-baseline servers

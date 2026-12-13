@@ -33,6 +33,7 @@ import type {
   Policy,
   NpmIntegritySnapshot,
 } from "../stack/schema.js";
+import { BASELINE_RECOVERY } from "./lock-guidance.js";
 import { lockPathFor } from "../stack/paths.js";
 import {
   parseStackFile,
@@ -862,8 +863,7 @@ async function runIntegrityPass(
   // Emit batch absent-baseline line (one total, not one per server).
   if (c.absentBaseline.length > 0) {
     deps.output(
-      `\nintegrity baseline missing for ${c.absentBaseline.length} npm server(s)` +
-        ` — re-run \`mcpm lock --file <same-stack-path>\` with network access to enable drift detection.`
+      `\nintegrity baseline missing for ${c.absentBaseline.length} npm server(s). ${BASELINE_RECOVERY}`
     );
   }
 }
@@ -877,8 +877,7 @@ const FROZEN_RETRY =
  * the H11 classifier; under --frozen the WARN buckets become hard blocks.
  *
  * Three absent-baseline cases are kept DISTINCT so the gate isn't a day-one footgun:
- *   - lock-wide (no npm server has a baseline) = an un-upgraded / offline-locked lock,
- *     benign → a single refuse-to-run with `mcpm lock` instructions (NOT a poison verdict).
+ *   - lock-wide (no npm server has a baseline) → a single refusal with recovery guidance.
  *   - mixed gap (some servers have baselines, one npm server doesn't) = a real,
  *     suspicious gap → BLOCK that server.
  *   - non-npm (pypi/oci) = no baseline mechanism exists → a coverage notice, never a
@@ -915,18 +914,11 @@ async function runFrozenPass(
     );
   }
 
-  // A lock where NO npm server has an integrity baseline is benign (pre-baseline or
-  // offline lock), not an attack — refuse with instructions. BUT the sticky
-  // provenance carry-forward (lock.ts) can leave a crypto-`verified` baseline on a
-  // lock whose integrity fetch failed at lock time, so a provenance regression can
-  // coexist with noBaselines — surface those blocks first rather than hide them
-  // behind the benign refuse-to-run.
+  // A retained provenance baseline can still fail independently. Keep any
+  // provenance failures visible alongside the lock-wide integrity gap.
+  const noBaselinesMessage = "this lock has no integrity baselines for its npm entries. " + BASELINE_RECOVERY;
   if (v.noBaselines && provBlocks.length === 0) {
-    throw new Error(
-      "--frozen: this lock has no integrity baselines (it predates them, or was last locked" +
-        " offline). After review, run `mcpm lock --file <same-stack-path>` online once to record them. " +
-        FROZEN_RETRY
-    );
+    throw new Error("--frozen: " + noBaselinesMessage + " " + FROZEN_RETRY);
   }
 
   if (v.ok && provBlocks.length === 0) return;
@@ -954,10 +946,10 @@ async function runFrozenPass(
           ` stop and investigate the missing evidence before installing.`
         );
       case "missing-baseline":
-        // Mixed-lock gap (the lock-wide case is the benign refuse-to-run above).
+        // Mixed-lock gap (the lock-wide case is reported separately).
         return (
           `✗ FROZEN: no integrity baseline recorded for ${b.name}, though other servers in this lock` +
-          ` have one. After review, run \`mcpm lock --file <same-stack-path>\` online to record it. ` + FROZEN_RETRY
+          ` have one. ${BASELINE_RECOVERY} ${FROZEN_RETRY}`
         );
       default: {
         // Compile-time exhaustiveness: a new FrozenBlock reason must add a case here,
@@ -973,12 +965,7 @@ async function runFrozenPass(
   // When the lock is integrity-noBaselines but a sticky verified provenance baseline
   // regressed, note the integrity gap (parallel to `mcpm verify`) so the provenance
   // block isn't mistaken for a full freeze.
-  const noticeMessages = v.noBaselines
-    ? [
-        "⚠ FROZEN: this lock has no integrity baselines (predates them / locked offline) — run" +
-          " `mcpm lock --file <same-stack-path>` online to record them.",
-      ]
-    : [];
+  const noticeMessages = v.noBaselines ? [`⚠ FROZEN: ${noBaselinesMessage}`] : [];
 
   const allMessages = [...noticeMessages, ...integrityMessages, ...provenanceMessages];
   deps.output(`\n${allMessages.join("\n")}`);

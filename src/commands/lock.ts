@@ -176,7 +176,9 @@ export async function handleLock(
     }
     throw new Error(
       `${errors.length} server(s) failed to resolve — lock not written (${lockPath} left unchanged).\n` +
-        `Fix the entries above and re-run \`mcpm lock --file <same-stack-path>\`. With the stack present, \`mcpm verify --file <same-stack-path>\` reports missing entries declared by the stack.`
+        "Fix the entries above and re-run `mcpm lock --file <same-stack-path>`. " +
+        "With a readable lock and stack, `mcpm verify --file <same-stack-path>` can report missing entries declared by the stack. " +
+        "Without a lock it reports the missing file first."
     );
   }
 
