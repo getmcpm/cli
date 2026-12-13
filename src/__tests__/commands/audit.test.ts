@@ -1002,8 +1002,8 @@ describe("handleAudit — --fix --min-trust above audit's achievable ceiling", (
   // credited server license a threshold in 63..82 that no uncredited server can
   // reach, and the raw candidate filter then deleted those uncredited servers
   // although their evidence was flawless. The reducer has to be `Math.min`: the
-  // whole run is refused when any scanned server cannot reach the threshold.
-  it("refuses when the threshold is unreachable for ANY server in a mixed-credit run", async () => {
+  // lowest model ceiling determines whether the run is refused.
+  it("refuses above the lower model ceiling in a mixed-credit run", async () => {
     const scores = [scored(75, 100), scored(60, 80)];
     let i = 0;
     const deps = makeDeps({
@@ -1033,7 +1033,7 @@ describe("handleAudit — --fix --min-trust above audit's achievable ceiling", (
       computeTrustScore: vi.fn().mockImplementation(() => scores[i++ % scores.length]),
     });
     const result = handleAudit({ fix: true, minTrust, yes: true }, deps);
-    await expect(result).rejects.toThrow(/above 62.*io\.github\.test\/b/);
+    await expect(result).rejects.toThrow(/above 62.*model ceiling.*io\.github\.test\/b/);
     await expect(result).rejects.toThrow(/external scanner can run.*scanner coverage/i);
     await expect(result).rejects.not.toThrow(/use --min-trust|or lower|audit does not execute servers/i);
     expect(deps.removeFromStore).not.toHaveBeenCalled();
@@ -1084,7 +1084,7 @@ describe("handleAudit — --fix --min-trust above audit's achievable ceiling", (
 // The ceiling must track the REAL scorer, not a replayed literal
 // ---------------------------------------------------------------------------
 
-describe("handleAudit — the advertised ceiling matches what a real scan can produce", () => {
+describe("handleAudit — model ceilings and actual npm scores", () => {
   // Post-merge review #9 and #10. `flawlessAuditScore` replays audit's scan-site
   // TrustScoreInput as a SECOND literal ~250 lines away, and every other test in this
   // file mocks `deps.computeTrustScore` while the guard calls the REAL scorer — so a
@@ -1093,8 +1093,8 @@ describe("handleAudit — the advertised ceiling matches what a real scan can pr
   // whole suite while it silently either refuses reachable thresholds or re-opens the
   // whole-stack delete.
   //
-  // These two tests are the only ones here that run the REAL scanTier1 and the REAL
-  // computeTrustScore end-to-end through the public handler. The achievable score is
+  // These tests run the real scanTier1 and computeTrustScore through the
+  // public handler. The achievable score is
   // OBSERVED through `--json` rather than recomputed locally, so the test cannot
   // mirror the drift it is meant to catch.
   async function realDeps(overrides: Partial<AuditDeps> = {}): Promise<AuditDeps> {
@@ -1133,7 +1133,27 @@ describe("handleAudit — the advertised ceiling matches what a real scan can pr
     expect(findings).toHaveLength(1);
   });
 
-  it("never refuses a threshold that a real server actually reaches", async () => {
+  it.each([
+    { credited: false, ceiling: 62 },
+    { credited: true, ceiling: 82 },
+  ])("can propose every npm entry at the model ceiling of $ceiling", async ({ credited, ceiling }) => {
+    const deps = await realDeps({
+      getInstalledServers: async () => ["a", "b"].map(id => makeInstalledServer({ name: `io.github.test/${id}` })),
+      getServer: async name => makeServerEntry(name),
+      checkScannerAvailable: async () => credited,
+      confirm: vi.fn().mockResolvedValue(false),
+    });
+    await handleAudit({ fix: true, minTrust: ceiling }, deps);
+    expect(deps.confirm).toHaveBeenCalledWith("Remove 2 servers?");
+    await expect(handleAudit({ fix: true, minTrust: ceiling + 1 }, deps)).rejects.toThrow(
+      /model ceiling.*every npm server/i
+    );
+    expect(deps.confirm).toHaveBeenCalledTimes(1);
+    expect(deps.removeFromStore).not.toHaveBeenCalled();
+    expect(deps.getAdapter).not.toHaveBeenCalled();
+  });
+
+  it("accepts the observed npm score as the threshold in a single-server audit", async () => {
     // Mutation caught: lowering flawlessAuditScore below what a real scan produces —
     // the direction that silently re-opens whole-stack removal.
     const { score } = await observedFlawless();

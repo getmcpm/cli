@@ -17,7 +17,7 @@ notes before treating exit `0` as proof that an operation completed.
 | `mcpm verify` | applicable integrity, provenance and coverage checks passed | `1` | Requires a lock but no installed clients. A run can pass without checking any npm packages. Inspect `verified`, `checkedProvenanceCount` and `unenforceable` in `--json` output. |
 | `mcpm up --ci` | same as `up`, without prompts | `1` | Partial writes and skips remain possible. Detected shadow collisions also fail the run when shadow checking is enabled. |
 | `mcpm sync --check` | no drift or unreadable input detected, including when zero or one client leaves nothing to compare | **`2`** on drift/conflict, on an entry that failed shape validation, or on a config that could not be read at all; `1` on error | **`2` is the drift signal** — the value CI consumes. `--json` emits the drift model. Since 0.37.0 (`#59`), `2` also covers "could not verify": previously an unreadable entry or config exited `0`, reporting in-sync over input never compared |
-| `mcpm audit` | no remaining risky rows or reported removal failures after any fix (see [duplicate names](#audit-removal-by-name)) | `1` for remaining **risky** rows, including lookup errors, or reported removal failures; **`2`** when the invocation cannot be satisfied | advisory findings (e.g. a delisted/deprecated server) lower the score but do not by themselves flip the exit. `2` is scoped to four invocations mcpm refuses outright: `--min-trust` above the highest score audit could produce for *every* scanned server, `--fix --json` without `--yes`, `--min-trust` without `--fix`, and `--sarif` with `--fix`. It is **not** a general "usage errors exit 2" promise — Commander's own argument-parse failures (e.g. `--min-trust 150`) still exit `1` |
+| `mcpm audit` | no remaining risky rows or reported removal failures after any fix (see [duplicate names](#audit-removal-by-name)) | `1` for remaining **risky** rows, including lookup errors, or reported removal failures; **`2`** when the invocation cannot be satisfied | advisory findings (e.g. a delisted/deprecated server) lower the score but do not by themselves flip the exit. `2` is scoped to four invocations mcpm refuses outright: `--min-trust` above the [audit model ceiling](#audit-removal-threshold), `--fix --json` without `--yes`, `--min-trust` without `--fix`, and `--sarif` with `--fix`. It is **not** a general "usage errors exit 2" promise — Commander's own argument-parse failures (e.g. `--min-trust 150`) still exit `1` |
 | `mcpm audit --report-json` | selected assessment complete with no risky scores, including empty inventory | `1` for incomplete assessment or existing risky score; `2` for incompatible report flags | Schema-version-1 coverage evidence; no host/installed-byte/health safety verdict. Existing audit formats remain unchanged; [report contract](AUDIT-REPORT.md) |
 | `mcpm scope <project-root>` | fixed candidates inventoried (present or absent) | `1` for an invalid root or incomplete fixed inventory | read-only Claude Code by default; explicit `--client vscode` selects VS Code/Copilot and `--client codex` selects the fixed Codex TOML inventory. `--json` emits a version-1 client-discriminated source/metadata/coverage model, not a health/activation gate. Unsupported profile/host coverage remains unknown even on exit `0`; see [scope contract](PROJECT-SCOPE.md) |
 | `mcpm review-artifacts <before.tar> <after.tar> --profile <profile>` | bounded byte inventory and supported declaration coverage complete | `1` for incomplete/unsupported input or declaration coverage | advisory version-1 receipt, never an update approval/safety/activation gate; [archive/profile contract](ARTIFACT-REVIEW.md) |
@@ -436,6 +436,27 @@ lookup retains the compatibility values `score: 0`, `level: "risky"` and
 `findings: []` without an assessment. On main after v0.54.10 these rows
 report `healthCheckRun: false`. In v0.54.10 the placeholder score can make
 that flag incorrectly read `true`.
+
+### Audit removal threshold
+
+For `mcpm audit --fix --min-trust <n>`, only rows scored by `--fix` count
+toward the model ceiling. Failed registry lookups are excluded. If no rows
+were scored, the threshold check is skipped. Otherwise the ceiling is 82
+if every scored row received external scanner credit and 62 if any did
+not. A threshold above that ceiling stops the whole fix with exit 2 before
+removal.
+
+A failed external scan leaves a row eligible for scoring without external
+credit. Even when `audit --report-json` shows `summary.assessed: 0` because
+all external scans failed, `--fix` can still score those rows and propose
+removals.
+
+The model assumes no findings. The npm launcher alone costs two points,
+so even an otherwise clean listing with one npm package can score at most
+60 without external credit or 80 with it. An accepted threshold can select
+**every npm server for removal**. Selection uses raw scores strictly below
+the threshold, including any external credit. Review candidates before
+confirming. `--yes` skips confirmation.
 
 ### Audit removal by name
 

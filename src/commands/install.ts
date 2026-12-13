@@ -467,12 +467,9 @@ export async function handleInstall(
           )
         );
       }
-      // Recommend the score this server ACTUALLY reached, never the model ceiling.
-      // `audit`'s sibling guard recommends `bestObserved` for the same reason and states
-      // it outright: a threshold above what was observed refuses servers "for what audit
-      // cannot measure rather than for their evidence". Recommending 62 would also be
-      // unreachable for any npm server, which caps at 60 on the `npx -y` launcher class —
-      // sending the user straight into a second refusal.
+      // Use this listing's observed score for the single-server install.
+      // The model omits the npm launcher deduction. Audit can cover multiple
+      // servers with different scanner credit and suggests no threshold.
       //
       // Scope the claim to this invocation. If an external scanner answered `--version`
       // but errored on THIS server, the scorer treats it as absent and the ceiling is the

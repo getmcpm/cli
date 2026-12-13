@@ -10,6 +10,8 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Distinguish the audit threshold check from actual npm scores. Warn
+  that an accepted threshold can select every npm server for removal.
 - Explain why `audit --fix` can refuse a threshold when scanner coverage
   varies by server. Remove the misleading numeric retry suggestion and
   clarify that a configured scanner can run during `--report-json`.

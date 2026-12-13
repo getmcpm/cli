@@ -61,17 +61,14 @@ const DEFAULT_FIX_THRESHOLD = 50;
 export class AuditUsageError extends Error {}
 
 /**
- * The residual `maxAchievableBeforeHealthCheck` does not carry, because it is specific to
- * what audit measures: a server that is not a verified publisher, or was published within
- * 30 days, tops out lower still (58 / 59 respectively — the publisher bonus is 4 points
- * and the release-age bonus 3, so the pair reads in the order the clauses are written).
- * That is the registryMeta bucket doing its job — evidence, not a measurement gap — so it
- * is not laundered into an exemption.
+ * The model assumes no findings, full available registry credit and no
+ * health check. Actual scores can be lower even for a routine launch:
+ * the npm launcher finding costs two points per npm package.
  */
 const flawlessAuditScore = maxAchievableBeforeHealthCheck;
 
 /**
- * The best score the servers in THIS run could actually have reached.
+ * The lowest model ceiling based on external scanner credit in this run.
  *
  * Keyed on what the run actually CREDITED, never on `checkScannerAvailable()`. Those
  * are different predicates and the gap is exploitable: availability is a bare
@@ -96,8 +93,8 @@ const flawlessAuditScore = maxAchievableBeforeHealthCheck;
  * them: `computeTrustScore` treats a scanner-error as the scanner being ABSENT, which
  * is a statement about the user's scanner, not about the server.
  *
- * Refuse the whole run if even one scanned server cannot reach the threshold
- * with the checks credited to it. Skipping only the uncredited servers would
+ * Refuse the whole run if the threshold exceeds any scanned row’s model
+ * ceiling. Skipping only the uncredited servers would
  * spare whichever server most recently broke the user's scanner.
  */
 function minAchievableAuditScore(scored: readonly TrustScore[]): number {
@@ -388,18 +385,19 @@ export async function handleAudit(
         // The best observed score can exceed the shared ceiling. Neither
         // number establishes an appropriate removal threshold.
         throw new AuditUsageError(
-          `--min-trust ${options.minTrust} is above ${ceiling}, the lowest score ceiling among the assessed servers. ` +
+          `--min-trust ${options.minTrust} is above ${ceiling}, the model ceiling based on external scanner credit for this audit. ` +
             `Audit refused --fix before removing any servers. ` +
             (mixed
               ? `The external scanner was not credited for ${uncredited.length} of ${scanned.length} servers ` +
                 // Not `.map(sanitizeForTerminal)`: its second parameter is a length
                 // cap, and map would pass the array index into it — truncating the
                 // first name to zero characters.
-                `(${uncredited.map((n) => sanitizeForTerminal(n)).join(", ")}), which caps them at ${ceiling}. ` +
+                `(${uncredited.map((n) => sanitizeForTerminal(n)).join(", ")}), so their model ceiling is ${ceiling}. ` +
                 `A scanner that answers \`--version\` but cannot scan a server still counts as absent. `
               : "") +
             `Built-in audit skips health checks (15/30) and download counts (registry metadata up to 7/10). ` +
             `A configured external scanner can run and may launch servers. ` +
+            `The model excludes package deductions. An accepted threshold can still select every npm server for removal. ` +
             `Review scanner coverage and each server's findings before retrying --fix.`
         );
       }
@@ -566,7 +564,7 @@ export function registerAuditCommand(program: Command): void {
     .option("--report-json", "Report versioned store coverage without applying fixes. A scanner configured via MCPM_EXTERNAL_SCANNER can run and may launch servers.")
     .option("--sarif", "Output SARIF 2.1.0 for a nonempty store (report only, plain text if empty)")
     .option("--fix", "Remove servers below the trust threshold. Do not use with duplicate store names.")
-    .option("--min-trust <n>", "threshold used by --fix (default 50)", parseMinTrust)
+    .option("--min-trust <n>", "Raw score threshold for --fix (default 50). An accepted threshold can select every server for removal.", parseMinTrust)
     .option("-y, --yes", "skip confirmation prompts")
     .action(async (opts: AuditOptions) => {
       const { getInstalledServers } = await import("../store/servers.js");
