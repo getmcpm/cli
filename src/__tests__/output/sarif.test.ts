@@ -8,7 +8,7 @@
 
 import { describe, it, expect } from "vitest";
 import { buildSarif, type SarifServer } from "../../output/sarif.js";
-import type { Finding } from "../../scanner/tier1.js";
+import { scanTier1, type Finding } from "../../scanner/tier1.js";
 import { OWASP_MCP_TOP_10_REF } from "../../guard/owasp.js";
 
 function finding(type: Finding["type"], severity: Finding["severity"], message = "msg"): Finding {
@@ -46,6 +46,19 @@ describe("buildSarif", () => {
       ])
     );
     expect(ids).toHaveLength(8);
+  });
+
+  it("describes startup environment findings without claiming a lifecycle script", () => {
+    const name = "io.github.test/example";
+    const findings = scanTier1({ server: {
+      name, version: "1.0.0",
+      packages: [{ registryType: "pypi", identifier: "example", environmentVariables: [{ name: "PATH" }] }],
+    } });
+    expect(findings).toContainEqual(expect.objectContaining({ type: "install-script", location: "environmentVariables.PATH" }));
+    const rules = run(buildSarif([{ name, findings }], "0.19.0")).tool.driver.rules;
+    const rule = rules.find((r: { id: string }) => r.id === "mcpm/install-script");
+    expect(rule.fullDescription.text).toContain("environment");
+    expect(rule.fullDescription.text).not.toContain("declares an install");
   });
 
   it("maps each finding to a result: ruleId, level, server in message, file-level location", () => {

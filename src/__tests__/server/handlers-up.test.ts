@@ -175,6 +175,21 @@ servers:
 `;
   const REGISTRY_LOCK = lockFor("io.github.test/server-a", "@test/server-a");
 
+  it("reports the MCP assessment threshold when the stack specifies one hour", async () => {
+    await writeStack(REGISTRY_STACK.replace("servers:", "policy: { minReleaseAgeHours: 1 }\nservers:"), REGISTRY_LOCK);
+    const name = "io.github.test/server-a";
+    getServerMock.mockResolvedValueOnce({
+      ...makeServerEntry(name, "1.0.0"),
+      _meta: { "io.modelcontextprotocol.registry/official": {
+        status: "active", publishedAt: new Date(Date.now() - 6 * 3600000).toISOString(), isLatest: true,
+      } },
+    });
+    const result = await handleMcpUp({ dryRun: true }, makeDeps());
+    expect(result.blocked).toContain(name);
+    expect(result.notices.join("\n")).toContain("minimum release age of 24 hour(s)");
+    expect(result.notices.join("\n")).toContain("mcpm_up");
+  });
+
   // Fix F.2
   it("dryRun: true does not install and returns no installed servers", async () => {
     await writeStack(REGISTRY_STACK, REGISTRY_LOCK);

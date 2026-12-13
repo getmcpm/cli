@@ -600,7 +600,7 @@ describe("detectInstallScriptShape", () => {
     expect(findings).toHaveLength(1);
     expect(findings[0].severity).toBe("low");
     expect(findings[0].type).toBe("install-script");
-    expect(findings[0].message.startsWith("This launcher runs install scripts:")).toBe(true);
+    expect(findings[0].message).toContain("may run npm lifecycle scripts");
     expect(findings[0].message).toContain('"@acme/server"');
     expect(findings[0].location).toBe("package: @acme/server");
   });

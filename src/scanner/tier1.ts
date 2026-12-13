@@ -31,7 +31,7 @@ export interface Finding {
     | "exfil-args"
     | "scanner-error"
     | "release-cooldown" // NEW — emitted only by assessReleaseAge (needs a clock; never by scanTier1)
-    | "install-script" // NEW — emitted by scanTier1 via detectInstallScriptShape (deterministic)
+    | "install-script" // Launcher, runtime argument or startup environment finding
     | "registry-status"; // NEW — emitted by scanTier1 when the registry marks the server deprecated/deleted
   message: string;
   location: string;
@@ -139,7 +139,7 @@ export function scanTier1(entry: ServerEntry): Finding[] {
     allFindings.push(...detectInstallScriptShape(pkg));
   }
 
-  // --- 3. Typosquatting check on package name ---
+  // --- 3. Typosquatting check on the MCP server name ---
   allFindings.push(...detectTyposquatting(server.name, KNOWN_POPULAR_SERVERS));
 
   // --- 4. Registry lifecycle status (E9a): surface a deprecated/deleted

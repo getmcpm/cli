@@ -59,15 +59,15 @@ export interface PolicyCheckInput {
   readonly lockedSnapshot: TrustSnapshot | undefined;
   readonly policy: Policy | undefined;
   /**
-   * Precomputed by assessReleaseAge — the caller MUST compute it with
-   * minAgeHours = policy.minReleaseAgeHours when set, so the gate and the
-   * assessment use the same threshold. Keeps policy.ts pure and clock-free.
+   * The caller supplies the assessment and its effective threshold for
+   * diagnostics. mcpm_up uses the default even with a custom stack setting.
    * `status` is an inlined structural copy of ReleaseAgeStatus (stack/ inlines
    * scanner/ SHAPES rather than importing them — same local-shape pattern as
    * ArgSchema; the one import from scanner/ is the numeric EXTERNAL_SCAN_MAX weight
    * above, which exists precisely so a bucket value is not duplicated).
    */
   readonly releaseAge?: {
+    readonly minAgeHours?: number;
     readonly ageHours: number | null;
     readonly status: "aged" | "fresh" | "future" | "unparseable" | "absent";
     readonly blocksArmedGate: boolean;
@@ -224,14 +224,17 @@ export function checkTrustPolicy(input: PolicyCheckInput): PolicyResult {
     policy.minReleaseAgeHours !== undefined &&
     input.releaseAge?.blocksArmedGate === true
   ) {
-    const { ageHours, status } = input.releaseAge;
+    const { ageHours, status, minAgeHours = policy.minReleaseAgeHours } = input.releaseAge;
+    const minimum = `minimum release age of ${minAgeHours} hour(s)` +
+      (minAgeHours === policy.minReleaseAgeHours
+        ? " required by policy"
+        : ` used by mcpm_up (stack setting: ${policy.minReleaseAgeHours} hour(s))`);
     if (status === "future") {
       return {
         pass: false,
         reason:
           `"${serverName}" has a publish timestamp in the future; treated as ` +
-          `within the minimum release age of ${policy.minReleaseAgeHours} hour(s) ` +
-          `required by policy.`,
+          `within the ${minimum}.`,
       };
     }
     if (ageHours === null) {
@@ -240,19 +243,17 @@ export function checkTrustPolicy(input: PolicyCheckInput): PolicyResult {
         reason:
           `"${serverName}" release is of unverifiable age (publish timestamp ` +
           `${status === "absent" ? "missing from registry metadata" : "could not be parsed"}), ` +
-          `and the policy requires a minimum release age of ${policy.minReleaseAgeHours} hour(s).`,
+          `so it cannot meet the ${minimum}.`,
       };
     }
     return {
       pass: false,
       reason:
-        `"${serverName}" release is ${ageHours} hour(s) old, below the minimum ` +
-        `release age of ${policy.minReleaseAgeHours} hour(s) required by policy.`,
+        `"${serverName}" release is ${ageHours} hour(s) old, below the ${minimum}.`,
     };
   }
 
-  // Check install-script launchers (blunt by design: blocks every launcher
-  // class that runs scripts, the pnpm strictDepBuilds analog).
+  // The gate applies to the entire finding category, including startup settings.
   if (
     policy.blockInstallScripts === true &&
     input.hasInstallScriptFindings === true
@@ -260,8 +261,8 @@ export function checkTrustPolicy(input: PolicyCheckInput): PolicyResult {
     return {
       pass: false,
       reason:
-        `"${serverName}" resolves to a launcher that runs install scripts, ` +
-        `and the policy blocks install scripts.`,
+        `Stack policy blocks install-script findings for "${serverName}". ` +
+        "Review the launcher, runtime arguments and startup environment declarations.",
     };
   }
 

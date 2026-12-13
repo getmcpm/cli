@@ -821,7 +821,7 @@ describe("checkTrustPolicy", () => {
     expect(blocked.pass).toBe(false);
     if (!blocked.pass) {
       expect(blocked.reason).toContain(
-        "resolves to a launcher that runs install scripts"
+        "policy blocks install-script findings"
       );
     }
 

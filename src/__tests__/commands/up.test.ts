@@ -1013,6 +1013,23 @@ servers:
     expect(absentFindings.some((f) => f.type === "release-cooldown")).toBe(false);
   });
 
+  it.each([undefined, "invalid", "2026-06-11T00:00:00Z"])(
+    "reports the effective MCP threshold for timestamp %s", async publishedAt => {
+      const stackFile = await writeStackAndLock(agePolicyStack(72), basicLock);
+      const deps = makeAgeDeps(publishedAt);
+      await expect(handleUp({ stackFile, minTrustFloor: 25 }, deps)).rejects.toThrow(/could not be installed/);
+      expect(joinedOutput(deps)).toContain("minimum release age of 24 hour(s)");
+      expect(joinedOutput(deps)).toContain("mcpm_up");
+    },
+  );
+
+  it("uses the 24-hour MCP assessment even when the configured minimum is longer", async () => {
+    const stackFile = await writeStackAndLock(agePolicyStack(72), basicLock);
+    const deps = makeAgeDeps(new Date(NOW - 48 * HOUR_MS).toISOString());
+    await handleUp({ stackFile, minTrustFloor: 25, dryRun: true }, deps);
+    expect(findingsPassedToScore(deps).some(f => f.type === "release-cooldown")).toBe(false);
+  });
+
   it("threads policy.minReleaseAgeHours as the assessment threshold", async () => {
     // 48h-old release: aged under the 24h default, fresh under a 72h policy.
     const stackPath = await writeStackAndLock(agePolicyStack(72), basicLock);
@@ -1021,7 +1038,8 @@ servers:
     await expect(handleUp({ stackFile: stackPath }, deps)).rejects.toThrow(
       /could not be installed/
     );
-    expect(joinedOutput(deps)).toContain("minimum release age");
+    expect(joinedOutput(deps)).toContain("minimum release age of 72 hour(s)");
+    expect(joinedOutput(deps)).not.toContain("mcpm_up");
   });
 
   it("blocks launchers with install-script findings when blockInstallScripts is set", async () => {
@@ -1037,7 +1055,7 @@ servers:
       severity: "low" as const,
       type: "install-script" as const,
       message:
-        'This launcher runs install scripts: "@test/server-a" is launched via "npx -y", which executes npm lifecycle scripts on first run',
+        '"@test/server-a" may run npm lifecycle scripts when installed by "npx -y"',
       location: "package: @test/server-a",
     };
 
@@ -1049,7 +1067,7 @@ servers:
       /could not be installed/
     );
     expect(joinedOutput(blockedDeps)).toContain(
-      "resolves to a launcher that runs install scripts"
+      "policy blocks install-script findings"
     );
 
     // Without the policy flag the same finding does not block.
@@ -1104,7 +1122,7 @@ servers:
           severity: "low",
           type: "install-script",
           message:
-            'This launcher runs install scripts: "@test/server-a" is launched via "npx -y", which executes npm lifecycle scripts on first run',
+            '"@test/server-a" may run npm lifecycle scripts when installed by "npx -y"',
           location: "package: @test/server-a",
         },
       ]),

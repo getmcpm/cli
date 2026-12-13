@@ -10,6 +10,9 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Report the release age used by `mcpm_up` and clarify offline import,
+  startup and server-name checks. The revised npm launcher and typosquatting
+  messages change the corresponding message-based SARIF fingerprints.
 - Explain how partial updates affect the shared store, which client supplies
   each import preview and scan, and which fields sync and Doctor compare.
   Count only new names in import confirmations.

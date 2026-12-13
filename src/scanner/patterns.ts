@@ -219,17 +219,14 @@ function levenshtein(a: string, b: string): number {
 }
 
 /**
- * Detect typosquatting by comparing a package name against known popular names.
+ * Detect typosquatting by comparing the MCP server name against known server names.
  * Flags names with Levenshtein distance <= 2 that are NOT an exact match.
  * Returns a new Finding[] (never mutates input).
  */
 export function detectTyposquatting(name: string, knownNames: readonly string[]): Finding[] {
   if (!name || knownNames.length === 0) return [];
 
-  // The package namespace is case-insensitive, so compare case-folded. Otherwise
-  // a case-mixed typosquat (e.g. "Servers-Github") inflates the edit distance and
-  // evades detection, and a pure-casing difference would register as a spurious
-  // edit. Original casing is preserved in the finding message.
+  // Compare case-insensitively, preserving original casing in the message.
   const nameLower = name.toLowerCase();
 
   const findings: Finding[] = [];
@@ -244,11 +241,11 @@ export function detectTyposquatting(name: string, knownNames: readonly string[])
         makeFinding(
           "high",
           "typosquatting",
-          `Package name "${name}" is suspiciously similar to known server "${known}" (edit distance: ${distance})`,
-          "package name",
+          `Server name "${name}" is suspiciously similar to known server "${known}" (edit distance: ${distance})`,
+          "server name",
         ),
       );
-      // Report at most one match (the closest similarity is enough)
+      // Report the first match in list order.
       break;
     }
   }
@@ -365,9 +362,8 @@ export interface PackageShapeInput {
  * no-source-scan decision).
  *
  * - registryType "npm" → ONE low "install-script" finding per package
- *   (npm-gated: only `npx -y` auto-runs lifecycle scripts on first run; uvx
- *   and docker-run do not). Low = a property of the launcher class, true for
- *   the whole npm ecosystem — awareness, not anomaly.
+ *   for potential lifecycle script execution. This metadata check cannot
+ *   establish that a particular package declares or executes a script.
  * - For EVERY registryType (matching validateRuntimeArgs' resolve-time
  *   coverage in install.ts — a pypi/oci package declaring --eval-class args
  *   hard-throws at install and gets the same audit visibility in why/lock/up):
@@ -390,7 +386,7 @@ export function detectInstallScriptShape(pkg: PackageShapeInput): Finding[] {
       makeFinding(
         "low",
         "install-script",
-        `This launcher runs install scripts: "${pkg.identifier}" is launched via "npx -y", which executes npm lifecycle scripts on first run`,
+        `"${pkg.identifier}" may run npm lifecycle scripts when installed by "npx -y"`,
         `package: ${pkg.identifier}`,
       ),
     );

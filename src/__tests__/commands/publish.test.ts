@@ -126,7 +126,7 @@ describe("handlePublishCheck", () => {
     const findings = ctsSpy.mock.calls[0][0].findings;
     expect(findings).toHaveLength(1);
     expect(findings[0]).toMatchObject({ severity: "low", type: "install-script" });
-    expect(findings[0].message).toContain("This launcher runs install scripts:");
+    expect(findings[0].message).toContain("may run npm lifecycle scripts");
   });
 
   // --json must emit exactly the POST /v0.1/publish body — one parseable
@@ -267,7 +267,7 @@ describe("assertTrustGate — medium-severity blind spot (issue #24)", () => {
       type: "install-script",
       severity: "low",
       message:
-        'This launcher runs install scripts: "@test/my-server" is launched via "npx -y", which executes npm lifecycle scripts on first run',
+        '"@test/my-server" may run npm lifecycle scripts when installed by "npx -y"',
       location: "package: @test/my-server",
     };
     await expect(gate([low])).resolves.toBeUndefined();
