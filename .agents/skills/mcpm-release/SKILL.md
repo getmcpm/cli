@@ -137,10 +137,11 @@ Keep merged, published/deployed and verified evidence separate; mark Done only
 when that card's acceptance is met. Private access is not required for public contributions.
 
 
-Update relevant CLI/companion docs, release proof and the mcpm Obsidian release,
-status/backlog notes when that vault is available. Keep candidate, published,
-merged and deployed checkpoints distinct. Do not mark a broader backlog item
-closed merely because one slice shipped.
+Update relevant CLI/companion docs and release proof. Update private release,
+status and backlog notes only when the vault is available and the user has
+authorized those edits. Keep candidate, published, merged and deployed
+checkpoints distinct. Do not mark a broader backlog item closed merely because
+one slice shipped.
 
 Before the final reply, record a per-repository matrix: target/source or pin,
 changes or justified baseline exception, PR and merge state, validation evidence,

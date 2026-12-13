@@ -94,14 +94,18 @@ runtime protection are the product. Keep changes small, deterministic and scoped
 - `package.json` intentionally stays at placeholder `0.15.0`; release tags inject
   the published version through `.github/workflows/publish.yml`. Do not manually
   bump the tracked package version as release preparation.
-- Update relevant docs and the self-contained public `skills/mcpm/SKILL.md` when
-  behavior/workflow changes; its version is descriptive, not CLI semver. Keep
-  `CHANGELOG.md` entries under Unreleased until release; retain stamped sections.
-- Use conventional commits and focused, reviewable PRs. Workflow changes require
-  CODEOWNERS review. Follow [SECURITY.md](SECURITY.md) for vulnerability reports.
+- Update relevant docs when behavior or workflows change. Update the self-contained
+  public `skills/mcpm/SKILL.md` only when its consumer guidance changes. Its
+  version is descriptive, not CLI semver. Keep `CHANGELOG.md` entries under
+  Unreleased until release and retain stamped sections.
+- Use conventional commits and focused, reviewable PRs. Changes under
+  `.github/workflows/` require CODEOWNERS review. Follow [SECURITY.md](SECURITY.md)
+  for vulnerability reports.
   Verify actual remote PR/check/tag/deployment state before reporting completion.
 
 ## Maintainer skills
+
+Use the repository paths below if a same-name installed skill also appears.
 
 - [.agents/skills/mcpm-development/SKILL.md](.agents/skills/mcpm-development/SKILL.md):
   scoped implementation, regression checks, requested review/fix loop and docs.
