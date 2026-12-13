@@ -10,6 +10,9 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Report when `guard unmute` finds no matching override. Clarify which MCP
+  tools enforce trust floors, how SARIF links rules to OWASP categories
+  and how to enable Guard confinement.
 - Clarify when Guard can wrap a command and keep a URL in the same client
   entry, and why wrapper status cannot confirm which transport is in use.
 - Clarify which Cursor settings survive forced installation and when

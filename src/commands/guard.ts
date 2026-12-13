@@ -206,7 +206,16 @@ export function registerGuardCommand(program: Command, disconnect?: AbortSignal)
     .description("Remove the signature override for all servers using this policy. Restart wrapped servers to apply.")
     .action(async (sigId: string) => {
       const { updatePolicy, removeOverride } = await import("../guard/policy.js");
-      await updatePolicy((policy) => removeOverride(policy, sigId));
+      let removed = false;
+      await updatePolicy((policy) => {
+        const next = removeOverride(policy, sigId);
+        removed = next !== policy;
+        return next;
+      });
+      if (!removed) {
+        process.stdout.write(`mcpm guard unmute: no override found for "${sigId}". Check the signature ID.\n`);
+        return;
+      }
       process.stdout.write(`mcpm guard unmute: "${sigId}" override removed for all servers using this policy. Restart wrapped servers to apply.\n`);
     });
 

@@ -33,12 +33,10 @@ should not be read as one.
 
 ## The pin travels in the record (backlog `#71`)
 
-Every finding a guard tool emits — `mcpm guard inspect --json`,
-`~/.mcpm/guard-events.jsonl`, `mcpm guard list-signatures`, and
-`mcpm audit --sarif`'s taxonomy relationships (kind `subset` — an mcpm rule
-detects one slice of its category, never all of it) — carries an `owasp` pin
-classifying it against `OWASP_MCP_TOP_10_REF` (the commit pinned above), in
-one of three states:
+Findings in `mcpm guard inspect --json` and `~/.mcpm/guard-events.jsonl`,
+along with entries in `mcpm guard list-signatures --json`, carry an `owasp`
+object. Its `ref` identifies the commit pinned above (`OWASP_MCP_TOP_10_REF`).
+Its `status` has three possible values.
 
 - **`pinned`** — `{ status: "pinned", id: "MCP0x", ref }`. Maps to a category
   as of this commit.
@@ -49,6 +47,14 @@ one of three states:
   **not** correspond to any category — a guard/relay health signal (a
   spawn failure, an integrity-sidecar mismatch, a truncated inspection), not
   an attack class.
+
+With an empty store, `mcpm audit --sarif` prints plain text and exits 0.
+For a nonempty store, the SARIF report records the same reference as the
+taxonomy version in `runs[].taxonomies`. Only mapped scanner rules have a
+`relationships` entry of kind `subset`, meaning the rule covers part of its
+OWASP category.
+Unmapped rules such as `scanner-error` omit the relationship. SARIF results
+refer to rules by `ruleId` and omit the Guard `owasp` object.
 
 The mapping lives in `src/guard/owasp.ts` as one explicit side table keyed by
 `signature_id` (plus a second small table keyed by the scanner's
@@ -135,13 +141,13 @@ coverage noted in the table above; the rest have none):
   capability keys (`sampling`, `elicitation`) as escalation-worthy, only
   detects a CHANGE from a TOFU baseline (not an overly-broad initial grant),
   and has no visibility into tool-level or argument-level scope at all.
-  `guard --confine`'s OS-level sandbox (filesystem/network denylists on the
-  spawned child process — the secret-directory read-denylist derivation is
-  `src/guard/confine/derive.ts`, the network all-or-none policy is
-  `src/guard/confine/profile.ts`) sits one layer below this — it restricts
-  selected operations of an enrolled child according to its profile, but does not prevent general exfiltration or govern scope
-  *declarations*. Configured secrets still reach the child, and network-enabled
-  launchers can send accessible data; see [confinement limits](GUARD.md#os-confinement---confine).
+  On macOS, `mcpm guard enable --confine` enrolls eligible commands for
+  OS-level restrictions on the spawned child process. Its profile limits
+  selected operations without governing scope *declarations*. See
+  `src/guard/confine/derive.ts` for the secret-directory read denylist and
+  `src/guard/confine/profile.ts` for the all-or-none network policy.
+  Configured secrets still reach the child, and network-enabled launchers
+  can send accessible data. See [confinement limits](GUARD.md#os-confinement---confine).
   It is not counted as scope-declaration coverage above.
 - **MCP07 — Insufficient Authentication & Authorization.** mcpm is a local,
   single-user CLI and relay; nothing in the codebase authenticates a caller
