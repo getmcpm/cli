@@ -298,9 +298,11 @@ export async function handleInstall(
     // (mirrors the batch `up` MCP wiring's allowUrlServers:false kill-switch).
     if (mcpEntry.url !== undefined && mcpEntry.command === undefined) {
       throw new Error(
-        `Server "${args.name}" uses a URL/HTTP transport and runs UNGUARDED ` +
-        `(the guard relay only wraps stdio servers). Installing it is not permitted ` +
-        `via the MCP surface. Use the mcpm CLI with --allow-unguarded after manual review.`
+        `The URL/HTTP entry for "${args.name}" on ${clientId} would be UNGUARDED. MCP installation refused. ` +
+        (args.client
+          ? `After manual review, retain --client ${args.client} for any CLI retry. `
+          : "Before a CLI retry, review each intended client and use --client to limit scope. ") +
+        "CLI --allow-unguarded adds no inspection. Saved consent applies by server name across clients."
       );
     }
     return {
@@ -311,10 +313,8 @@ export async function handleInstall(
     };
   });
 
-  // APPLY as a unit. Any failure — a client write or the store write — unwinds every
-  // write already made, so this tool never reports failure over a live install.
-  // The store write is inside the transaction on purpose: configs written without a
-  // store record are invisible to `mcpm list` / `audit` and survive `mcpm remove`.
+  // Attempt rollback if a client or store write fails. A remaining client
+  // entry can be visible to list even when store-based audit misses it.
   const done: PlannedInstall[] = [];
   try {
     for (const p of planned) {
@@ -330,12 +330,12 @@ export async function handleInstall(
   } catch (err) {
     const stranded = await rollbackInstall(done, args.name);
     if (stranded.length > 0) {
-      // Rollback is best-effort and can fail too. Swallowing that would report a
-      // clean failure over a server that is still installed — name it instead.
+      // Report which configurations could not be confirmed restored.
       throw new Error(
         `${err instanceof Error ? err.message : String(err)}\n\n` +
-        `Rollback incomplete: "${args.name}" is STILL INSTALLED in ${stranded.join(", ")}. ` +
-        `Remove it with \`mcpm remove ${args.name}\` before retrying.`
+        `Rollback incomplete for "${args.name}". Check the configuration in ${stranded.join(", ")} before retrying. ` +
+        "If removal is necessary, use mcpm remove with --client for each affected client. " +
+        "Even scoped removal clears all matching store records across clients."
       );
     }
     throw err;
@@ -360,7 +360,7 @@ type PlannedInstall = {
 
 /**
  * Undo the client-config writes already made by a failed install.
- * @returns the clients that could NOT be rolled back (still installed).
+ * @returns clients whose configuration needs checking after a rollback error.
  */
 async function rollbackInstall(done: PlannedInstall[], name: string): Promise<ClientId[]> {
   const stranded: ClientId[] = [];

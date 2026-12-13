@@ -335,7 +335,8 @@ export abstract class BaseAdapter implements ConfigAdapter {
     if (rawEntry === null || typeof rawEntry !== "object" || Array.isArray(rawEntry)) {
       throw new Error(
         `Server "${name}" in ${this.clientId} config is not a valid object — cannot toggle. ` +
-          `Fix the entry by hand, or run "mcpm remove ${name}" to clear it.`,
+          `Repair this client's entry by hand. If removal is necessary, scope mcpm remove to --client ${this.clientId}. ` +
+          "Even scoped removal clears all matching store records across clients.",
       );
     }
 

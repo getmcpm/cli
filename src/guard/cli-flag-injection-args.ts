@@ -103,14 +103,8 @@ export function isFlagInjectionScopedArgKey(rawKey: string): boolean {
 const CLI_FLAG_PATTERN = /(?:^|\s)--[A-Za-z][\w-]*(?:=\S*)?/;
 
 const REMEDIATION =
-  "A tool call argument named like a bare namespace or opaque identifier contains a " +
-  "`--`-prefixed CLI flag token (e.g. `--address=0.0.0.0`). CVE-2026-39884 " +
-  "(mcp-server-kubernetes `port_forward`) reaches this exact shape: the argument is " +
-  "whitespace-split into a shell command, so an embedded flag is interpreted as a " +
-  "second command-line option rather than part of the identifier — turning a " +
-  "normally localhost-only operation into one exposed on all interfaces. The call " +
-  "was blocked. If this tool legitimately accepts flag-shaped text in this field, " +
-  "mute via `mcpm guard mute cli-flag-injection-in-identifier-arg`.";
+  "An identifier argument contains text resembling a command-line option. This finding blocks by default. " +
+  "Check the expected argument format and the intended value before retrying.";
 
 function matchesCliFlagInjection(value: string): boolean {
   return CLI_FLAG_PATTERN.test(normalizeForMatch(value));

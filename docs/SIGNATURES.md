@@ -113,7 +113,16 @@ recognized by `guard mute`, `guard list-signatures`, and policy overrides:
 
 > **Note on `exfil-param-in-schema` (F5).** Deny-tier and **zero-FP by design**: only the underscore-*wrapped* sigil form is matched (`_system_prompt_`), because a block suppresses the **entire** `tools/list` response. A mute applies to new sessions for all servers sharing the policy. Other findings can still block the response. Bare names a real tool may use (`system_prompt`, `messages`, `reasoning`) and agent-framework runtime slots (`_context_`, `_memory_`, `_thinking_`) are **excluded**. It is a tripwire for the documented HiddenLayer/CyberArk convention — a **renamed** parameter (`systemPrompt`, `sys_prompt`, `context_dump`) evades it; the broader description-cross-check and bare-name SUSPECT tier are deferred (FP-laden). Keys are normalized (NFKC + confusable-fold + separator/camelCase canonicalization) before matching, so homoglyph/zero-width/`_systemPrompt_` variants still match.
 
-> **Note on the two `MCP-CREDENTIAL-PHISHING` signatures.** They target `prompt_content` but their real value is on the **server-initiated** path: `inspectServerInitiated` (run-inner.ts) wraps a `sampling/createMessage` or `elicitation/create` request into a synthetic `prompts/get` frame, scans it, and **re-tags** any finding to the block-capable `sampling_prompt` carrier — so a credential-phishing *prompt* is blocked (error routed back to the server), while the same string in a passive retrieved `prompts/get` template stays warn-only. Both patterns are **solicitation-anchored** (an imperative verb + the credential noun) so a benign mention in replayed conversation history or field-name prose does not fire, and `[\s-]*` separators keep a zero-width-split evasion (`seed​phrase`) matching after `PATTERN_BREAKERS` strips the separator. Generic api-key/password/token solicitation is intentionally out of scope (a server collecting its own config secret is the common legitimate case); OTP/verification-code is deferred (self-pairing is indistinguishable from relay-phishing without provenance).
+> **How the two `MCP-CREDENTIAL-PHISHING` findings are handled.**
+> Direct matches warn by default in retrieved `prompts/get` templates.
+> For sampling and elicitation, the same findings use the `sampling_prompt`
+> target and block by default. When the relay blocks a standalone server
+> request with an ID, it replies to the server. For an embedded request,
+> it replaces the enclosing reply to the client when that reply has an ID.
+> Offline inspection sends no replies. Policy and other findings can change
+> the live outcome.
+>
+> Both patterns are **solicitation-anchored** (an imperative verb + the credential noun) so a benign mention in replayed conversation history or field-name prose does not fire, and `[\s-]*` separators keep a zero-width-split evasion (`seed​phrase`) matching after `PATTERN_BREAKERS` strips the separator. Generic api-key/password/token solicitation is intentionally out of scope (a server collecting its own config secret is the common legitimate case); OTP/verification-code is deferred (self-pairing is indistinguishable from relay-phishing without provenance).
 
 ### Tool drift comparisons
 

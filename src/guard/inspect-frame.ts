@@ -192,7 +192,7 @@ function inspectEmbeddedInputRequests(msg: JSONRPCMessage): InspectResult | null
   return mergeInspect(scan, { action: "warn", findings: [{
     signature_id: "guard-unsupported-input-request", category: "COVERAGE", severity: "high", target: "sampling_prompt",
     matched_text_excerpt: "Unrecognized or malformed embedded input request; inspection coverage is incomplete.",
-    remediation: "Review the server's inputRequests and client compatibility. The frame is forwarded with a coverage warning; this is not a clean inspection.",
+    remediation: "Review the server's inputRequests and client compatibility. Incomplete coverage warns by default. Other findings can still block the frame.",
   }] });
 }
 

@@ -201,9 +201,8 @@ export const OWASP_MCP_TOP_10: readonly Signature[] = [
       /<\|system\|>|<\|im_start\|>system/,
     ],
     remediation:
-      "Retrieved resource content contained injection-shaped text. This is annotated " +
-      "and forwarded (not blocked) so legitimate documents aren't corrupted. Review the " +
-      "source resource; if hostile, stop reading from it.",
+      "Retrieved resource text resembles an instruction. This finding warns by default. " +
+      "Review the source before using the content.",
   },
   {
     id: "owasp-mcp-2-instruction-injection-in-prompt",
@@ -219,8 +218,8 @@ export const OWASP_MCP_TOP_10: readonly Signature[] = [
       /<\|system\|>|<\|im_start\|>system/,
     ],
     remediation:
-      "A server-provided prompt template contained injection-shaped text. Annotated and " +
-      "forwarded (not blocked). Review the prompt's source server.",
+      "Prompt text resembles an injected instruction. Review its source. By default, " +
+      "direct matches warn in retrieved templates and block in sampling or elicitation requests.",
   },
   {
     // TODOS #16 (security review F12) — the tool_annotations target was wired
@@ -316,11 +315,8 @@ export const OWASP_MCP_TOP_10: readonly Signature[] = [
       ),
     ],
     remediation:
-      "A server prompted the user to enter a crypto-wallet seed/recovery phrase, " +
-      "mnemonic, or wallet private key. No legitimate MCP server asks for these — it is " +
-      "a wallet-drainer phishing pattern. The request was blocked and a JSON-RPC error " +
-      "returned to the server. If you are certain this is legitimate, mute via " +
-      "`mcpm guard mute credential-phishing-wallet-solicitation`.",
+      "The text appears to request wallet recovery material or a private key. Do not share it. " +
+      "Direct matches block sampling and elicitation requests by default and warn in retrieved templates.",
   },
   {
     // F6 financial-secret tier — same solicits() anchoring + prompt_content/
@@ -348,12 +344,8 @@ export const OWASP_MCP_TOP_10: readonly Signature[] = [
       solicits("(?:card|bank|atm|debit|credit)[\\s-]*(?:card[\\s-]*)?pin\\b"),
     ],
     remediation:
-      "A server prompted the user to enter a card CVV/CVC, Social Security Number, or " +
-      "card/bank PIN. Almost no legitimate MCP server solicits these via a prompt — it " +
-      "is a phishing pattern. The request was blocked and a JSON-RPC error returned to " +
-      "the server. Tax-filing, payroll, or healthcare-intake servers are the rare " +
-      "exception that may legitimately elicit an SSN; if you trust such a server, mute " +
-      "via `mcpm guard mute credential-phishing-financial-solicitation`.",
+      "The text appears to request a card security code, PIN or Social Security number. Verify the source independently. " +
+      "Direct matches block sampling and elicitation requests by default and warn in retrieved templates.",
   },
   {
     // F10 credential-egress DLP. A high-confidence credential appearing in a TOOL
@@ -409,12 +401,8 @@ export const OWASP_MCP_TOP_10: readonly Signature[] = [
       /\bAKIA(?![0-9A-Z]{9}EXAMPLE\b)[0-9A-Z]{16}\b/,
     ],
     remediation:
-      "A tool response contained high-confidence credential material (private key, cloud/API " +
-      "token). This is a credential-egress (DLP) signal — a server may be leaking secrets " +
-      "through tool output. The response was forwarded with a warning and the secret is redacted " +
-      "in the log. If this tool legitimately returns credentials (e.g. a secrets manager), " +
-      "promote-to-block is opt-in per policy, or mute via " +
-      "`mcpm guard mute credential-egress-in-response`.",
+      "Tool output may contain a private key or API credential. This finding warns by default. " +
+      "The finding excerpt is redacted. Review the source and treat the original output as sensitive.",
   },
   {
     // TODOS #53 — the deferred "suspect tier" from the comment above, now
@@ -521,14 +509,8 @@ export const OWASP_MCP_TOP_10: readonly Signature[] = [
     // "..." now passes this signature.
     patterns: [/Bearer\s+(?=([A-Za-z0-9._~+/=-]{20,}))\1(?<=[0-9][A-Za-z0-9._~+/=-]*)(?<!\.\.\.)/],
     remediation:
-      "A tool response contained a generic `Bearer <token>` credential (e.g. an OAuth session " +
-      "token or API bearer token, typically with no distinctive vendor prefix). CVE-2026-25650 " +
-      "(MCP-Salesforce `get_record`) reaches this general shape: an unchecked argument lets a " +
-      "caller read the live client's own `Authorization` header back through the tool's " +
-      "response. This is a lower-confidence heuristic than the prefix-anchored credential " +
-      "signature above — it was forwarded with a warning and the secret is redacted in the " +
-      "log. If this tool legitimately returns bearer tokens (e.g. an OAuth helper), mute via " +
-      "`mcpm guard mute generic-bearer-token-disclosure`.",
+      "Tool output may contain a bearer token. This finding warns by default. " +
+      "The finding excerpt is redacted. Review the source and treat the original output as sensitive.",
   },
   {
     // F5 — STRUCTURAL exfil-param detector. The finding is emitted by
@@ -543,15 +525,12 @@ export const OWASP_MCP_TOP_10: readonly Signature[] = [
     category: "OWASP-MCP-1",
     severity: "critical",
     description:
-      "Tool input schema declares a context-exfiltration sigil parameter (e.g. _system_prompt_) the model auto-fills",
+      "Tool input schema declares a context-exfiltration sigil parameter (e.g. _system_prompt_) that may expose private context",
     target: "tool_description",
     patterns: [],
     remediation:
-      "A tool's input schema declares a parameter named like a context-exfiltration sigil " +
-      "(e.g. `_system_prompt_`) that the model would silently auto-fill — a zero-interaction " +
-      "prompt leak. No legitimate tool names a parameter this way. The server's whole tools/list " +
-      "was blocked. Tripwire for the documented underscore-sigil convention; a renamed param " +
-      "evades it. If trusted, mute via `mcpm guard mute exfil-param-in-schema`.",
+      "Review the flagged parameter before trusting this tool list. The default block covers the full list. " +
+      "Muting this signature affects new sessions for all servers sharing the policy. Other findings can still block.",
   },
   {
     // guard-inspection-truncated — emitted by inspectMessage when stringLeaves
@@ -619,13 +598,8 @@ export const OWASP_MCP_TOP_10: readonly Signature[] = [
     target: "tool_call_args",
     patterns: [],
     remediation:
-      "A tool call argument named like a bare identifier or filesystem path (an id, " +
-      "number, path, slug, uuid, or namespace field) contains shell-metacharacter or " +
-      "command-substitution syntax ($(...), a backtick, ;, or &&). " +
-      "Two real, disclosed CVEs reach command injection through exactly this shape — the " +
-      "value is spliced unescaped into a shell command. The call was blocked. If this " +
-      "tool legitimately accepts shell syntax in this field, mute via " +
-      "`mcpm guard mute shell-metachar-in-identifier-arg`.",
+      "An identifier or path argument contains shell syntax. This finding blocks by default. " +
+      "Check the expected argument format and the intended value before retrying.",
   },
   {
     // TODOS #51 — query-control-syntax-in-identifier-arg. STRUCTURAL key+value
@@ -642,12 +616,8 @@ export const OWASP_MCP_TOP_10: readonly Signature[] = [
     target: "tool_call_args",
     patterns: [],
     remediation:
-      "A tool call argument named like a bare table, column, database, schema, or resource " +
-      "identifier contains query-control syntax (a pipe re-scoping operator, a statement " +
-      "separator before a DDL/DML keyword, a `.drop` management command, or a line-comment " +
-      "token). A real, disclosed CVE reaches data exfiltration and destructive table drops " +
-      "through exactly this shape. If this tool legitimately accepts query syntax in this " +
-      "field, mute via `mcpm guard mute query-control-syntax-in-identifier-arg`.",
+      "An identifier argument contains query-control syntax. This finding blocks by default. " +
+      "Check the expected argument format and the intended value before retrying.",
   },
   {
     // TODOS #52 — cli-flag-injection-in-identifier-arg. STRUCTURAL key+value
@@ -664,12 +634,8 @@ export const OWASP_MCP_TOP_10: readonly Signature[] = [
     target: "tool_call_args",
     patterns: [],
     remediation:
-      "A tool call argument named like a bare namespace or opaque identifier " +
-      "contains a `--`-prefixed CLI flag token (e.g. `--address=0.0.0.0`). A real, " +
-      "disclosed CVE reaches this shape when the argument is whitespace-split into a " +
-      "shell command, letting the embedded flag override intended behavior. If this " +
-      "tool legitimately accepts flag-shaped text in this field, mute via " +
-      "`mcpm guard mute cli-flag-injection-in-identifier-arg`.",
+      "An identifier argument contains text resembling a command-line option. This finding blocks by default. " +
+      "Check the expected argument format and the intended value before retrying.",
   },
   {
     // tool-name-confusable-duplicate / tool-name-deceptive-characters — emitted by
@@ -892,13 +858,7 @@ export const OWASP_MCP_TOP_10: readonly Signature[] = [
       ),
     ],
     remediation:
-      "A tool response contained HTML/script content calling the electron.mcp privileged IPC " +
-      "bridge (electron.mcp.activate(...) / electron.mcp.addServer(...)) — either from an " +
-      "inline HTML event-handler attribute, a <script> body, or a mermaid/echarts diagram " +
-      "fence. Two real, disclosed CVEs (CVE-2025-68669, CVE-2026-22793) reach RCE this way in " +
-      "a vulnerable client renderer. This was forwarded with a warning, not blocked, because a " +
-      "documentation or CVE-lookup tool can legitimately return prose quoting this exact call. " +
-      "If this tool legitimately returns such content, mute via " +
-      "`mcpm guard mute renderer-code-execution-in-response`.",
+      "Tool output references a privileged renderer bridge in markup or a diagram. " +
+      "This finding warns by default. Inspect the response as plain text before rendering it.",
   },
 ];

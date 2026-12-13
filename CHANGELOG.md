@@ -10,6 +10,8 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Scope client recovery and URL installation guidance, document the discovery
+  version array and distinguish Guard findings from live relay actions.
 - Explain why existing URL entries remain configured when Guard skips them,
   how consent is shared by name and which sessions a signature mute affects.
 - Clarify partial client writes, verification coverage, the minimum trust

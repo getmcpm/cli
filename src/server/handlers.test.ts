@@ -311,7 +311,7 @@ describe("handleInstall", () => {
 
     await expect(
       handleInstall({ name: "io.github.acme/remote", client: "cursor" }, deps)
-    ).rejects.toThrow(/UNGUARDED|not permitted via the MCP surface/i);
+    ).rejects.toThrow(/would be UNGUARDED.*--client cursor.*server name across clients/i);
     expect(addServer).not.toHaveBeenCalled();
   });
 });
@@ -862,8 +862,7 @@ describe("handleInstall — leaves nothing behind on failure", () => {
     // The bug: claude-desktop resolved to a runnable npx command and was written
     // to disk, THEN cursor hit the H9 deny and threw. The agent was told the
     // install failed while a live execution surface sat in Claude Desktop — and
-    // addToStore never ran, so mcpm's own store had no record of it (invisible to
-    // `mcpm list` / `audit`, and `mcpm remove` would not clean it up).
+    // addToStore never ran, leaving the entry outside store-based audit coverage.
     const { adapters, getAdapter } = perClientAdapters(CLIENTS);
     const addToStore = vi.fn().mockResolvedValue(undefined);
     const deps = makeDeps({
@@ -874,7 +873,7 @@ describe("handleInstall — leaves nothing behind on failure", () => {
     });
 
     await expect(handleInstall({ name: "io.github.acme/hybrid" }, deps)).rejects.toThrow(
-      /UNGUARDED|not permitted via the MCP surface/i
+      /would be UNGUARDED.*review each intended client.*server name across clients/i
     );
 
     // Validated BEFORE any write: nothing was added, so nothing needs undoing.
@@ -926,7 +925,7 @@ describe("handleInstall — leaves nothing behind on failure", () => {
     }
   });
 
-  it("reports what is still live when rollback ITSELF fails", async () => {
+  it("limits recovery guidance to affected clients when rollback fails", async () => {
     // Best-effort rollback can fail too. Silently swallowing that would report a
     // clean failure while a server stays installed — the error must name it.
     const { adapters, getAdapter } = perClientAdapters(CLIENTS);
@@ -941,7 +940,7 @@ describe("handleInstall — leaves nothing behind on failure", () => {
     });
 
     await expect(handleInstall({ name: "io.github.acme/svc" }, deps)).rejects.toThrow(
-      /claude-desktop/
+      /Rollback incomplete.*claude-desktop.*--client.*all matching store records across clients/
     );
   });
 

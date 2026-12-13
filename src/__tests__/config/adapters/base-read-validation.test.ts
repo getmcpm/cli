@@ -122,7 +122,7 @@ describe("BaseAdapter.setServerDisabled() — rejects a non-object raw entry (#2
     mockReadFile.mockResolvedValue(JSON.stringify({ mcpServers: { ghost: "not-an-object" } }));
 
     await expect(adapter.setServerDisabled(CONFIG_PATH, "ghost", true)).rejects.toThrow(
-      /not a valid object/,
+      /not a valid object.*--client claude-desktop.*all matching store records across clients/,
     );
     // The corrupting shape this guards against: spreading a string produces
     // numeric-string keys ("0", "1", ...). Confirm no write was attempted at

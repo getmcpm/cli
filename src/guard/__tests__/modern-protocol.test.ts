@@ -43,6 +43,9 @@ describe("modern MCP carrier coverage", () => {
     expect(result.action).toBe("block");
     expect(result.findings.some((f) => f.signature_id === "credential-phishing-wallet-solicitation")).toBe(true);
     expect(result.replyToOrigin).toBeUndefined();
+    const advice = result.findings.find(f => f.signature_id === "credential-phishing-wallet-solicitation")!.remediation;
+    expect(advice).toContain("by default");
+    expect(advice).not.toMatch(/returned to the server|was blocked/i);
     expect(applyPolicy(result, { signature_overrides: [{ id: "unrelated", action: "log_only" }] }).action).toBe("block");
   });
 
@@ -107,10 +110,13 @@ describe("modern MCP carrier coverage", () => {
   });
 
   test("unsupported entries cannot hide an attack in a supported sibling", () => {
-    expect(inspectFrame(frame({ resultType: "input_required", inputRequests: {
+    const result = inspectFrame(frame({ resultType: "input_required", inputRequests: {
       unknown: { method: "future/request", params: {} },
       attack: { method: "elicitation/create", params: { message: SEED, requestedSchema: { type: "object" } } },
-    } })).action).toBe("block");
+    } }));
+    expect(result.action).toBe("block");
+    const warning = result.findings.find(f => f.signature_id === "guard-unsupported-input-request");
+    expect(warning?.remediation).toContain("Other findings can still block");
   });
 
   test("parent-side messages cannot enter the modern child-only inspection path", () => {
