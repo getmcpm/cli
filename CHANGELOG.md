@@ -10,6 +10,11 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Omit install suggestions for deleted listings and clarify trust scoring,
+  release authentication and synthetic fixture counts.
+- Correction to v0.35.0: U+051D is Cyrillic small letter we. The tool-name
+  warning checks character classes and can flag accented Latin names
+  such as `café` without any change of script.
 - Clarify custom registry selection after a local preview, client scope
   for duplicate installs, Node support and per-leaf signature matches.
 - Keep missing-manifest recovery in preview mode, explain the MCP install

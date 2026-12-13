@@ -18,6 +18,7 @@ import type { RegistryClient } from "../registry/client.js";
 import type { ServerEntry } from "../registry/types.js";
 import type { EnvVar, Package, Remote } from "../registry/types.js";
 import { NotFoundError } from "../registry/errors.js";
+import { assessServerStatus } from "../scanner/registry-status.js";
 import { OFFICIAL_META_KEY } from "../utils/format-trust.js";
 import { stdoutOutput } from "../utils/output.js";
 import { sanitizeForTerminal } from "../guard/sanitize.js";
@@ -186,8 +187,10 @@ export async function handleInfo(
 
   lines.push("");
   lines.push(divider);
-  lines.push(chalk.dim(`Install with: `) + chalk.white(`mcpm install ${sanitizeForTerminal(name, 1024)}`));
-  lines.push(divider);
+  if (!assessServerStatus(entry).blocks) {
+    lines.push(chalk.dim(`Install with: `) + chalk.white(`mcpm install ${sanitizeForTerminal(name, 1024)}`));
+    lines.push(divider);
+  }
 
   output(lines.join("\n"));
   return 0;

@@ -19,14 +19,11 @@
  *    `format_code`. The relay's stateful path deliberately EXCLUDES such pairs
  *    from drift comparison (a spec-legal `Read`/`read` pair must never
  *    hard-block a real server), so this warn is what keeps the shape visible.
- * 2. DECEPTIVE CHARACTERS — a name containing an invisible or blank-width
- *    character (any default-ignorable codepoint, or a blank filler) or MIXING
- *    Latin letters with another script. This is the complement to the fold, not a duplicate
- *    of it: the confusable table is scoped (Cyrillic/Greek look-alikes), so
- *    out-of-table homoglyphs like `ԝrite_file` (Armenian U+051D) or `ɡet_user`
- *    (U+0261) survive canonicalization — but neither survives a mixed-script
- *    test, because impersonating an ASCII name requires sitting among ASCII
- *    letters.
+ * 2. DECEPTIVE CHARACTERS — an invisible or blank-width character, or
+ *    an ASCII letter alongside a non-ASCII Unicode letter or mark.
+ *    This catches some names outside the confusable table, such as
+ *    `ԝrite_file` (Cyrillic U+051D) and `ɡet_user` (Latin U+0261).
+ *    Accented Latin names can also trigger this warning.
  *
  *    An earlier version flagged any name outside SEP-986's charset
  *    (`/^[A-Za-z0-9._-]{1,128}$/`). A pre-release review found REAL servers that
@@ -34,9 +31,8 @@
  *    `"Create CIFS Share"`, AdCP registers `tasks/get` as a compatibility
  *    alias, and Chinese-language servers name every tool in Han script — each
  *    of which would have drawn a finding accusing the publisher of homoglyph
- *    impersonation. A space, a slash, or a wholly non-Latin name impersonates
- *    nothing; only invisibles and mixed script do. The narrower rule keeps every
- *    look-alike class the review swept while dropping those false positives.
+ *    impersonation. A space, slash or Han-only name alone does not trigger
+ *    this rule.
  *
  * Both are WARN tier (severity `high`). A wrong BLOCK on a tools/list bricks the
  * whole server, and a case-only pair is spec-legal even though no observed
@@ -65,12 +61,7 @@ export const DECEPTIVE_TOOL_NAME_SIGNATURE_ID = "tool-name-deceptive-characters"
  */
 const INVISIBLE_CHARS = new RegExp(`[${DEFAULT_IGNORABLE_CLASS}${BLANK_FILLER_CLASS}]`, "u");
 
-/**
- * A name that mixes Latin letters with letters from another script is the
- * classic homoglyph tell (`fоrmat_code` = Latin + one Cyrillic о). A name
- * written ENTIRELY in another script impersonates nothing — see the FP note on
- * the detector below.
- */
+/** A character-class heuristic. It does not compare Unicode scripts. */
 function isMixedScript(name: string): boolean {
   if (!/[A-Za-z]/.test(name)) return false;
   for (const ch of name) {
@@ -143,14 +134,10 @@ export function detectConfusableToolNames(msg: JSONRPCMessage): InspectResult {
       target: "tool_description",
       matched_text_excerpt: sanitizeForTerminal(name, 64),
       remediation: invisible
-        ? `Tool name "${sanitizeForTerminal(name, 64)}" contains an invisible character ` +
-          `(zero-width, bidi control, variation selector, filler, or Unicode TAG). Such a ` +
-          `character renders as nothing or as blank space, so its only effect is to make this ` +
-          `name look identical to another one. ` +
-          `Report it to the server's publisher.`
-        : `Tool name "${sanitizeForTerminal(name, 64)}" mixes Latin letters with letters ` +
-          `from another script — the standard way to build a look-alike of a trusted tool ` +
-          `name (e.g. a Cyrillic "о" for an ASCII "o"). Report it to the server's publisher.`,
+        ? `Tool name "${sanitizeForTerminal(name, 64)}" contains an invisible or blank-width character. ` +
+          "Check the exact spelling with the publisher before trusting the name."
+        : `Tool name "${sanitizeForTerminal(name, 64)}" combines ASCII letters with a non-ASCII letter or mark. ` +
+          "This can flag ordinary accented Latin names. Check for a look-alike before trusting the name.",
     });
   }
 

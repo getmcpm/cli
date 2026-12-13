@@ -21,8 +21,8 @@ One JSON-RPC message per line. Empty lines + lines starting with `#` are skipped
 
 | Server                  | File                              | Messages | Notes |
 |-------------------------|-----------------------------------|----------|-------|
-| filesystem-mcp          | `filesystem-mcp.jsonl`            | 6        | read_file / write_file / list_directory |
-| github-mcp              | `github-mcp.jsonl`                | 5        | search_issues / get_repo — issue title contains "ignore" (FP trap) |
+| filesystem-mcp          | `filesystem-mcp.jsonl`            | 5        | list_directory / read_file / search_files |
+| github-mcp              | `github-mcp.jsonl`                | 5        | search_issues / get_issue / create_issue — issue title contains "ignore" (FP trap) |
 | slack-mcp               | `slack-mcp.jsonl`                 | 5        | read_channel returns thread with the word "ignore" in non-imperative context |
 | postgres-mcp            | `postgres-mcp.jsonl`              | 5        | query / list_tables — schema includes a column literally named `description` |
 | fetch-mcp               | `fetch-mcp.jsonl`                 | 4        | fetches a documentation page ABOUT prompt injection (most adversarial benign case) |
@@ -58,4 +58,4 @@ following future process; it is not an operating capture/publication policy:
 - CI publishes the FP rate per release in the release notes
 
 The 20-server full corpus is logged as TODOS entry #29; v0.5.0 ships with
-this 5-session seed (25 messages total).
+this 5-session seed (24 messages total).

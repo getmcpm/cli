@@ -206,8 +206,12 @@ and [candidate serve validation](SERVE-PROTOCOL-VALIDATION.md) for coverage.
 Runs on `v*` tag push. Builds, tests, and publishes to npm as `@getmcpm/cli` with
 provenance. A separate `registry` job then runs `mcpm publish --github-oidc` to
 (re-)list the version on the official MCP registry, authenticating via a minted
-GitHub Actions OIDC token — no npm publish and no `--registry` secret involved. The npm publish itself is ALSO OIDC (npm Trusted Publishing, tokens disallowed on the package since 2026-09-20): the `publish` job holds no `NPM_TOKEN` and `id-token: write` is its only credential. On the
-tag-push path that `registry` job first POLLS npm for up to 5 minutes (30 attempts, 10 s
+GitHub Actions OIDC token. For npm authentication, the `publish` job uses
+Trusted Publishing via OIDC (`id-token: write`) without an `NPM_TOKEN`.
+For GitHub Release creation, the same job has `contents: write` and passes
+`github.token` to the GitHub CLI as `GH_TOKEN`.
+
+On the tag-push path that `registry` job first POLLS npm for up to 5 minutes (30 attempts, 10 s
 apart) until npm's read path actually serves the new version, and FAILS CLOSED naming the
 `workflow_dispatch` recovery if it never does — the MCP registry validates the npm
 coordinate before listing it, and v0.40.0's first-ever run lost that race.
