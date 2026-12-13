@@ -114,7 +114,7 @@ describe("audit --report-json", () => {
   });
   it("registers the explicit CLI opt-in", () => { const program = new Command(); registerAuditCommand(program); expect(program.commands[0].options.some((option) => option.long === "--report-json")).toBe(true); });
   it("preserves legacy empty JSON and human output", async () => {
-    for (const options of [{}, { json: true }]) { const d = deps(); expect(await handleAudit(options, d)).toBe(0); expect(d.output).toHaveBeenCalledExactlyOnceWith("No servers installed. Install one first: mcpm install <name>"); }
+    for (const options of [{}, { json: true }]) { const d = deps(); expect(await handleAudit(options, d)).toBe(0); expect(d.output).toHaveBeenCalledExactlyOnceWith("No servers recorded in the mcpm store."); }
   });
   it("bounds store reads and refuses symlinks and duplicate JSON keys", async () => {
     const home = await fixture(JSON.stringify([row]));

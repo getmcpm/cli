@@ -90,10 +90,7 @@ export async function removeHandler(
   // 5. Confirm removal (unless --yes).
   if (options.yes !== true) {
     const clientList = clientsWithServer.join(", ");
-    const message =
-      clientsWithServer.length === 1
-        ? `Remove '${name}' from ${clientsWithServer[0]}?`
-        : `Remove '${name}' from ${clientList}?`;
+    const message = `Remove '${name}' from ${clientList} and clear all matching store records across clients?`;
 
     const confirmed = await confirm(message);
     if (!confirmed) {
@@ -118,7 +115,7 @@ export async function removeHandler(
 
   // 8. Report success.
   const removed = clientsWithServer.join(", ");
-  output(`Removed '${name}' from ${removed}.`);
+  output(`Removed '${name}' from ${removed}. Cleared any matching store records across clients.`);
 }
 
 // ---------------------------------------------------------------------------
@@ -137,9 +134,9 @@ import { stdoutOutput } from "../utils/output.js";
 export function registerRemoveCommand(program: Command): void {
   program
     .command("remove <name>")
-    .description("Remove an MCP server from client config(s)")
+    .description("Remove an MCP server from client configs and clear all matching store records")
     .option("-y, --yes", "skip confirmation prompt")
-    .option("-c, --client <id>", "only remove from this specific client")
+    .option("-c, --client <id>", "Limit config edits to this client. Store removal still applies across clients.")
     .action(async (name: string, options: RemoveOptions) => {
       const deps: RemoveDeps = {
         detectClients: _detectClients,

@@ -223,7 +223,7 @@ describe("CLI smoke — empty update queries", () => {
 
       const plain = run([command], home);
       expect(plain.code).toBe(0);
-      expect(plain.stdout.trim()).toBe("No servers installed.");
+      expect(plain.stdout.trim()).toBe("No servers recorded in the mcpm store.");
     });
   });
 });
@@ -600,6 +600,14 @@ describe("CLI smoke — CI-gate exit codes (docs/CONTRACTS.md)", () => {
     });
   });
 
+  it("distinguishes client selection from store removal", () => {
+    withHome((home) => {
+      const help = run(["remove", "--help"], home);
+      expect(help.code).toBe(0);
+      expect(help.stdout.replace(/\s+/g, " ")).toContain("all matching store records");
+    });
+  });
+
   it("warns about duplicate store names in audit --fix help", () => {
     withHome((home) => {
       const help = run(["audit", "--help"], home);
@@ -622,7 +630,7 @@ describe("CLI smoke — CI-gate exit codes (docs/CONTRACTS.md)", () => {
     withHome((home) => {
       const result = run(["audit", flag], home);
       expect(result.code).toBe(0);
-      expect(result.stdout).toMatch(/^No servers installed/);
+      expect(result.stdout).toMatch(/^No servers recorded in the mcpm store/);
     });
   });
 

@@ -10,6 +10,9 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Explain why client-specific removal clears tracking across clients. Scope
+  empty audit and update messages to the mcpm store and clarify VS Code
+  JSONC support in guard cleanup advice.
 - Clarify trust evidence, diagnostic and import guidance, publishing thresholds,
   stack policy defaults, installation order and large-input inspection limits.
 - Align drift, lock coverage and policy guidance with current behavior.

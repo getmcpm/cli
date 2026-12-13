@@ -281,7 +281,7 @@ describe("removeHandler — server found in multiple clients", () => {
 });
 
 describe("removeHandler — --client filter", () => {
-  it("only removes from the specified client", async () => {
+  it("limits config edits to the specified client but clears tracking by name", async () => {
     const claudeAdapter = makeAdapter("claude-desktop", {
       "my-server": { command: "npx" },
     });
@@ -301,6 +301,10 @@ describe("removeHandler — --client filter", () => {
 
     expect(cursorAdapter.removeServer).toHaveBeenCalled();
     expect(claudeAdapter.removeServer).not.toHaveBeenCalled();
+    expect(deps.confirm).toHaveBeenCalledWith(
+      expect.stringContaining("all matching store records across clients")
+    );
+    expect(deps.removeFromStore).toHaveBeenCalledWith("my-server");
   });
 
   it("throws if the specified --client is not installed", async () => {

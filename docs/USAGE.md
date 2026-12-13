@@ -110,6 +110,16 @@ Registry failures can also produce exit 1 with valid SARIF and zero findings.
 Check `mcpm audit --report-json` for explicit coverage on a separate run.
 Combining `--sarif` with `--fix` exits 2. See the [audit contract](CONTRACTS.md).
 
+### Removing a server from one client
+
+`mcpm remove <name> --client <id>` limits configuration edits to that client.
+After removing the entry, mcpm deletes **all store records with that name**
+across clients. This includes a single record listing several clients. The
+MCP tool `mcpm_remove` applies the same rule with its `client` argument.
+Other clients can keep their entries even though CLI `audit`, `update` and
+`outdated` no longer see them. Use `mcpm list` to check client configurations
+and review any warnings about unreadable entries.
+
 ## Commands
 
 | Command | Description |
@@ -118,10 +128,10 @@ Combining `--sarif` with `--fix` exits 2. See the [audit contract](CONTRACTS.md)
 | `mcpm install <name>` | Install an MCP server from the registry |
 | `mcpm info <name>` | Show full details for an MCP server |
 | `mcpm list` | List all installed MCP servers across detected AI clients |
-| `mcpm remove <name>` | Remove an MCP server from client config(s) |
+| `mcpm remove <name>` | Remove client entries and clear all store records with the same name |
 | `mcpm audit` | Assess servers in the mcpm store. See the inventory and output limits above. |
-| `mcpm update` | Check for and apply available updates. Verify the direction of changes between non-SemVer labels. |
-| `mcpm outdated` | Show version drift for installed servers (use `mcpm audit` for current security findings) |
+| `mcpm update` | Check for and apply available updates to servers in the mcpm store. Verify the direction of changes between non-SemVer labels. |
+| `mcpm outdated` | Show version drift for servers in the mcpm store (use `mcpm audit` for current security findings) |
 | `mcpm secrets` | Manage MCP server credentials (AES-GCM encrypted at rest; key held in the OS keychain — macOS Keychain / libsecret / Windows DPAPI — so a copied store can't be decrypted off-machine, with a machine-derived-key fallback where no keychain is available). `mcpm secrets migrate` upgrades older entries |
 | `mcpm publish scaffold` | Create a .mcpm-publish.yaml manifest interactively |
 | `mcpm publish check` | Dry-run: show trust score and what would be submitted (`--json` emits the exact request body) |

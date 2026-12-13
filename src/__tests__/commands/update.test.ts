@@ -341,7 +341,7 @@ describe("handleUpdate — no servers installed", () => {
       output: (t) => lines.push(t),
     });
     await handleUpdate({}, deps);
-    expect(lines.join("\n")).toMatch(/no servers installed/i);
+    expect(lines.join("\n")).toMatch(/no servers recorded in the mcpm store/i);
   });
 
   it("does not call getServer when no servers are installed", async () => {

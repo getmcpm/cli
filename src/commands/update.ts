@@ -211,7 +211,7 @@ export async function handleUpdate(
   const servers = await getInstalledServers();
 
   if (servers.length === 0) {
-    output(options.json ? "[]" : "No servers installed.");
+    output(options.json ? "[]" : "No servers recorded in the mcpm store.");
     return;
   }
 
@@ -511,7 +511,7 @@ export async function handleUpdate(
 export function registerUpdateCommand(program: Command): void {
   program
     .command("update")
-    .description("Check for and apply available updates to installed servers")
+    .description("Check for and apply available updates to servers in the mcpm store")
     .option("-y, --yes", "Skip confirmation prompt")
     .option("--json", "Output raw JSON")
     .action(async (opts: { yes?: boolean; json?: boolean }) => {

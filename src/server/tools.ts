@@ -11,6 +11,8 @@ import { CLIENT_IDS } from "../config/paths.js";
 const UP_PREVIEW = "dryRun requires an existing lock. It skips installation and leaves client configs and locks unchanged. Shadow checks may create ~/.mcpm.";
 export const UP_DESCRIPTION = "Install servers from mcpm.yaml with trust verification. Optionally select a profile. " + UP_PREVIEW;
 
+export const REMOVE_DESCRIPTION = "Remove a server from client configs and clear all mcpm store records with that name across clients. Specifying a client limits only the config edits.";
+
 export const TOOL_DEFINITIONS = [
   {
     name: "mcpm_search",
@@ -61,12 +63,12 @@ export const TOOL_DEFINITIONS = [
   },
   {
     name: "mcpm_remove",
-    description: "Remove an MCP server from AI client configs.",
+    description: REMOVE_DESCRIPTION,
     inputSchema: {
       type: "object" as const,
       properties: {
         name: { type: "string", description: "Server name to remove" },
-        client: { type: "string", description: "Remove from specific client only" },
+        client: { type: "string", description: "Limit config edits to this client. Store removal still applies across clients." },
       },
       required: ["name"],
     },

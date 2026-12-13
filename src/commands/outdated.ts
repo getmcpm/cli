@@ -146,7 +146,7 @@ export async function handleOutdated(
   const installed = await getInstalledServers();
 
   if (installed.length === 0) {
-    output(options.json ? "[]" : "No servers installed.");
+    output(options.json ? "[]" : "No servers recorded in the mcpm store.");
     return;
   }
 
@@ -200,7 +200,7 @@ export async function handleOutdated(
 export function registerOutdatedCommand(program: Command): void {
   program
     .command("outdated")
-    .description("Show installed servers with available updates")
+    .description("Show servers in the mcpm store with available updates")
     .option("--json", "Output raw JSON")
     .action(async (opts: { json?: boolean }) => {
       const { getInstalledServers } = await import("../store/servers.js");

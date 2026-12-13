@@ -213,6 +213,7 @@ describe("runCleanupCommand when a client config cannot be read (#118)", () => {
 
     expect(text).toContain("1 pin entry is not held by any readable client config");
     expect(text).toContain("gemini-cli");
+    expect(text).toContain("VS Code accepts JSONC comments and trailing commas");
     expect(text).toContain("strict JSON");
     expect(text).toContain("Refusing to prune");
     // The bug: server-b was listed as an orphan, then pruned by --yes.

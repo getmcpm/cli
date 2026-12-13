@@ -436,6 +436,13 @@ describe("handleRemove", () => {
     expect(r.clients).toContain("cursor");
   });
 
+  it("limits a filtered removal miss to the requested client", async () => {
+    const deps = makeDeps();
+    await expect(handleRemove({ name: "io.github.test/missing", client: "cursor" }, deps))
+      .rejects.toThrow('not found in client "cursor"');
+    expect(deps.removeFromStore).not.toHaveBeenCalled();
+  });
+
   it("throws when server not found in any client", async () => {
     const adapter = {
       clientId: "cursor",
