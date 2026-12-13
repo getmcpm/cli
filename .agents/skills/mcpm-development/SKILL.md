@@ -65,15 +65,18 @@ cancellation separately. A safely cleaned-up detached survivor remains NO-GO.
 
 ## Requested review and fix loop
 
-Follow the user's model split: when requested, Sol builds and Astra reviews the
-final diff independently. Supply the exact base/head (or uncommitted diff), scope
-and evidence. Reviewers re-derive findings from current files, reproduce before
-fixing and report out-of-scope observations. Use separate writable checkouts for
-mutation testing; never restore/reset a shared dirty tree.
+Follow the user's builder and reviewer assignments. For example, if the user
+assigns Sol to build and Astra to review, Astra independently reviews the final
+diff. Supply the exact base/head (or uncommitted diff), scope and evidence.
+Reviewers re-derive findings from current files and report out-of-scope
+observations. Review-only work stops at reporting findings. Use separate
+writable checkouts for authorized mutation testing. Never restore or reset
+a shared dirty tree.
 
-Fix confirmed findings, run the checks affected by those fixes, then have the
-requested reviewer inspect the final result. If the requested model/tool is
-unavailable, say so; do not label self-review or another model as Astra review.
+The assigned builder reproduces findings before fixing them and reruns affected
+checks. Have the requested reviewer inspect the final result after fixes.
+If the requested model/tool is unavailable, say so. Do not label self-review
+or another model as Astra review.
 Do not infer approval, merge or publication from a clean local review.
 
 ## Documentation and handoff
@@ -91,8 +94,9 @@ self-contained. Update current backlog/release/status and the maintainer's mcpm
 Obsidian notes when relevant, available and within the user's authorized scope;
 absence of a private vault must not block an otherwise reviewable OSS change.
 
-Prepare a focused PR with problem, resulting behavior, exact validation and
-material limits. Verify remote state before saying a PR is open/merged or CI
-passed. Report what was built, what was reviewed/fixed, evidence and unchecked
+For local-only edits, hand off the diff and check results. When a PR is in scope,
+keep it focused and describe the problem, change, validation and material limits.
+Verify remote state before saying a PR is open/merged or CI passed.
+Report what was built, what was reviewed/fixed, evidence and unchecked
 limits; leave merge/tag/deploy to their actual authorization. For an authorized
 release, continue with the repo [release skill](../mcpm-release/SKILL.md).
