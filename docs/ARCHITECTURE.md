@@ -136,8 +136,10 @@ send accessible data. The [CI section](#cicd) describes the macOS enforcement jo
 └── guard-events.jsonl            — append-only event log (parse with jq)
 ```
 
-`BaseAdapter.writeAtomic` saves the original bytes of an existing configuration
-to `<config>.bak` only if that backup is absent. Later writes preserve it.
+`BaseAdapter.writeAtomic` saves existing configuration text to `<config>.bak`
+only if that backup is absent. Valid UTF-8 text retains its formatting and
+comments. Decoding can replace invalid byte sequences. Later adapter writes
+leave the backup untouched, so it may predate the change you want to undo.
 Before applying a batch, `guard enable` and `guard disable` separately attempt
 to snapshot each affected config as `<config>.guard-enable.bak` or
 `<config>.guard-disable.bak`. A failed batch snapshot does not stop the operation.

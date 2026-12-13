@@ -57,8 +57,8 @@ mcpm guard status
 ```
 
 Use `--client <name>` or `--server <name>` to narrow enrollment. Status reports
-recognized configuration and pin state; it does not prove your client loaded
-that configuration. New servers start with first-session pinning pending.
+recognized wrappers in client configuration. It does not show pin state or
+prove your client loaded that configuration.
 
 The relay supports **stdio only**. HTTP/SSE servers have no runtime inspection;
 explicit `--allow-unguarded` consent records that absence, without adding

@@ -127,8 +127,8 @@ Combining `--sarif` with `--fix` exits 2. See the [audit contract](CONTRACTS.md)
 | `mcpm why <name>` | Explain a server's trust score (breakdown of all components) |
 | `mcpm serve` | Start mcpm as an MCP server (stdio transport) |
 | `mcpm guard enable` | Wrap detected client configs with the inspection relay; Claude Code stdio gets a [file-policy preflight](MANAGED-POLICY-VALIDATION.md), with host coverage unknown |
-| `mcpm guard disable` | Restore original client configs |
-| `mcpm guard status` | Show what's wrapped and the per-server pin state |
+| `mcpm guard disable` | Unwrap recognized server entries in place. This does not restore a backup file. |
+| `mcpm guard status` | Show recognized wrappers and configuration issues by client. Tool pins are outside this report. |
 | `mcpm guard demo` | Run the synthetic prompt-injection scenario (visible block) |
 | `mcpm guard accept-drift <server>` | Preview a pin change with `--new-hash` or `--remove`. Applying it requires `--yes`. |
 | `mcpm guard mute <signature-id>` | Disable a signature with optional `--for <duration>` |

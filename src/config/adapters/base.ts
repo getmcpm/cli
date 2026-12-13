@@ -102,11 +102,9 @@ export abstract class BaseAdapter implements ConfigAdapter {
   /**
    * Write `data` to `configPath` atomically via a .tmp sibling.
    *
-   * Backup (#25): the .bak preserves the RAW original file bytes (not a
-   * re-serialized copy of the parsed object, which would lose formatting,
-   * key order, and JSONC comments). It is written exactly ONCE — if a .bak
-   * already exists it is never overwritten, so the user's pre-mcpm config
-   * state survives any number of later mcpm operations.
+   * Backup (#25): the .bak preserves valid UTF-8 text, including formatting,
+   * key order and JSONC comments. Invalid byte sequences can be replaced
+   * during decoding. An existing .bak is never overwritten here.
    *
    * Symlink safety (#26): all sibling writes are exclusive (flag "wx" =
    * O_CREAT|O_EXCL), mirroring the idiom in src/guard/pins.ts &
@@ -132,7 +130,7 @@ export abstract class BaseAdapter implements ConfigAdapter {
     // defense-in-depth for any caller reaching writeAtomic directly.)
     await assertNotSymlink(configPath);
 
-    // #25: back up the RAW original bytes exactly once. Skip if the config
+    // #25: back up the original UTF-8 text once. Skip if the config
     // does not exist yet, and never clobber an existing .bak. The exclusive
     // "wx" flag (#26) means a concurrent/ pre-placed .bak symlink fails with
     // EEXIST rather than redirecting the write.

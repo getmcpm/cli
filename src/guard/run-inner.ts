@@ -982,9 +982,10 @@ function ambiguousPinFinding(serverName: string, toolName: string): InspectFindi
       `name for this server is visually indistinguishable from it after Unicode ` +
       `normalization. A server cannot be trusted to have done this by accident: it ` +
       `is how a look-alike name is made to read as a brand-new tool. Inspect the ` +
-      `pinned names with \`mcpm guard status\`, and if the server is trusted, drop the ` +
-      `stale entries with \`mcpm guard accept-drift --server <name> --remove --tool <tool>\` ` +
-      `and let the next session re-pin.`,
+      `pinned names in ~/.mcpm/pins.json. Only if you trust the server and have ` +
+      `verified the exact stale key, preview its removal with ` +
+      `\`mcpm guard accept-drift <server> --remove --tool <tool>\`. ` +
+      `Re-run with --yes to apply. The next session can capture a new pin.`,
   };
 }
 
