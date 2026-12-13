@@ -160,6 +160,19 @@ describe("enableGuardAcrossClients", () => {
     expect(cursorState.b?.args?.[0]).toBeUndefined();
   });
 
+  test("limits a server miss to the selected client and distinguishes a failed read", async () => {
+    const cursor = makeAdapter("cursor", {});
+    const deps = makeDeps({ cursor, vscode: makeAdapter("vscode", { demo: { command: "node" } }) });
+    const filter = { client: "cursor", server: "demo" } as const;
+    for (const change of [enableGuardAcrossClients, disableGuardAcrossClients]) {
+      await expect(change(deps, filter)).rejects.toThrow(/demo.*not found in the cursor config/);
+    }
+    const unreadable = makeDeps({ cursor: { ...cursor, async read() { throw new Error("unreadable"); } } });
+    for (const change of [enableGuardAcrossClients, disableGuardAcrossClients]) {
+      await expect(change(unreadable, filter)).rejects.toThrow(/could not read.*cursor/i);
+    }
+  });
+
   test("unknown --client filter throws", async () => {
     const deps = makeDeps({ cursor: makeAdapter("cursor", {}) });
     await expect(

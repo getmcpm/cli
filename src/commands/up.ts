@@ -50,7 +50,7 @@ import { isWrapped, unwrapEntry, rewrapEntry, assertUnambiguousWrap } from "../g
 import { assessReleaseAge, DEFAULT_MIN_RELEASE_AGE_HOURS } from "../scanner/cooldown.js";
 import { extractRegistryMeta } from "../utils/format-trust.js";
 import { assessServerStatus } from "../scanner/registry-status.js";
-import { applyKeychainSecrets, type SecretsMode, setSecrets as _setSecrets } from "../store/keychain.js";
+import { applyKeychainSecrets, KEYCHAIN_GUARD_GUIDANCE, type SecretsMode, setSecrets as _setSecrets } from "../store/keychain.js";
 import { isNewUnguarded } from "../guard/unguarded.js";
 import { classifyIntegrity, frozenVerdict, memoizeIntegrity } from "../stack/frozen-verify.js";
 import {
@@ -288,7 +288,7 @@ export async function handleUp(
   // Step 3: Detect clients
   const clients = await deps.detectClients();
   if (clients.length === 0) {
-    throw new Error("No supported AI clients found.");
+    throw new Error("No supported client configs detected.");
   }
 
   // Step 4: Filter servers by profile
@@ -442,7 +442,7 @@ export async function handleUp(
     }
   }
 
-  // Step 9: Strict mode — remove servers not in mcpm.yaml
+  // Step 9: Strict mode — remove servers not in the selected stack
   if (options.strict && !options.dryRun) {
     await handleStrictRemoval(stackFile, clients, options, deps, results);
   }
@@ -529,7 +529,7 @@ export async function handleUp(
         "against other-user/offline access (not same-user processes); without one a " +
         "machine-derived key is used that guards casual local inspection only, NOT file " +
         "exfiltration — run `mcpm secrets migrate` once a keychain is available. " +
-        "Run `mcpm guard enable` (then restart your IDE) so they resolve at launch."
+        KEYCHAIN_GUARD_GUIDANCE
     );
   }
 
@@ -1268,7 +1268,7 @@ async function handleStrictRemoval(
         name,
         status: "skipped",
         message:
-          `in ${clientId} but not in mcpm.yaml, and its entry does not match the ` +
+          `in ${clientId} but not in the selected stack, and its entry does not match the ` +
           `expected shape — NOT removed (fix the entry, then re-run)`,
       });
       deps.recordResult?.({ name, status: "skipped" });
@@ -1283,14 +1283,14 @@ async function handleStrictRemoval(
 
       if (options.ci && !options.yes) {
         throw new Error(
-          `--strict --ci requires --yes to remove servers not in mcpm.yaml. ` +
+          `--strict --ci requires --yes to remove servers not in the selected stack. ` +
             `Server "${name}" in ${clientId} would be removed.`
         );
       }
 
       if (!options.ci && options.yes !== true) {
         const confirmed = await deps.confirm(
-          `Remove "${name}" from ${clientId}? (not in mcpm.yaml)`
+          `Remove "${name}" from ${clientId}? (not in the selected stack)`
         );
         if (!confirmed) continue;
       }
@@ -1299,7 +1299,7 @@ async function handleStrictRemoval(
       results.push({
         name,
         status: "removed",
-        message: `removed from ${clientId} (not in mcpm.yaml)`,
+        message: `removed from ${clientId} (not in the selected stack)`,
       });
       deps.recordResult?.({ name, status: "removed" });
       deps.output(`  - ${name}: removed from ${clientId}`);
@@ -1348,12 +1348,12 @@ import { fetchNpmProvenance as _fetchNpmProvenance } from "../registry/npm-prove
 export function registerUpCommand(program: Command): void {
   program
     .command("up")
-    .description("Install selected servers from mcpm.yaml with trust checks")
+    .description("Install servers from the selected stack with trust checks")
     .option("-f, --file <path>", "path to mcpm.yaml", "mcpm.yaml")
     .option("-p, --profile <name>", "select matching servers and servers without a profiles field")
     .option("--dry-run", "preview without installing or writing client configs or locks (shadow checks may create ~/.mcpm)")
     .option("--ci", "Run without prompts. Check warnings because partial client writes can exit 0.")
-    .option("--strict", "remove servers not declared in mcpm.yaml")
+    .option("--strict", "remove servers not declared in the selected stack, across all profiles")
     .option("-y, --yes", "skip confirmation prompts (required with --strict --ci)")
     .option("--secrets <mode>", "where to store secret env vars: 'keychain' (encrypted in ~/.mcpm, resolved by mcpm guard at launch) or 'plaintext' (default); 'keychain' is rejected with --ci", parseSecretsMode)
     .option("--allow-unguarded", "Allow URL entries without relay inspection. Saving consent by server name across clients is best-effort.")

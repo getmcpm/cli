@@ -295,6 +295,21 @@ it.each(["enable", "disable"])("guard %s help lists every supported client", (co
 });
 
 describe("CLI smoke — rendered recovery guidance", () => {
+  it.each([
+    ["remove", "demo", "--yes"],
+    ["enable", "demo"],
+    ["disable", "demo"],
+    ["guard", "enable", "--server", "demo"],
+    ["guard", "disable", "--server", "demo"],
+  ])("reports no detected configs for %s %s", (...args) => {
+    withHome((home) => {
+      const result = run(args, home, { APPDATA: home });
+      expect(result.code).toBe(1);
+      expect(result.out).toContain("No supported client configs detected.");
+      expect(result.out).not.toContain("not found");
+    });
+  });
+
   it("leaves an existing URL configured and preserves the retry scope", () => {
     withHome((home) => {
       const config = path.join(home, ".cursor/mcp.json");

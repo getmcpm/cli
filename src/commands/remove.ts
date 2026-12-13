@@ -54,9 +54,7 @@ export async function removeHandler(
   if (options.client !== undefined) {
     const targetClient = options.client as ClientId;
     if (!installedClients.includes(targetClient)) {
-      throw new Error(
-        `Client "${targetClient}" is not installed on this machine.`
-      );
+      throw new Error(clientConfigNotDetected(targetClient));
     }
     installedClients = [targetClient];
   }
@@ -83,7 +81,8 @@ export async function removeHandler(
 
   // 4. Handle not-found case.
   if (clientsWithServer.length === 0) {
-    const scope = options.client ? `client "${options.client}"` : "any client config";
+    if (installedClients.length === 0) throw new Error("No supported client configs detected.");
+    const scope = options.client ? `client "${options.client}"` : "the checked client configs";
     throw new Error(`Server '${name}' not found in ${scope}.`);
   }
 
@@ -124,7 +123,7 @@ export async function removeHandler(
 
 import { Command } from "commander";
 import chalk from "chalk";
-import { detectInstalledClients as _detectClients } from "../config/detector.js";
+import { clientConfigNotDetected, detectInstalledClients as _detectClients } from "../config/detector.js";
 import { getConfigPath as _getConfigPath } from "../config/paths.js";
 import { removeInstalledServer as _removeFromStore } from "../store/servers.js";
 import { getAdapter as getAdapterDefault } from "../config/index.js";

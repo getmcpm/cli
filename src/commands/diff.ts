@@ -206,7 +206,7 @@ export async function handleDiff(
       entries.push({
         name,
         status: "extra",
-        detail: "not in mcpm.yaml",
+        detail: "not in the selected stack",
         clients: inst.map(({ client }) => client),
       });
     }
@@ -235,7 +235,7 @@ export async function handleDiff(
   const matched = entries.filter((e) => e.status === "match");
 
   if (missing.length > 0) {
-    deps.output("Missing (in mcpm.yaml but not installed):");
+    deps.output("Missing (in the selected stack but not found in readable configs):");
     for (const e of missing) {
       deps.output(`  - ${sanitizeForTerminal(e.name)} (${sanitizeForTerminal(e.detail)})`);
     }
@@ -253,7 +253,7 @@ export async function handleDiff(
   }
 
   if (extra.length > 0) {
-    deps.output("Extra (installed but not in mcpm.yaml):");
+    deps.output("Extra (configured but not in the selected stack):");
     for (const e of extra) {
       deps.output(`  + ${sanitizeForTerminal(e.name)} [${e.clients.join(", ")}]`);
     }
@@ -363,7 +363,7 @@ export function registerDiffCommand(program: Command): void {
   program
     .command("diff")
     .description(
-      "Compare installed servers against mcpm.yaml and lock file"
+      "Compare configured servers against the selected stack and its lock file"
     )
     .option("-f, --file <path>", "path to mcpm.yaml", "mcpm.yaml")
     .option("--json", "output as JSON")

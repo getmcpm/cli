@@ -120,11 +120,13 @@ describe("install --secrets keychain", () => {
   it("encrypts secret vars + writes placeholders; non-secrets stay inline", async () => {
     const adapter = installAdapter();
     const setSecrets = vi.fn().mockResolvedValue(undefined);
+    const deps = installDeps(adapter, { setSecrets });
     await handleInstall(
       "io.github.test/my-server",
-      { yes: true, secrets: "keychain" },
-      installDeps(adapter, { setSecrets })
+      { client: "claude-desktop", yes: true, secrets: "keychain" },
+      deps
     );
+    expect(deps.output).toHaveBeenCalledWith(expect.stringContaining("mcpm guard enable --client <id> --server <name>"));
 
     // Exactly the secret-flagged var is stored (REGION, non-secret, is excluded).
     expect(setSecrets).toHaveBeenCalledWith(id, { API_KEY: "sk-xyz" });
@@ -274,7 +276,9 @@ describe("up --secrets keychain", () => {
     const stackPath = await writeStackAndLock(stackWithSecret, lockA);
     const adapter = upAdapter();
     const setSecrets = vi.fn().mockResolvedValue(undefined);
-    await handleUp({ stackFile: stackPath, secrets: "keychain" }, upDeps(adapter, { setSecrets }));
+    const deps = upDeps(adapter, { setSecrets });
+    await handleUp({ stackFile: stackPath, secrets: "keychain" }, deps);
+    expect(deps.output).toHaveBeenCalledWith(expect.stringContaining("mcpm guard enable --client <id> --server <name>"));
 
     const id = deriveKeychainId("io.github.test/server-a");
     expect(setSecrets).toHaveBeenCalledWith(id, { SERVER_A_SECRET: "prompted-secret" });

@@ -107,13 +107,13 @@ describe("handleDisable", () => {
     expect(claudeAdapter.setServerDisabled).not.toHaveBeenCalled();
   });
 
-  it("throws when --client is not installed", async () => {
+  it("throws when --client has no detected config", async () => {
     const deps = makeDeps({
       detectClients: vi.fn().mockResolvedValue(["claude-desktop"] as ClientId[]),
     });
     await expect(
       handleDisable("my-server", { client: "vscode" }, deps)
-    ).rejects.toThrow(/vscode.*not.*installed/i);
+    ).rejects.toThrow(/config.*vscode.*not detected/i);
   });
 
   it("throws when --client is an invalid client id", async () => {

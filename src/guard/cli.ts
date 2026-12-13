@@ -572,7 +572,7 @@ export async function runStatusCommand(opts: StatusOpts): Promise<void> {
       opts.helpFallback();
       return;
     }
-    opts.write("No MCP clients detected.\n");
+    opts.write("No supported client configs detected.\n");
     return;
   }
   if (status.totalWrapped === 0 && opts.helpFallback) {

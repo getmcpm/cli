@@ -1,12 +1,17 @@
 /**
- * Detects which AI clients are installed by checking whether their config
- * files are accessible on the current machine.
+ * Probe known client config paths. A path check cannot establish whether
+ * the client application is installed or its configuration can be parsed.
  */
 
 import { access } from "fs/promises";
 import { CLIENT_IDS, getConfigPath } from "./paths.js";
 import type { ClientId } from "./paths.js";
+import { sanitizeForTerminal } from "../guard/sanitize.js";
 import { isEnoent } from "../utils/fs.js";
+
+export function clientConfigNotDetected(client: string): string {
+  return `Config for client "${sanitizeForTerminal(client)}" not detected. Check the client ID, config path and permissions.`;
+}
 
 /**
  * Returns the list of client IDs whose config files exist and are accessible.

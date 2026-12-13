@@ -436,6 +436,13 @@ describe("handleRemove", () => {
     expect(r.clients).toContain("cursor");
   });
 
+  it("reports an undetected config without inferring client installation", async () => {
+    const deps = makeDeps({ detectClients: vi.fn().mockResolvedValue(["cursor"]) });
+    await expect(handleRemove({ name: "io.github.test/missing", client: "vscode" }, deps))
+      .rejects.toThrow(/config.*vscode.*not detected/i);
+    expect(deps.removeFromStore).not.toHaveBeenCalled();
+  });
+
   it("limits a filtered removal miss to the requested client", async () => {
     const deps = makeDeps();
     await expect(handleRemove({ name: "io.github.test/missing", client: "cursor" }, deps))

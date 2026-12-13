@@ -32,7 +32,7 @@ import { assessReleaseAge, DEFAULT_MIN_RELEASE_AGE_HOURS } from "../scanner/cool
 import { assessServerStatus } from "../scanner/registry-status.js";
 import { sanitizeForTerminal } from "../guard/sanitize.js";
 import { DANGEROUS_FLAG_PREFIXES } from "../scanner/patterns.js";
-import { applyKeychainSecrets, type SecretsMode, setSecrets as _setSecrets } from "../store/keychain.js";
+import { applyKeychainSecrets, KEYCHAIN_GUARD_GUIDANCE, type SecretsMode, setSecrets as _setSecrets } from "../store/keychain.js";
 import { packageCoordinate, preferredPackage, packageForCoordinate, validateIdentifier, assertPublication, type PackageCoordinate } from "../registry/package-coordinate.js";
 export { validateIdentifier } from "../registry/package-coordinate.js";
 
@@ -611,7 +611,7 @@ export async function handleInstall(
 
   if (targetClients.length === 0) {
     throw new Error(
-      `No supported AI clients found. Supported client IDs: ${CLIENT_IDS.join(", ")}.`
+      `No supported client configs detected. Supported client IDs: ${CLIENT_IDS.join(", ")}.`
     );
   }
 
@@ -623,9 +623,7 @@ export async function handleInstall(
     }
     const requestedId = options.client as ClientId;
     if (!targetClients.includes(requestedId)) {
-      throw new Error(
-        `Client "${requestedId}" is not installed on this machine.`
-      );
+      throw new Error(clientConfigNotDetected(requestedId));
     }
     targetClients = [requestedId];
   }
@@ -775,8 +773,7 @@ export async function handleInstall(
           "same-user processes); without one a machine-derived key is used that guards " +
           "casual local inspection only, NOT file exfiltration — run `mcpm secrets migrate` " +
           "once a keychain is available. " +
-          "Run `mcpm guard enable` (then restart your IDE) so they resolve at launch — " +
-          "until guard wraps this server it receives the literal placeholder."
+          KEYCHAIN_GUARD_GUIDANCE
         )
       );
     } else {
@@ -832,7 +829,7 @@ export async function handleInstall(
 import { Command, InvalidArgumentError } from "commander";
 import chalk from "chalk";
 import { input, password } from "@inquirer/prompts";
-import { detectInstalledClients as _detectClients } from "../config/detector.js";
+import { clientConfigNotDetected, detectInstalledClients as _detectClients } from "../config/detector.js";
 import { getConfigPath as _getConfigPath } from "../config/paths.js";
 import { addInstalledServer as _addToStore } from "../store/servers.js";
 import { scanTier1 as _scanTier1 } from "../scanner/tier1.js";

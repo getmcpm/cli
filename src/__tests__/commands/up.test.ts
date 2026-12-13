@@ -517,7 +517,7 @@ servers:
 
     await expect(
       handleUp({ stackFile: stackPath, strict: true, ci: true }, deps)
-    ).rejects.toThrow("--strict --ci requires --yes");
+    ).rejects.toThrow(/--strict --ci requires --yes.*selected stack/);
   });
 
   it("removes extra servers with --strict --yes", async () => {
@@ -546,6 +546,7 @@ servers:
     });
 
     await handleUp({ stackFile: stackPath, strict: true }, deps);
+    expect(deps.confirm).toHaveBeenCalledWith(expect.stringContaining("not in the selected stack"));
     expect(adapter.removeServer).not.toHaveBeenCalled();
   });
 

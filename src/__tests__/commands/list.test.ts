@@ -173,7 +173,7 @@ describe("handleList — no clients installed", () => {
 
     await handleList({}, { detectClients, getAdapter, getPath, output });
 
-    expect(lines.join("\n")).toContain("No MCP servers installed");
+    expect(lines.join("\n")).toContain("No supported client configs detected");
   });
 
   it("includes search suggestion in empty message", async () => {
@@ -216,7 +216,7 @@ describe("handleList — clients detected but no servers", () => {
 
     await handleList({}, { detectClients, getAdapter, getPath, output });
 
-    expect(lines.join("\n")).toContain("No MCP servers installed");
+    expect(lines.join("\n")).toContain("No MCP servers found in the checked configs");
   });
 });
 
@@ -274,10 +274,10 @@ describe("handleList — --client filter", () => {
 
     await handleList({ client: "claude-desktop" }, { detectClients, getAdapter, getPath, output });
 
-    expect(lines.join("\n")).toContain("No MCP servers installed");
+    expect(lines.join("\n")).toContain("No MCP servers found in the claude-desktop config");
   });
 
-  it("shows empty message when --client specifies a client not installed", async () => {
+  it("shows empty message when --client has no detected config", async () => {
     const detectClients = vi.fn().mockResolvedValue(["cursor"]);
     const cursorAdapter = makeMockAdapter(CURSOR_SERVERS);
     const getAdapter = vi.fn().mockReturnValue(cursorAdapter);
@@ -288,7 +288,7 @@ describe("handleList — --client filter", () => {
     // Filter for claude-desktop, which is not in detected clients
     await handleList({ client: "claude-desktop" }, { detectClients, getAdapter, getPath, output });
 
-    expect(lines.join("\n")).toContain("No MCP servers installed");
+    expect(lines.join("\n")).toContain('Config for client "claude-desktop" not detected');
   });
 });
 
@@ -460,7 +460,7 @@ describe("handleList — unreadable entries (#59)", () => {
     await handleList({}, deps);
     const text = lines.join("\n");
     expect(text).toContain("broken");
-    expect(text).not.toContain("No MCP servers installed");
+    expect(text).toContain("No readable MCP servers found");
   });
 
   it("sanitizes a config-supplied name before it reaches the terminal", async () => {

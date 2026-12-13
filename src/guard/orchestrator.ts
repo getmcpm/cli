@@ -147,8 +147,14 @@ async function runAcrossClients(
   if (filter?.server !== undefined) {
     const matched = reports.some((r) => r.servers.some((s) => s.name === filter.server));
     if (!matched && !reports.some(report => report.error?.startsWith("Claude Code file policy"))) {
+      if (targetClients.length === 0) throw new Error("No supported client configs detected.");
+      const unreadable = plans.filter(plan => plan.readError !== undefined).map(plan => plan.clientId);
+      if (unreadable.length > 0) {
+        throw new Error(`Could not read config for ${unreadable.join(", ")}. Server lookup is incomplete. Run \`mcpm doctor\` for details.`);
+      }
+      const scope = filter.client ? `the ${filter.client} config` : "the detected client configs";
       throw new Error(
-        `--server "${filter.server}" not found in any detected client config. ` +
+        `--server "${filter.server}" not found in ${scope}. ` +
           `Run \`mcpm guard status\` to see available servers.`,
       );
     }
@@ -273,7 +279,7 @@ async function selectTargetClients(
   if (clientFilter === undefined) return detected;
   if (!detected.includes(clientFilter)) {
     throw new Error(
-      `Client "${clientFilter}" not detected. Available: ${detected.join(", ") || "(none)"}`,
+      `Config for client "${clientFilter}" not detected. Detected configs: ${detected.join(", ") || "(none)"}`,
     );
   }
   return [clientFilter];

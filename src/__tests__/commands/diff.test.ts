@@ -71,7 +71,7 @@ describe("handleDiff", () => {
     const outputCalls = (deps.output as ReturnType<typeof vi.fn>).mock.calls
       .map((c) => c[0])
       .join("\n");
-    expect(outputCalls).toContain("Missing");
+    expect(outputCalls).toContain("Missing (in the selected stack");
     expect(outputCalls).toContain("server-a");
   });
 
@@ -91,7 +91,7 @@ describe("handleDiff", () => {
     const outputCalls = (deps.output as ReturnType<typeof vi.fn>).mock.calls
       .map((c) => c[0])
       .join("\n");
-    expect(outputCalls).toContain("Extra");
+    expect(outputCalls).toContain("Extra (configured but not in the selected stack");
     expect(outputCalls).toContain("extra-server");
   });
 
@@ -412,7 +412,7 @@ describe("handleDiff — malformed entries", () => {
     expect(text).toContain("Unreadable");
     expect(text).toMatch(/1 unreadable/);
     // The false claim: it must not be listed under Missing.
-    expect(text).not.toMatch(/Missing \(in mcpm\.yaml but not installed\):/);
+    expect(text).not.toMatch(/Missing \(in the selected stack/);
   });
 
   it("surfaces an UNDECLARED unreadable entry (in neither loop otherwise)", async () => {

@@ -520,13 +520,13 @@ describe("handleInstall — --client flag", () => {
     expect(claudeAdapter.addServer).not.toHaveBeenCalled();
   });
 
-  it("throws if specified --client is not installed", async () => {
+  it("throws if specified --client has no detected config", async () => {
     const deps = makeDeps({
       detectClients: vi.fn().mockResolvedValue(["claude-desktop"] as ClientId[]),
     });
     await expect(
       handleInstall("io.github.test/my-server", { client: "vscode" }, deps)
-    ).rejects.toThrow(/vscode.*not.*install/i);
+    ).rejects.toThrow(/config.*vscode.*not detected/i);
   });
 
   it("records only the specified client in the store", async () => {
@@ -1360,7 +1360,7 @@ describe("handleInstall — no clients detected", () => {
     });
     await expect(
       handleInstall("io.github.test/my-server", {}, deps)
-    ).rejects.toThrow(/No supported AI clients found.*claude-code.*gemini-cli/i);
+    ).rejects.toThrow(/No supported client configs detected.*claude-code.*gemini-cli/i);
   });
 });
 

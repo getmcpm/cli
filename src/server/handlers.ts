@@ -10,6 +10,7 @@ import { buildAuditReport, type AuditReportDeps, type AuditReportModel } from ".
 import { checkScannerAvailable, scanTier2 } from "../scanner/tier2.js";
 import { InstalledServerNotFoundError } from "../store/servers.js";
 import type { ClientId } from "../config/paths.js";
+import { clientConfigNotDetected } from "../config/detector.js";
 import { CLIENT_IDS } from "../config/paths.js";
 import type { ConfigAdapter, McpServerEntry } from "../config/adapters/index.js";
 import type { ServerEntry } from "../registry/types.js";
@@ -136,7 +137,7 @@ async function resolveClients(
 ): Promise<ClientId[]> {
   const detected = await deps.detectClients();
   if (detected.length === 0) {
-    throw new Error("No supported AI clients found.");
+    throw new Error("No supported client configs detected.");
   }
   if (requestedClient !== undefined) {
     if (!CLIENT_IDS.includes(requestedClient as ClientId)) {
@@ -146,7 +147,7 @@ async function resolveClients(
     }
     const id = requestedClient as ClientId;
     if (!detected.includes(id)) {
-      throw new Error(`Client "${requestedClient}" is not installed.`);
+      throw new Error(clientConfigNotDetected(requestedClient));
     }
     return [id];
   }

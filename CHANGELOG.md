@@ -10,6 +10,9 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Scope strict removal and diff messages to the selected stack. Limit
+  keychain setup advice to affected entries and distinguish empty,
+  undetected and unreadable client configurations.
 - Keep stack recovery instructions scoped to the original file and options.
   Explain which servers a profile selects, how to unwrap one client entry
   and how Guard findings map to MCP03.

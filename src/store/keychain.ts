@@ -503,6 +503,11 @@ export async function migrateToKeychain(): Promise<{
  */
 export type SecretsMode = "plaintext" | "keychain";
 
+export const KEYCHAIN_GUARD_GUIDANCE =
+  "Without Guard, the server receives literal keychain placeholders. For each affected stdio entry, " +
+  "check the client and server name. If unwrapped, run `mcpm guard enable --client <id> --server <name>` " +
+  "with --confine if originally used. Verify the wrapper and expected markers before restarting the client.";
+
 /**
  * Resolve a server's env map for writing to a client config under the given
  * secrets mode. In "keychain" mode, every key for which `isSecret(key)` is true
