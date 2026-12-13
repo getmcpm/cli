@@ -219,8 +219,11 @@ with that result. URL rows report the mismatch category without printing endpoin
 values. The comparison uses literal URL strings and distinguishes URL entries from
 command entries.
 
-With no installed servers, `mcpm update --json` and `mcpm outdated --json`
-exit 0 and write `[]` to stdout. Plain invocations print `No servers installed.`.
+With an empty mcpm store, `mcpm update --json` and `mcpm outdated --json`
+exit 0 and write `[]` to stdout. Plain invocations on main after v0.54.10
+print `No servers recorded in the mcpm store.` The older message in v0.54.10,
+`No servers installed.`, also refers only to the store. Client configurations
+can still contain servers.
 
 **Update checks on main after v0.54.10 ([#414](https://github.com/getmcpm/cli/pull/414)).**
 The following ordering and duplicate-record protections are absent in

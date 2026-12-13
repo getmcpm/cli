@@ -788,7 +788,7 @@ export async function runCleanupCommand(opts: CleanupOpts): Promise<number> {
     );
     writeUnreadable();
     if (unreadable.some((u) => /\bJSON\b/.test(u.error))) {
-      opts.write("mcpm reads client configs as strict JSON: comments and trailing commas are not supported.\n");
+      opts.write("VS Code accepts JSONC comments and trailing commas. Other supported clients require strict JSON for mcpm cleanup.\n");
     }
     opts.write(
       `A server configured there cannot be told apart from an orphan.\n` +

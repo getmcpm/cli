@@ -95,7 +95,7 @@ describe("handleOutdated", () => {
   it("shows 'nothing installed' when server list is empty", async () => {
     getInstalledServers.mockResolvedValue([]);
     await run();
-    expect(output.join("")).toContain("No servers installed");
+    expect(output.join("")).toContain("No servers recorded in the mcpm store");
   });
 
   it("shows 'all up to date' when no new versions exist", async () => {

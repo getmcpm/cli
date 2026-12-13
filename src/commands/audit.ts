@@ -302,11 +302,11 @@ export async function handleAudit(
   const servers = await getInstalledServers();
 
   if (servers.length === 0) {
-    output("No servers installed. Install one first: mcpm install <name>");
+    output("No servers recorded in the mcpm store.");
     return 0;
   }
 
-  const spinner = ora({ text: "Auditing installed servers...", isSilent: !process.stdout.isTTY }).start();
+  const spinner = ora({ text: "Auditing servers in the mcpm store...", isSilent: !process.stdout.isTTY }).start();
 
   // Check Tier 2 scanner availability once
   const hasExternalScanner = await checkScannerAvailable();

@@ -16,6 +16,7 @@ import {
   RemoveInput,
   SetupInput,
   UpInput,
+  REMOVE_DESCRIPTION,
   UP_DESCRIPTION,
   SearchOutput,
   InfoOutput,
@@ -124,7 +125,7 @@ export function registerTools(
   });
 
   server.registerTool("mcpm_remove", {
-    description: "Remove an MCP server from client configs",
+    description: REMOVE_DESCRIPTION,
     inputSchema: RemoveInput,
     annotations: { destructiveHint: true },
   }, async (args) => {

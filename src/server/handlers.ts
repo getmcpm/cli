@@ -443,7 +443,8 @@ export async function handleRemove(
   }
 
   if (planned.length === 0) {
-    throw new Error(`Server "${args.name}" not found in any client config.`);
+    const scope = args.client ? `client "${args.client}"` : "any detected client config";
+    throw new Error(`Server "${args.name}" not found in ${scope}.`);
   }
   for (const { clientId, adapter, configPath } of planned) {
     await adapter.removeServer(configPath, args.name);

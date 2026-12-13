@@ -144,8 +144,7 @@ describe("handleAudit — no servers installed", () => {
     const deps = makeDeps({ getInstalledServers: vi.fn().mockResolvedValue([]) });
     const lines: string[] = [];
     await handleAudit({}, { ...deps, output: (t) => lines.push(t) });
-    expect(lines.join("\n")).toMatch(/no servers installed/i);
-    expect(lines.join("\n")).toMatch(/mcpm install/i);
+    expect(lines.join("\n")).toMatch(/no servers recorded in the mcpm store/i);
   });
 
   it("does not call getServer when no servers are installed", async () => {
