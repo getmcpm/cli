@@ -248,13 +248,20 @@ with the intended package installed. A `match` can mean the version could
 not be extracted, and says nothing about the other clients' versions.
 Any trust score shown comes from the lock.
 
-For URL servers, `mcpm diff` compares each readable client entry locally against
-the stack URL and checks the locked URL when present. The JSON array can contain
-multiple rows for one name when clients disagree. Each row lists only the clients
-with that result. URL rows report the mismatch category without printing endpoint
-values. The comparison uses literal URL strings and distinguishes URL entries from
-command entries. URL comparison ignores headers and environment settings,
-so a `match` can survive the [loss of those settings during installation](USAGE.md#stacks-and-ci).
+`mcpm diff` requires a lock file. For a URL declared in the stack with at
+least one readable client entry, mcpm checks the lock first.
+
+- If the lock specifies a registry package or a different URL, one
+  `mismatch` row groups all readable copies. This reports a conflict
+  between the stack and lock. It does not establish which clients differ
+  from the stack because mcpm skips their individual transport and URL checks.
+- If the locked URL matches or the lock has no entry for that name, mcpm
+  checks each readable copy against the stack. It distinguishes command
+  entries from URL entries and compares `url` strings literally. Clients
+  with the same comparison detail share a row.
+
+URL rows omit endpoint values. The comparison ignores headers and environment
+settings, so a `match` can survive the [loss of those settings during installation](USAGE.md#stacks-and-ci).
 
 **Interactive JSON limits.** Both `install --json` and `update --json` can
 write confirmation prompts to stdout, so the entire stream may fail to parse
