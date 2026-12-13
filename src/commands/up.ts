@@ -1344,11 +1344,11 @@ import { fetchNpmProvenance as _fetchNpmProvenance } from "../registry/npm-prove
 export function registerUpCommand(program: Command): void {
   program
     .command("up")
-    .description("Install all servers from mcpm.yaml with trust verification")
+    .description("Install selected servers from mcpm.yaml with trust checks")
     .option("-f, --file <path>", "path to mcpm.yaml", "mcpm.yaml")
     .option("-p, --profile <name>", "install only servers matching this profile")
     .option("--dry-run", "preview without installing or writing client configs or locks (shadow checks may create ~/.mcpm)")
-    .option("--ci", "CI mode: no interactive prompts, exit nonzero on failure")
+    .option("--ci", "Run without prompts. Check warnings because partial client writes can exit 0.")
     .option("--strict", "remove servers not declared in mcpm.yaml")
     .option("-y, --yes", "skip confirmation prompts (required with --strict --ci)")
     .option("--secrets <mode>", "where to store secret env vars: 'keychain' (encrypted in ~/.mcpm, resolved by mcpm guard at launch) or 'plaintext' (default); 'keychain' is rejected with --ci", parseSecretsMode)

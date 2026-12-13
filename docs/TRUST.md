@@ -34,7 +34,8 @@ assessments.
 
 Without an external scanner, `maxPossible` is 80: the external bucket is dropped from
 the denominator rather than counted as a failure. That denominator is not the achievable
-ceiling of current commands. Search/info report a global `maxAchievableScore` of 62/80;
+ceiling of current commands. The MCP tools `mcpm_search` and `mcpm_info` report a global
+`maxAchievableScore` of 62/80.
 npm launchers top out at 60/80. See [agent evidence](AGENT-WORKFLOW.md) for
 performed/unrun checks. The static scan catches common patterns but cannot detect all
 vulnerabilities. Treat the score as a signal, not a guarantee.
@@ -64,8 +65,13 @@ dated scanner assessment, not a current survey of all providers; see [the implem
 rationale](../src/scanner/tier2.ts).
 
 Those 20 points **inform the score but cannot clear a safety floor.** The MCP server
-surface (`mcpm_install`, `mcpm_up`, `mcpm_setup`) enforces a hard trust floor of 25 that
-no caller-supplied value may lower — and since `MCPM_EXTERNAL_SCANNER` names an
+surface (`mcpm_install`, `mcpm_up`, `mcpm_setup`) enforces a hard trust floor
+of 25 points. **`mcpm_setup` uses an effective minimum of 50 points** because
+it delegates installation with the default threshold. Its initial filter
+raises lower requests to 50, honors higher requests up to the achievable
+ceiling and rejects thresholds above it.
+
+Since `MCPM_EXTERNAL_SCANNER` names an
 arbitrary executable, a two-line script printing `{"findings": []}` is caller-supplied
 input too. So the floor is compared against mcpm's own evidence only: health check +
 static scan + registry metadata, out of 80. The exclusion is one-directional — a scanner

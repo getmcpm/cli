@@ -59,7 +59,7 @@ export function registerPublishCommand(program: Command): void {
   pub
     .command("check")
     .description("Dry-run: show trust score and what would be submitted")
-    .option("--registry <url>", "Custom registry URL")
+    .option("--registry <url>", "Ignored by this local preview. Use it with mcpm publish to select the submission registry.")
     .option("--json", "Emit exactly the request body that would be POSTed to /v0.1/publish")
     .action(async (opts: { registry?: string; json?: boolean }) => {
       await handlePublishCheck(

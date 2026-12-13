@@ -12,10 +12,10 @@ do-not-proceed.
 | Command | `0` | non-zero | Notes |
 |---|---|---|---|
 | `mcpm --version` | always | — | prints `X.Y.Z` |
-| `mcpm up` | applied cleanly | `1` | blocks the run when any server is **blocked** (trust floor, integrity, policy) or **failed**, regardless of `--ci` |
-| `mcpm up --frozen` | frozen checks passed before installation, or no matching servers | `1` | blocks on a missing stack, integrity drift, an unverifiable record, a format mismatch or a provenance regression. A missing lock triggers automatic locking unless `--dry-run` is set. |
-| `mcpm verify` | lockfile integrity verified | `1` | repo-only, **client-free** CI gate: the same fail-closed integrity pass as `up --frozen` (drift / unverifiable / format mismatch / suspicious missing baseline), plus `1` when no lock file is found. `--json` emits the verify model |
-| `mcpm up --ci` | applied, no prompts | `1` | non-interactive; also non-zero on shadow collisions when combined with `--check-shadowing` |
+| `mcpm up` | no server reported as blocked or failed | `1` | Skips and partial client writes can still exit 0. Inspect warnings and resulting client configurations. |
+| `mcpm up --frozen` | applicable frozen checks passed, or no matching servers | `1` | blocks on a missing stack, integrity drift, an unverifiable record, a format mismatch or a provenance regression. A missing lock triggers automatic locking unless `--dry-run` is set. |
+| `mcpm verify` | applicable integrity, provenance and coverage checks passed | `1` | Requires a lock but no installed clients. A run can pass without checking any npm packages. Inspect `verified`, `checkedProvenanceCount` and `unenforceable` in `--json` output. |
+| `mcpm up --ci` | same as `up`, without prompts | `1` | Partial writes and skips remain possible. Detected shadow collisions also fail the run when shadow checking is enabled. |
 | `mcpm sync --check` | all clients in sync **and every config readable** | **`2`** on drift/conflict, on an entry that failed shape validation, or on a config that could not be read at all; `1` on error | **`2` is the drift signal** — the value CI consumes. `--json` emits the drift model. Since 0.37.0 (`#59`), `2` also covers "could not verify": previously an unreadable entry or config exited `0`, reporting in-sync over input never compared |
 | `mcpm audit` | no remaining risky rows or reported removal failures after any fix (see [duplicate names](#audit-removal-by-name)) | `1` for remaining **risky** rows, including lookup errors, or reported removal failures; **`2`** when the invocation cannot be satisfied | advisory findings (e.g. a delisted/deprecated server) lower the score but do not by themselves flip the exit. `2` is scoped to four invocations mcpm refuses outright: `--min-trust` above the highest score audit could produce for *every* scanned server, `--fix --json` without `--yes`, `--min-trust` without `--fix`, and `--sarif` with `--fix`. It is **not** a general "usage errors exit 2" promise — Commander's own argument-parse failures (e.g. `--min-trust 150`) still exit `1` |
 | `mcpm audit --report-json` | bounded selected assessment complete or empty inventory | `1` for incomplete assessment or existing risky score; `2` for incompatible report flags | Schema-version-1 coverage evidence; no host/installed-byte/health safety verdict. Existing audit formats remain unchanged; [report contract](AUDIT-REPORT.md) |
@@ -33,6 +33,12 @@ Any command exits `1` on an unhandled error. New non-zero codes may be *added* f
 new failure modes, but the meanings above will not be repurposed within `0.x`.
 
 ## Config & lockfile formats (stable, versioned)
+
+For a registry server, `mcpm up` counts the server as installed if at least
+one client write succeeds. Failed writes to other clients appear as warnings,
+including with `--ci` or `--frozen`. If all attempted writes for that server
+fail, the command exits 1. Check each target configuration and review skipped
+servers before relying on the summary.
 
 If you require an existing reviewed lock, check out the reviewed files and run
 `mcpm verify && mcpm up --frozen` in the same unchanged workspace. On its own,
