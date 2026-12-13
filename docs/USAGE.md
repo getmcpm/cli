@@ -106,6 +106,21 @@ with all its options, including any `--profile`, `--dry-run` and `--check-shadow
 A profile selects matching servers plus every server without a `profiles`
 field, even if the profile name matches no declaration.
 
+With `mcpm up --strict`, any declaration in the selected stack protects the
+name from removal, even under another profile. An empty selection or
+`--dry-run` skips removal planning entirely. Otherwise, mcpm considers
+readable entries absent from the whole stack for removal. Interactive runs
+ask before each removal unless you pass `--yes`. With `--ci`, mcpm refuses
+a removal unless you pass `--yes` and never prompts.
+
+Treat `mcpm diff` as a starting point for checking registry versions. It
+compares the first readable entry's package version or image tag with the
+locked MCP publication version. These can differ even for the intended
+package. Check each client's launch arguments against the locked
+`packageVersion` when available. A match can also mean that mcpm could
+not extract a version. Trust scores are snapshots from the lock.
+See [comparison coverage](CONTRACTS.md) for JSON and URL rows.
+
 `--check-shadowing` compares stored tool names in `~/.mcpm/pins.json` for the
 selected servers. A renamed or removed tool can leave an obsolete pin.
 Compare the stored names with current tool lists before retrying. The check
@@ -174,7 +189,7 @@ and review any warnings about unreadable entries.
 | `mcpm lock` | Resolve versions and create mcpm-lock.yaml with trust snapshots (+ npm provenance identity, WARNs on drift) |
 | `mcpm up` | Apply the selected stack entries with trust checks. Review skips and client warnings. |
 | `mcpm verify` | Check applicable lock integrity, provenance and stack coverage without clients. Inspect coverage with `--json`. |
-| `mcpm diff` | Compare installed servers against mcpm.yaml and lock file |
+| `mcpm diff` | Compare configured servers with the selected stack and lock. Registry version checks use only the first readable entry. |
 | `mcpm sync` | Show cross-client config drift across all detected clients (`--check` gates CI with exit 2, `--json`) |
 | `mcpm completions <shell>` | Generate shell completion scripts (bash, zsh, fish) |
 | `mcpm why <name>` | Explain a server's trust score (breakdown of all components) |

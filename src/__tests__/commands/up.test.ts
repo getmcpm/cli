@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { wrapEntry } from "../../guard/wrap.js";
-import { handleUp } from "../../commands/up.js";
+import { Command } from "commander";
+import { handleUp, registerUpCommand } from "../../commands/up.js";
 import type { UpDeps, UpOptions } from "../../commands/up.js";
 import type { ClientId } from "../../config/paths.js";
 import type { ServerEntry } from "../../registry/types.js";
@@ -510,7 +511,25 @@ servers:
     );
   });
 
-  it("errors with --strict --ci without --yes", async () => {
+  it("describes when strict removals and CI confirmation apply", () => {
+    const program = new Command();
+    registerUpCommand(program);
+    const help = program.commands[0].helpInformation().replace(/\s+/g, " ");
+    expect(help).toContain("all profiles");
+    expect(help).toContain("Skip removal planning on --dry-run or an empty selection");
+    expect(help).toContain("required for removals under --strict --ci");
+  });
+
+  it.each([true, false])("skips strict removals on a dry run or empty selection (dryRun=%s)", async (dryRun) => {
+    const stackPath = await writeStackAndLock(dryRun ? basicStack : 'version: "1"\nservers: {}\n', basicLock);
+    const adapter = makeAdapter({ extra: { command: "node" } });
+    const deps = makeDeps({ getAdapter: () => adapter });
+    await handleUp({ stackFile: stackPath, strict: true, ci: true, dryRun }, deps);
+    expect(adapter.removeServer).not.toHaveBeenCalled();
+    expect(deps.confirm).not.toHaveBeenCalled();
+  });
+
+  it("errors with --strict --ci without --yes when a removal is needed", async () => {
     const stackPath = await writeStackAndLock(basicStack, basicLock);
     const adapter = makeAdapter({ "extra-server": { command: "npx", args: ["-y", "extra"] } });
     const deps = makeDeps({

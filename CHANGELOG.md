@@ -10,6 +10,9 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Clarify which client and version `diff` compares, when `up --strict`
+  plans removals and when `sync --check` can succeed without a comparison.
+  Link the Guard pin file to its schema.
 - Distinguish tool pins from handshake pins in cleanup. Clarify audit
   exit codes, verification failures, mixed secret storage, build signer
   identity and the limits of checking retained tool names.

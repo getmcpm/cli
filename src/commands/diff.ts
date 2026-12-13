@@ -5,8 +5,9 @@
  * against the declared state in mcpm.yaml + mcpm-lock.yaml.
  *
  * Shows: missing servers (in yaml, not installed), extra servers
- * (installed, not in yaml), version mismatches, and trust score
- * changes since lock.
+ * (installed, not in yaml), URL differences and locked trust scores.
+ * Registry rows compare only the first readable entry's package version
+ * with the locked MCP publication version. No fresh trust check runs.
  *
  * Exports:
  * - handleDiff()           — injectable handler for testing
@@ -154,19 +155,22 @@ export async function handleDiff(
       }
     } else if (locked && isLockedRegistryServer(locked)) {
       const installedVersion = extractInstalledVersion(inst[0].entry, locked.identifier);
+      const packageDetail = installedVersion === null
+        ? "package version not verifiable"
+        : `package ${installedVersion}`;
+      const comparison = `locked publication ${locked.version}, ${packageDetail} (${inst[0].client} only, packageVersion not checked)`;
       if (installedVersion !== null && installedVersion !== locked.version) {
         entries.push({
           name,
           status: "mismatch",
-          detail: `locked v${locked.version}, installed v${installedVersion}`,
+          detail: comparison,
           clients: inst.map(({ client }) => client),
         });
       } else {
-        const detail = `v${locked.version} (trust: ${locked.trust.score}/${locked.trust.maxPossible})`;
         entries.push({
           name,
           status: "match",
-          detail: installedVersion === null ? `${detail} (version not verifiable)` : detail,
+          detail: `${comparison}, locked trust ${locked.trust.score}/${locked.trust.maxPossible}`,
           clients: inst.map(({ client }) => client),
         });
       }
@@ -261,7 +265,7 @@ export async function handleDiff(
   }
 
   if (mismatched.length > 0) {
-    deps.output("Mismatch (installed or declared state differs):");
+    deps.output("Mismatch (see comparison details):");
     for (const e of mismatched) {
       deps.output(`  ~ ${sanitizeForTerminal(e.name)} ${sanitizeForTerminal(e.detail)} [${e.clients.join(", ")}]`);
     }
@@ -269,7 +273,7 @@ export async function handleDiff(
   }
 
   if (matched.length > 0) {
-    deps.output("In sync:");
+    deps.output("No mismatch detected:");
     for (const e of matched) {
       deps.output(`  = ${sanitizeForTerminal(e.name)} ${sanitizeForTerminal(e.detail)} [${e.clients.join(", ")}]`);
     }
@@ -277,7 +281,7 @@ export async function handleDiff(
   }
 
   deps.output(
-    `${matched.length} in sync, ${mismatched.length} mismatched, ${missing.length} missing, ${extra.length} extra` +
+    `${matched.length} without a detected mismatch, ${mismatched.length} mismatched, ${missing.length} missing, ${extra.length} extra` +
       (badShape.length > 0 ? `, ${badShape.length} unreadable` : "")
   );
 }
@@ -344,7 +348,7 @@ function extractInstalledVersion(
 
 function formatLocked(locked: LockedServer): string {
   if (isLockedRegistryServer(locked)) {
-    return `v${locked.version} (trust: ${locked.trust.score}/${locked.trust.maxPossible})`;
+    return `locked publication ${locked.version}, locked trust ${locked.trust.score}/${locked.trust.maxPossible}`;
   }
   return "remote URL (locked)";
 }
@@ -363,7 +367,7 @@ export function registerDiffCommand(program: Command): void {
   program
     .command("diff")
     .description(
-      "Compare configured servers against the selected stack and its lock file"
+      "Compare configured servers against the selected stack and its lock file. For locked registry servers, compare only the first readable entry’s package version with the MCP publication version."
     )
     .option("-f, --file <path>", "path to mcpm.yaml", "mcpm.yaml")
     .option("--json", "output as JSON")
