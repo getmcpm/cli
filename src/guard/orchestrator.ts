@@ -22,7 +22,7 @@ export interface ClientReport {
   /** Servers visited in this client's config. */
   readonly servers: ReadonlyArray<{
     readonly name: string;
-    // "unguarded" denotes consent for a configured URL entry, not observed activity.
+    // "unguarded" denotes consent for a name on an entry without a command.
     readonly status: "wrapped" | "unwrapped" | "skipped" | "unguarded";
     readonly reason?: string;
   }>;
@@ -55,7 +55,7 @@ export interface OrchestratorDeps {
    */
   readonly confineMarkers?: ReadonlyMap<string, ConfineMarker>;
   /**
-   * Acknowledge selected URL entries as unguarded for this invocation.
+   * Acknowledge selected entries without a command as unguarded for this invocation.
    * Existing entries stay configured even without consent.
    */
   readonly allowUnguarded?: boolean;
@@ -106,7 +106,7 @@ async function runAcrossClients(
   const targetClients = await selectTargetClients(deps, filter?.client);
 
   // H9: pre-read the persistent unguarded-consent set once so every client's
-  // plan can recognise a previously-consented url server without per-invocation
+  // plan can recognise a previously consented name without per-invocation
   // `--allow-unguarded`. Only relevant on enable (disable never wraps).
   const consentedUnguarded =
     action === "enable" && deps.readUnguardedConsent ? await deps.readUnguardedConsent() : [];
@@ -160,8 +160,8 @@ async function runAcrossClients(
     }
   }
 
-  // H9: persist consent for any server newly consented this run (a NEW url
-  // server not already in the store). Union into the store; the warn-once
+  // H9: persist newly consented names, including entries without a known
+  // endpoint. Merge them into the store. The warn-once
   // anti-rubber-stamp logic lives at the CLI layer (cli.ts) which compares the
   // current set against the previous one. Recording is best-effort and never
   // turns an otherwise-successful enable into a failure.
@@ -190,9 +190,8 @@ export interface StatusReport {
     readonly clientId: ClientId;
     readonly wrapped: number;
     readonly unwrapped: number;
-    // H9: `unguarded` is true for a URL/HTTP-transport server (no command) that
-    // the relay cannot wrap. Surfaced distinctly so status output never implies
-    // an unwrappable server is "just unwrapped" (a coverage gap, not a toggle).
+    // Entries without a command cannot be wrapped. This includes incomplete
+    // definitions as well as remote servers.
     readonly servers: ReadonlyArray<{
       name: string;
       wrapped: boolean;
@@ -225,8 +224,6 @@ export async function statusAcrossClients(deps: OrchestratorDeps): Promise<Statu
             return {
               name,
               wrapped: state === "recognized",
-              // A non-stdio (url-transport) entry has no command — it cannot be
-              // wrapped, so even when "not wrapped" it is specifically UNGUARDED.
               unguarded: state !== "recognized" && !entry.command,
               malformed: state === "ambiguous",
               ...(state === "ambiguous" ? { wrapError: WRAP_REPAIR_MESSAGE } : {}),
@@ -294,7 +291,7 @@ interface ClientPlan {
     readonly policy?: ClaudePolicyPlan;
   }>;
   readonly skipped: ReadonlyArray<{ readonly name: string; readonly reason: string }>;
-  /** H9: url servers the user CONSENTED to run unguarded (reported visibly). */
+  /** H9: entries without a command covered by consent for their name. */
   readonly unguarded: ReadonlyArray<{ readonly name: string; readonly reason: string }>;
   readonly readError?: string;
 }
@@ -351,21 +348,26 @@ async function planForClient(
         continue;
       }
       if (!entry.command) {
-        // A URL entry stays configured either way. Consent changes reporting
-        // and may be saved by name, but the relay can only wrap stdio.
+        // Consent is keyed by name even when the transport is unclear.
+        const hasEndpoint = entry.url?.trim() || (clientId === "gemini-cli" &&
+          "httpUrl" in entry && typeof entry.httpUrl === "string" && entry.httpUrl.trim());
+        const review = "no stdio command. Review the client config and confirm the intended transport. " +
+          "The entry remains configured without relay inspection.";
         if (deps.allowUnguarded === true || consentedSet.has(name)) {
           unguarded.push({
             name,
-            reason:
-              "unguarded (consented) — URL/HTTP entry left configured with no relay inspection.",
+            reason: hasEndpoint
+              ? "unguarded (consented) — URL/HTTP entry left configured with no relay inspection."
+              : `unguarded (consented by name) — ${review}`,
           });
         } else {
           skipped.push({
             name,
-            reason:
-              "UNGUARDED: URL/HTTP entry skipped and left configured without relay inspection. " +
-              "If you accept this, keep your original --client and --server filters when adding " +
-              "--allow-unguarded. Consent is shared by server name across clients.",
+            reason: hasEndpoint
+              ? "UNGUARDED: URL/HTTP entry skipped and left configured without relay inspection. " +
+                "If you accept this, keep your original --client and --server filters when adding " +
+                "--allow-unguarded. Consent is shared by server name across clients."
+              : `UNGUARDED: ${review}`,
           });
         }
         continue;

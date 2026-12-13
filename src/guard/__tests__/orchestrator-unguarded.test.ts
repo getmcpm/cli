@@ -48,6 +48,30 @@ function makeDeps(
 }
 
 describe("enableGuardAcrossClients — unguarded consent gate", () => {
+  test.each([false, true])("asks for config review when only args are present (consent=%s)", async (allowUnguarded) => {
+    const state = { incomplete: { args: ["example"] } };
+    const summary = await enableGuardAcrossClients(makeDeps(
+      { cursor: makeAdapter("cursor", state) }, { allowUnguarded },
+    ));
+    const server = summary.clients[0]?.servers[0];
+    expect(server?.status).toBe(allowUnguarded ? "unguarded" : "skipped");
+    expect(server?.reason).toContain("no stdio command");
+    expect(server?.reason).toContain("Review the client config");
+    expect(server?.reason).not.toMatch(/URL\/HTTP|--allow-unguarded/);
+    expect(state.incomplete).toEqual({ args: ["example"] });
+  });
+
+  test("retains remote guidance for Gemini httpUrl entries", async () => {
+    const state = { remote: { httpUrl: "https://example.invalid/mcp", args: [] } };
+    const summary = await enableGuardAcrossClients(makeDeps({
+      "gemini-cli": makeAdapter("gemini-cli", state),
+    }));
+    const server = summary.clients[0]?.servers[0];
+    expect(server?.status).toBe("skipped");
+    expect(server?.reason).toContain("--client and --server");
+    expect(server?.reason).not.toContain("example.invalid");
+  });
+
   test("skips a url entry by default and wraps its stdio sibling", async () => {
     const state: Record<string, McpServerEntry> = {
       "http-mcp": { url: "https://example.com/mcp" },

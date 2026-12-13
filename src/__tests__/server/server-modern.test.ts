@@ -47,6 +47,11 @@ describe("modern MCP server wire contract", () => {
     expect(client.getNegotiatedProtocolVersion()).toBe("2026-07-28");
     const first = await client.listTools(), second = await client.listTools();
     expect(first.tools.map(t => t.name)).toEqual(TOOL_DEFINITIONS.map(t => t.name));
+    const audit = first.tools.find(t => t.name === "mcpm_audit");
+    expect(audit?.description).toBe(TOOL_DEFINITIONS.find(t => t.name === "mcpm_audit")?.description);
+    expect(audit?.description).toContain("registry metadata");
+    expect(audit?.description).toContain("detected client configs");
+    expect(audit?.description).toContain("skipped");
     const up = first.tools.find(t => t.name === "mcpm_up");
     expect(up?.description).toBe(TOOL_DEFINITIONS.find(t => t.name === "mcpm_up")?.description);
     expect(up?.description).toContain("existing lock");

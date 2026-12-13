@@ -16,6 +16,7 @@ import {
   RemoveInput,
   SetupInput,
   UpInput,
+  AUDIT_DESCRIPTION,
   REMOVE_DESCRIPTION,
   UP_DESCRIPTION,
   SearchOutput,
@@ -135,7 +136,7 @@ export function registerTools(
 
   server.registerTool("mcpm_audit", {
     inputSchema: NoArgsInput,
-    description: "Scan all installed servers and produce trust report",
+    description: AUDIT_DESCRIPTION,
     annotations: { readOnlyHint: true },
   }, async () => {
     const result = await handleAudit(deps);

@@ -208,13 +208,16 @@ any declared `DYLD_*` setting therefore refuses to start. Remove unused settings
 or explicitly reconsider confinement; unconfined launches preserve them.
 
 ### `mcpm guard enable [...] --allow-unguarded`
-The relay wraps stdio commands. It cannot inspect a URL/HTTP entry without
-a command.
+The relay wraps stdio commands. A missing command can indicate a remote
+server or an incomplete definition. Check the client configuration before
+giving consent. Even an entry with only `args` can receive consent by name
+without a usable endpoint.
 
 **Existing configurations.** Without consent, `mcpm guard enable` reports
 the entry as skipped and leaves it configured. The command can exit 0 and
-wrap other selected stdio entries. The client can still use the URL. With
-consent, the entry is reported as unguarded and remains unwrapped. Neither
+wrap other selected stdio entries. A configured URL remains available to
+the client. With consent, the entry stays unwrapped and is reported as
+unguarded. Neither
 result tells you whether the client connected. If you retry, keep your
 original `--client` and `--server` filters and any other options.
 
@@ -241,7 +244,9 @@ omit the confinement markers on new wrappers. See the
 [enrollment and client write sequence](#enabling-and-disabling).
 
 ### `mcpm guard doctor-confine [--json]`
-Read-only. Reports OS-backend availability (platform + presence of `/usr/bin/sandbox-exec`) and the enrolled servers (tier / net / require_confine). Points to `mcpm guard status` for per-client wrap state. See **OS confinement (`--confine`)** below.
+Reports backend availability and enrolled profiles. The text report and
+profile YAML use `require_confine`. JSON uses `servers[].requireConfine`.
+Use `mcpm guard status` for per-client wrap state.
 
 ### `mcpm guard status`
 Reports recognized wrappers and configuration issues by client. It does not
@@ -407,7 +412,10 @@ decisions for that server name. Restart the affected server to pick up changes.
 
 ### Inspecting
 
-`mcpm guard doctor-confine [--json]` is read-only: it reports OS-backend availability (platform + `/usr/bin/sandbox-exec` presence) and the enrolled servers with their tier / net / require_confine flags. For per-client wrap state, use `mcpm guard status`.
+`mcpm guard doctor-confine` checks the platform and the presence of
+`/usr/bin/sandbox-exec`. It lists each enrolled server's `tier`, `net` and
+`require_confine` setting. With `--json`, read `servers[].requireConfine`
+for that setting. For per-client wrap state, use `mcpm guard status`.
 
 ### Hybrid posture (what happens without a backend)
 
