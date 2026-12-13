@@ -5,24 +5,17 @@
  * that invokes the relay as the actual subprocess, and detects / reverses
  * the transformation for `disable` + `status`.
  *
- * Form (verified-once on BaseAdapter — all four adapters use the same shape):
+ * For an absolute dist/index.js invocation, defaultWrapContext records
+ * the Node launcher and prepends the script path to the relay arguments.
+ * Otherwise it uses bare mcpm, which the client must resolve on PATH.
+ * Moving or removing the launcher or script can break later starts.
  *
- *   { command, args, env } → {
- *     command: <absolute path to current mcpm binary>,
- *     args:    ["guard", "run", "--inner", "--server-name", <name>,
- *               "--declared-env", <csv of orig.env KEY names>,
- *               "--orig-hash", <sha256 of original entry>, "--",
- *               <orig.command>, ...<orig.args>],
- *     env:     <orig.env, with child-only startup settings in a private field>
- *   }
+ * The relay arguments start with guard run --inner and include the server
+ * name and original-entry hash. Optional environment and confinement flags
+ * also precede the -- separator. The original command and arguments follow
+ * it, allowing disable to reconstruct a recognized wrapper without a backup.
  *
- * The absolute mcpm path (security review F1.4) is captured at wrap time
- * so PATH disruptions, nvm switches, or `npm uninstall -g` don't take every
- * wrapped server in every IDE dark simultaneously. The wrap marker
- * (`guard run --inner`) lets `disable` reconstruct the original entry
- * without depending on `.bak` files (Eng review F6.5).
- *
- * The marker also carries two authenticated/derived fields:
+ * Two fields describe the original entry:
  *   - `--declared-env` (issue #20): the KEY names of the original entry's
  *     declared `env`. run-inner uses these to forward ONLY a safe baseline
  *     (buildSafeEnv) + the server's own declared vars to the wrapped child,
@@ -56,13 +49,9 @@ export const WRAP_CONFINE_HASH_FLAG = "--confine-profile-hash";
 export const WRAP_CONFINE_REQUIRED_FLAG = "--confine-required";
 
 /**
- * Resolve the mcpm binary path used at wrap time. Falls back to "mcpm"
- * (resolved via PATH at runtime) if the absolute path cannot be determined.
- *
- * SECURITY F4: enforce absolute path so a relative argv[1] (e.g., the user
- * was social-engineered into `node ../attacker/dist/index.js guard enable`)
- * doesn't embed a relative attacker path into wrapped configs that resolve
- * differently at IDE-spawn time.
+ * Select the Node launcher only for an absolute script argument ending
+ * in dist/index.js. Other invocation paths, including a symlink named
+ * mcpm, use the bare command even when the supplied path is absolute.
  */
 export function resolveMcpmBinaryPath(argv: readonly string[] = process.argv): string {
   const script = argv[1];

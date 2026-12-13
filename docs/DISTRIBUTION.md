@@ -12,8 +12,10 @@ channel below resolves that one package, so there is no ambiguity about what you
 | **pnpm** | `pnpm add -g @getmcpm/cli` | |
 | **mise** | `mise use -g npm:@getmcpm/cli` | via mise's built-in `npm:` backend — no registry entry needed |
 
-`npx @getmcpm/cli` is what the CI surfaces (`mcpm verify`, `mcpm audit --sarif`) and
-the GitHub Action use, so it is the most-exercised path.
+The [verification Action](../.github/actions/mcpm-verify/README.md) uses
+`npx` to run `@getmcpm/cli` with `verify --json`. Pin the CLI version
+separately from the Action revision. For `mcpm audit --sarif`, see the
+[CLI usage guide](USAGE.md).
 
 ## The `mcpm` name collision (why no `brew install mcpm`)
 

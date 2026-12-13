@@ -2,8 +2,8 @@
  * Derive a default "standard tier" ConfineProfile for a server.
  *
  * Pure function (no I/O): the caller resolves `home`, the `sandboxRoot`
- * (~/.mcpm/sandbox), a `tmpDir`, and `capturedAt`, so this is fully testable on
- * the ubuntu-only CI. The macOS backend renders the returned profile to SBPL.
+ * (~/.mcpm/sandbox), a `tmpDir`, and `capturedAt`. Profile derivation can
+ * be tested on Ubuntu. The macOS backend renders the profile to SBPL.
  *
  * Standard tier (see docs/ROADMAP.md F1 + the design decisions):
  *   - READ: allow-all EXCEPT a fixed secret-dir denylist (the load-bearing win —
@@ -13,8 +13,7 @@
  *     denies ALL of $HOME (except caches) in one rule, so every persistence
  *     vector under $HOME — ~/.zshrc, ~/Library/LaunchAgents, ~/bin PATH-shadowing,
  *     git hooks — is blocked without enumerating them (why a write ALLOWLIST, not
- *     a denylist). A server needing broader write is widened via --allow-write or
- *     simply not confined.
+ *     a denylist). The CLI does not offer --allow-write to expand this list.
  *   - NET: launcher commands (npx/uvx/pip/…) that fetch at launch get "all";
  *     everything else defaults to "none" (egress-deny). Overridable.
  */
