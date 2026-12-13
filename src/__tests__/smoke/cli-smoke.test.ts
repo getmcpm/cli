@@ -130,6 +130,22 @@ it("guard mute and unmute explain the shared policy and restart requirement", ()
   });
 });
 
+it("guard unmute reports a missing override without claiming removal", () => {
+  withHome((home) => {
+    const id = "hidden-chars-in-metadata";
+    expect(run(["guard", "mute", id], home).code).toBe(0);
+    const policy = path.join(home, ".mcpm", "guard-policy.yaml");
+    const before = readFileSync(policy, "utf8");
+    const miss = run(["guard", "unmute", "typo"], home);
+    expect(miss.code).toBe(0);
+    expect(miss.stdout).toContain('no override found for "typo"');
+    expect(miss.stdout).not.toMatch(/override removed|restart/i);
+    expect(readFileSync(policy, "utf8")).toBe(before);
+    expect(run(["guard", "unmute", id], home).stdout).toContain("override removed");
+    expect(run(["guard", "unmute", id], home).stdout).toContain("no override found");
+  });
+});
+
 it("guard pause and --off explain the session boundary", () => {
   withHome((home) => {
     for (const args of [["--for", "5m"], ["--off"]]) {

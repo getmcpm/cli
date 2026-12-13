@@ -231,8 +231,10 @@ explicitly. Restart your client after adding the configuration, then ask:
 
 Prefer versioned structured evidence, retaining unsupported schema versions,
 unrun checks and incomplete coverage as unknown. A successful MCP transport is
-not proof that every check passed. Served mutation tools retain trust floors;
-CLI-only `scope` and `review-artifacts` are separate inspection surfaces.
+not proof that every check passed. The MCP tools `mcpm_install`, `mcpm_setup`
+and `mcpm_up` enforce a trust floor for registry installations. `mcpm_remove`
+can delete entries without a trust assessment. CLI-only `scope` and
+`review-artifacts` are separate inspection surfaces.
 See [agent workflows](docs/AGENT-WORKFLOW.md) and [contracts](docs/CONTRACTS.md).
 
 The portable [mcpm usage skill](skills/mcpm/SKILL.md) is self-contained. Copy its
