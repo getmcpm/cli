@@ -12,11 +12,17 @@ the harness does not copy an existing profile or pass provider credentials.
 
 The candidate Cursor adapter parks disabled definitions in an mcpm-owned
 `_mcpmDisabledServers` map outside active `mcpServers`, in the same file.
-Enable restores them atomically. Force replacement, update, guard changes and
-removal understand parked entries; none silently reactivates them. Rerun
-`mcpm disable` to repair an old active entry with the ineffective `disabled:true`
-flag. Ambiguous overlapping names or malformed parking maps are refused.
-Unknown fields, unrelated configuration and the original backup are retained.
+An ordinary `mcpm disable` and `mcpm enable` round trip preserves custom
+fields on the target definition. Rerun `mcpm disable` to repair an old
+active entry with the ineffective `disabled:true` flag. Ambiguous overlapping
+names or malformed parking maps are refused.
+
+**Review custom settings before a forced install.**
+`mcpm install <name> --client cursor --force` replaces the target definition
+and can discard its custom fields. A parked entry stays parked. A later
+`mcpm enable` restores the replacement to `mcpServers`. Update and Guard changes also keep parked entries disabled,
+and removal deletes the parked entry. Unrelated configuration and the
+original adapter backup are retained.
 
 This affects future discovery, not already-running processes or project-local
 definitions shadowing the global entry. A separate native Cursor probe found
