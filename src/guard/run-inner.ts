@@ -34,7 +34,7 @@ import { readPins, updatePins } from "./pins.js";
 import { readPolicy, expireStale, PolicyIntegrityError, type GuardPolicyFile } from "./policy.js";
 import { appendEvent } from "./event-log.js";
 import { CHILD_ENV_FIELD, isChildOnlyEnvKey, readChildEnv, restoreChildEnv } from "./child-env.js";
-import { hashOriginalEntry } from "./wrap.js";
+import { hashOriginalEntry, WRAP_RECOVERY_GUIDANCE } from "./wrap.js";
 import { loadProfile } from "./confine/store.js";
 import { isConfineBackendAvailable, wrapForConfinement } from "./confine/apply.js";
 import { decideConfine, type ConfineEventName } from "./confine/decide.js";
@@ -150,7 +150,7 @@ function confineGuardEvent(
         severity,
         target: "tool_response",
         matched_text_excerpt: reason,
-        remediation: "See docs/GUARD.md — `mcpm guard confine`.",
+        remediation: "Review enrollment and backend availability with `mcpm guard doctor-confine`. See docs/GUARD.md.",
       },
     ],
   };
@@ -208,13 +208,12 @@ export async function runInner(parsed: RunInnerArgs): Promise<number> {
   if (typeof parsed.origHash === "string" && parsed.origHash.length > 0) {
     const recomputed = hashOriginalEntry(parsed.command, parsed.args, parsed.declaredEnvKeys);
     if (recomputed !== parsed.origHash) {
+      const remediation = "Review ~/.mcpm/guard-events.jsonl. " + WRAP_RECOVERY_GUIDANCE;
       process.stderr.write(
         `[mcpm-guard] ORIG-HASH-MISMATCH ${safeName}: the wrapped command/args/declared-env ` +
           `no longer match the integrity hash embedded at \`mcpm guard enable\` time — the ` +
           `client config entry may have been edited or tampered with. Starting anyway ` +
-          `(advisory); a future mcpm release will refuse to start on mismatch. Review ` +
-          `~/.mcpm/guard-events.jsonl, and if you changed the entry on purpose re-run ` +
-          `\`mcpm guard enable\` to re-pin it.\n`,
+          `(advisory). ${remediation}\n`,
       );
       // Persist to the audit log so the mismatch is reviewable (mirrors the H9
       // spawn-failure synthetic-finding precedent in relay.ts — RELAY category,
@@ -230,8 +229,7 @@ export async function runInner(parsed: RunInnerArgs): Promise<number> {
             severity: "high",
             target: "tool_response",
             matched_text_excerpt: "wrap-marker integrity: recomputed hash != embedded --orig-hash",
-            remediation:
-              "Re-run `mcpm guard enable` to re-pin, or restore the original wrapped entry in the client config.",
+            remediation,
           },
         ],
       });
@@ -260,8 +258,8 @@ export async function runInner(parsed: RunInnerArgs): Promise<number> {
         `${(err as Error).message}\n` +
         `Refusing to start the relay — running with rug-pull (schema-drift) protection ` +
         `silently disabled is more dangerous than not starting. Review ` +
-        `~/.mcpm/guard-events.jsonl for unauthorized activity. If you intentionally ` +
-        `changed pins.json, run \`mcpm guard reset-integrity\`.\n`,
+        `~/.mcpm/guard-events.jsonl for unauthorized activity. Only for a reviewed, intentional ` +
+        `change to valid pins.json, confirm the sidecar reset with \`mcpm guard reset-integrity --yes\`.\n`,
     );
     await eventsPersisted; // an orig-hash-mismatch warn above may still be writing
     process.exit(1);
@@ -271,27 +269,14 @@ export async function runInner(parsed: RunInnerArgs): Promise<number> {
   // here; the next session picks up fresh state. Pausing mid-session is not
   // supported in v0.5.0 — restart the wrapped server to pick up changes.
   //
-  // The `{}` fallback is the SAFE state (full enforcement), so we keep falling
-  // back on any read failure. BUT a PolicyIntegrityError (tampered
-  // guard-policy.yaml) would otherwise be invisible — surface it on stderr
-  // before falling back so the user knows their policy file was tampered with.
+  // An unreadable policy loses all overrides, including stricter blocks.
   const policy = expireStale(
     await readPolicy().catch((err: unknown) => {
-      if (err instanceof PolicyIntegrityError) {
-        process.stderr.write(
-          `[mcpm-guard] POLICY-INTEGRITY-ERROR: ${safeName} ${(err as Error).message}\n` +
-            `Falling back to full enforcement (ignoring guard-policy.yaml) for this session.\n`,
-        );
-      } else {
-        // Generic non-ENOENT I/O error (EACCES, EMFILE, …). ENOENT is already
-        // returned as {} inside readPolicy and never reaches here. The {}
-        // fallback is the SAFE state (full enforcement), but swallowing the
-        // error silently hides a misconfigured/unreadable policy file — surface
-        // it on stderr before falling back. Do NOT exit: enforcement is preserved.
-        process.stderr.write(
-          `[mcpm-guard] POLICY-READ-ERROR: ${(err as Error).message}\n`,
-        );
-      }
+      const label = err instanceof PolicyIntegrityError ? `POLICY-INTEGRITY-ERROR: ${safeName}` : "POLICY-READ-ERROR:";
+      process.stderr.write(
+        `[mcpm-guard] ${label} ${(err as Error).message}\n` +
+          "Using shipped defaults for this session. Custom rules, including stricter blocks, mutes and pauses, are inactive.\n",
+      );
       return {};
     }),
   );
@@ -568,8 +553,8 @@ export async function runInner(parsed: RunInnerArgs): Promise<number> {
   });
   if (confineDecision.action === "fail-closed") {
     process.stderr.write(
-      `[mcpm-guard] CONFINE-BLOCK ${safeName}: ${confineDecision.reason}. Refusing to start ` +
-        `(this server is marked require-confine). Run \`mcpm guard doctor-confine\` to check the ` +
+      `[mcpm-guard] CONFINE-BLOCK ${safeName}: ${confineDecision.reason}. Refusing to start. ` +
+        `Run \`mcpm guard doctor-confine\` to check the ` +
         `backend, and review ~/.mcpm/guard-events.jsonl.\n`,
     );
     if (confineDecision.event !== undefined) {

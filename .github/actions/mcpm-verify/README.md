@@ -26,6 +26,11 @@ servers, or a **vacuous** run (an empty lock with no `mcpm.yaml` to confirm that
 intentional). It writes a job **step summary** from the `--json` model naming every
 blocking server and its reason, grouped by dimension.
 
+A stack containing only PyPI, OCI or URL entries can pass with zero npm
+checks. Read `unenforceable` in the JSON output. Older Action revisions,
+including the example pin below, can also label such a stack empty in the
+summary. The correction on main affects the summary only.
+
 > Honesty boundary: a failure means npm's *published record* diverged from (or
 > can't be matched against) your lock — **not** that mcpm caught malicious bytes.
 > npx/uvx fetch the artifact independently at server launch.

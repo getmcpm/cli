@@ -66,6 +66,8 @@ describe("confine store fails CLOSED", () => {
     // Tamper: change the file content so it no longer matches the sidecar.
     appendFileSync(storeFile(), "\n# sneaky edit\n");
     await expect(readConfineStore()).rejects.toBeInstanceOf(ConfineIntegrityError);
+    await expect(readConfineStore()).rejects.toThrow(/trusted backup/);
+    await expect(readConfineStore()).rejects.not.toThrow(/reset-integrity --confine/);
   });
 
   test("invalid structure throws a plain (non-integrity) error", async () => {

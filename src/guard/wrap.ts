@@ -229,7 +229,12 @@ function launcherMarkerIndex(entry: McpServerEntry): number {
 }
 
 export type WrapState = "plain" | "recognized" | "ambiguous";
-export const WRAP_REPAIR_MESSAGE = "Ambiguous guard wrapper; refusing to rewrite it. Restore the original server from a trusted client-config backup, then run mcpm guard enable again.";
+// Keep the whole repair message within the terminal sanitizer's 256-character limit.
+export const WRAP_RECOVERY_GUIDANCE =
+  "Stop the server. Restore only its unwrapped entry from a trusted client-config backup. " +
+  "Use mcpm guard enable --client <id> --server <name> with --confine if originally used. " +
+  "Verify profile and markers before restart.";
+export const WRAP_REPAIR_MESSAGE = "Ambiguous guard wrapper. " + WRAP_RECOVERY_GUIDANCE;
 
 export function classifyWrap(entry: McpServerEntry): WrapState {
   if (!entry.args) return "plain";
@@ -373,7 +378,7 @@ export function unwrapEntry(entry: McpServerEntry): McpServerEntry | null {
   // (a downgrade/strip bypass); treating a missing hash as "legacy, trust it"
   // would re-open exactly the hole the hash closes. Every entry this mcpm wraps
   // carries the flag, so refusing here only rejects tampered (or genuinely
-  // pre-hash legacy) markers — callers fall back to a `.bak` restore.
+  // pre-hash legacy) markers. Recovery requires a reviewed original entry.
   if (marker.origHash === null) return null;
   const recomputed = hashOriginalEntry(origCommand, origArgs, marker.declaredEnvKeys);
   if (recomputed !== marker.origHash) return null;

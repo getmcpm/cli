@@ -161,7 +161,11 @@ succeed even if the snapshot is missing or stale. The separate
 [adapter backup](ARCHITECTURE.md#local-state-directory) may be older still.
 If you need a reliable recovery point, save a trusted copy before the batch.
 
-The `--orig-hash` token is now verified at spawn time too (previously it was checked only on `disable`/unwrap). This is **Phase 1: warn-once** on mismatch — it does *not* fail closed yet (a future release promotes it after zero-mismatch dogfood evidence); an absent hash (a legacy pre-`--orig-hash` wrap) is skipped, not failed.
+At startup the relay checks `--orig-hash` when present. A mismatch produces a
+warning and an event but does not itself stop the launch. The configuration
+commands treat the mismatched wrapper as ambiguous. Stop the affected server,
+review the event and follow the [recovery steps](#recovering-an-ambiguous-wrapper).
+Repeating `guard enable` alone cannot repair the wrapper.
 
 Declared startup settings (`NODE_OPTIONS`, `NODE_PATH`, `NODE_EXTRA_CA_CERTS`,
 `NODE_ICU_DATA`, `NODE_V8_COVERAGE`, `NODE_COMPILE_CACHE`, `NODE_REDIRECT_WARNINGS`,
@@ -204,10 +208,13 @@ A URL/HTTP-transport server entry has no `command`, so the stdio MITM relay cann
 Consent does **not** add protection — it records that you accepted its absence. The underlying limitation stands: no relay exists for non-stdio transports (a streamable-HTTP MITM is deferred).
 
 ### `mcpm guard disable [--client <id>] [--server <name>]`
-Reconstructs the original entry from a recognized wrap marker. Ambiguous or malformed wrappers are skipped with repair guidance; disable does not automatically restore a `.bak`. Review a trusted client-config backup and recover the original entry before enabling again. See the [wrapper recognition limits](#mcpm-guard-status).
+Reconstructs the original entry from a recognized wrap marker. Ambiguous or malformed wrappers are skipped with [repair guidance](#recovering-an-ambiguous-wrapper). Disable does not automatically restore a `.bak`. See the [wrapper recognition limits](#mcpm-guard-status).
 
 ### `mcpm guard enable [...] --confine [off]`
-Opt-in OS sandbox for the servers being wrapped (macOS only, shipped in v0.16.0). See **OS confinement (`--confine`)** below. The bare flag enrolls every unwrapped stdio server it wraps at the "standard" tier; `--confine off` is the same as omitting the flag (no enrollment). Respects `--client` / `--server`.
+Opt-in OS sandbox (macOS only, shipped in v0.16.0). The bare flag selects
+the standard tier. `--confine off` and omission both skip enrollment and
+omit the confinement markers on new wrappers. See the
+[enrollment and client write sequence](#enabling-and-disabling).
 
 ### `mcpm guard doctor-confine [--json]`
 Read-only. Reports OS-backend availability (platform + presence of `/usr/bin/sandbox-exec`) and the enrolled servers (tier / net / require_confine). Points to `mcpm guard status` for per-client wrap state. See **OS confinement (`--confine`)** below.
@@ -218,7 +225,26 @@ list tool pins, show the active policy or confirm runtime protection.
 
 Wrapper recognition checks the launcher and complete marker, including its original-entry hash. Bare/absolute `mcpm` (`mcpm.cmd`/`mcpm.exe` on Windows) launchers and Node scripts resolved to an installed `@getmcpm/cli` package's declared `dist/index.js` bin are supported, including npm/npx caches, global installs, development checkouts and older Node paths. Runtime arguments of another server are not proof of a guard wrapper and remain enrollable.
 
-Malformed markers, missing package paths and pre-hash legacy wrappers are ambiguous: status/doctor report them without counting them guarded, and enable/disable/update refuse to rewrite them. Restore the original server from a trusted client-config backup, then enable again. Recognition is static configuration evidence: it does not authenticate binary bytes or forged package metadata, prove an old Node still exists, or prove the client loaded the wrapper. A moved script with an arbitrary alias may need manual recovery because its former identity cannot be inferred.
+Malformed markers, missing package paths and pre-hash legacy wrappers are ambiguous: status/doctor report them without counting them guarded, and enable/disable/update refuse to rewrite them. Recognition is static configuration evidence: it does not authenticate binary bytes or forged package metadata, prove an old Node still exists, or prove the client loaded the wrapper. A moved script with an arbitrary alias may need manual recovery because its former identity cannot be inferred.
+
+### Recovering an ambiguous wrapper
+
+1. Stop the affected server. Identify the client, server name and original
+   confinement settings from trusted records. If any are uncertain, keep the
+   server stopped. An enrollment record alone cannot establish the prior wrapper.
+2. Restore only that server's original unwrapped entry from a trusted client
+   configuration backup. Preserve unrelated settings. If it was confined,
+   verify the [stored profile](#store) and its `require_confine` setting first.
+3. For a previously confined entry, preview with
+   `mcpm guard enable --client <id> --server <name> --confine --dry-run`.
+   Omit `--confine` only if you verified that the original wrapper did not
+   use it. Review the plan, then repeat the same command without `--dry-run`.
+   A stored optional profile alone cannot restore confinement.
+4. Before restarting, verify the client write, the intended launcher and any
+   expected `--confine-profile-hash` and `--confine-required` markers.
+   Compare with the reviewed profile and check backend availability.
+   Stop on any discrepancy. After restarting, check the launch events for
+   the expected confinement decision.
 
 ### `mcpm guard demo`
 Runs the in-process `prompt-injection` scenario through the pattern engine and prints a demonstration-specific summary. It does not start a server subprocess or run the full relay, pin or policy pipeline; the formatted demo is not a capture of production wire output. The CLI exposes only this scenario.
@@ -289,9 +315,9 @@ Shows the vendored OWASP MCP Top 10 signature catalog with id / category / sever
 ### `mcpm guard reset-integrity [--policy] [--yes]`
 Regenerates the integrity sidecar for `~/.mcpm/pins.json` (default) or `~/.mcpm/guard-policy.yaml` (`--policy`). Review the file first: `--yes` is required to apply the reset; without it the command prints a warning and exits 1.
 
-Required when:
-- You copy `pins.json` between machines
-- You hand-edit `guard-policy.yaml` directly (rather than via `mcpm guard mute/unmute/pause`)
+An intentional copy or edit can leave a stale sidecar. Check the file and
+confirm that the change is expected before resetting a mismatched sidecar.
+This command does not reset the confinement store.
 
 A pins mismatch refuses relay startup. A policy mismatch warns and uses shipped
 default actions for the session, discarding stricter block promotions as well as
@@ -327,7 +353,19 @@ mcpm guard enable --confine --server foo    # scope to one server
 mcpm guard enable --confine off             # same as omitting: no enrollment
 ```
 
-`--confine` enrolls only **unwrapped stdio** servers it wraps — url/HTTP servers and already-wrapped servers are skipped. To **unconfine**, run the existing `mcpm guard disable` (optionally `--server <name>`): it removes the wrap marker, which removes confinement. A leftover profile left behind in the store is harmless.
+`--confine` selects unwrapped stdio candidates within the `--client` and
+`--server` filters. URL/HTTP and already-wrapped entries are skipped.
+Profiles are keyed by server name across clients. An existing profile is
+reused. For a new name, the first selected command determines the profile.
+
+Outside a dry run, mcpm saves new profiles **before** writing client
+configurations. A failed write can leave a server enrolled with its original
+entry unchanged. Check the per-client results and actual wrapper markers
+even if the command exits 0 or `doctor-confine` lists the server.
+
+`mcpm guard disable` removes a recognized
+wrapper. The stored profile can remain and affect later wrapping or launch
+decisions for that server name. Restart the affected server to pick up changes.
 
 ### Inspecting
 
@@ -335,11 +373,19 @@ mcpm guard enable --confine off             # same as omitting: no enrollment
 
 ### Hybrid posture (what happens without a backend)
 
-Confinement never fails silently. The store (`~/.mcpm/guard-confine.yaml`) is the source of truth for "is server X enrolled".
+The relay uses the wrapper markers, the stored profile it can read and the
+available backend. Enrollment alone does not establish that a launch was confined.
 
-- **Confine** when the server is enrolled + the profile hash matches + an OS backend is available.
-- **Run unconfined with a loud notice** on a **non-required** server when there is no OS backend (Linux / CI / Windows) or the marker/profile is missing. Never silent — backend availability is pre-checked, never inferred from a spawn error.
-- **Fail closed (refuse to start, exit 1)** at spawn time on: a profile-hash mismatch (tamper), a malformed hash, a stripped marker or missing profile/store on a required server, or an unavailable OS backend when either the marker or stored profile requires confinement.
+- A malformed marker hash or a mismatch with a loaded profile always blocks
+  startup, even when confinement is optional.
+- With a matching profile and marker, the relay uses the available backend.
+  If the backend or marker hash is missing, the relay refuses to start when
+  the marker or loaded profile requires confinement. Otherwise it warns and
+  can launch unconfined.
+- With no usable profile, only the wrapper's `--confine-required` flag can
+  enforce the requirement. It blocks startup. Without that flag, a remaining
+  hash triggers a warning and the server can run unconfined. With neither a
+  profile nor markers, the relay treats the server as unenrolled.
 
 ### Marker tokens
 
@@ -347,7 +393,16 @@ The wrapped config entry carries two new tokens **before** the `--` separator: `
 
 ### Store
 
-`~/.mcpm/guard-confine.yaml` (+ an unkeyed `.integrity` sidecar) is the enrollment source of truth. Like `pins.json`, it **fails closed** on integrity / shape / format-version mismatch. The sidecar is tamper-*evidence*, not authenticity (issue #19) — the same honest labeling as the pins and policy sidecars.
+A missing `~/.mcpm/guard-confine.yaml` reads as an empty store. A read error,
+invalid shape or version, or mismatch with an existing `.integrity` sidecar
+rejects the store. The relay reports `CONFINE-STORE-ERROR` and follows the
+no-profile rules above. An absent sidecar supplies no integrity check.
+The unkeyed hash cannot authenticate changes by a writer who can edit both files.
+
+Investigate unexpected changes before using the affected server. For recovery,
+restore the reviewed store and matching sidecar from a trusted backup. Check
+`mcpm guard doctor-confine --json` for `storeError` before interpreting its
+server list. If the store cannot be verified, do not rely on confinement.
 
 ### Caveats
 
@@ -411,7 +466,7 @@ its own enrollment, coverage and failure evidence.
 | `~/.mcpm/pins.json.integrity` | SHA-256 of `pins.json` content | One-line sha256 sidecar |
 | `~/.mcpm/guard-policy.yaml` | User overrides + pause state | YAML, see `docs/POLICY.md` |
 | `~/.mcpm/guard-policy.yaml.integrity` | SHA-256 of `guard-policy.yaml` | One-line sha256 sidecar |
-| `~/.mcpm/guard-confine.yaml` | OS-confinement enrollment (tier / net / require_confine per server) | YAML, fails closed like pins.json |
+| `~/.mcpm/guard-confine.yaml` | OS-confinement enrollment (tier / net / require_confine per server) | YAML, subject to the [hybrid launch rules](#hybrid-posture-what-happens-without-a-backend) |
 | `~/.mcpm/guard-confine.yaml.integrity` | SHA-256 of `guard-confine.yaml` | One-line sha256 sidecar |
 | `~/.mcpm/guard-unguarded.json` | H9 consent record: URL/HTTP-transport servers you allowed to run WITHOUT relay inspection (`--allow-unguarded`) | JSON |
 | `~/.mcpm/guard-events.jsonl` | Append-only event log | JSON-Lines |
@@ -455,7 +510,9 @@ jq 'select(any(.findings[]; .owasp.id == "MCP03"))' ~/.mcpm/guard-events.jsonl
 If a wrapped server stops working after `enable`, the order of escalation:
 
 1. **`mcpm guard status`** — check whether the intended client entry is recognized as wrapped.
-2. **`~/.mcpm/guard-events.jsonl`** — review any block for that server. Verify the cause and affected pin before acting on remediation text.
+2. **`~/.mcpm/guard-events.jsonl`** — review the server, action and finding IDs.
+   The log omits remediation text. Consult the relay warning or client block
+   response and verify the cause and affected pin before acting.
 3. **`mcpm guard mute <id> --for 5m`** — temporary mute while you investigate.
 4. **`mcpm guard pause --for 10m`** — pauses new sessions started within 10 minutes; restart after clearing pause to resume inspection.
 5. **`mcpm guard disable --server <name>`** — permanently unwraps just that one server while keeping others protected.

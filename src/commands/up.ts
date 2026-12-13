@@ -948,8 +948,8 @@ async function runFrozenPass(
         return (
           `✗ FROZEN: could not verify npm's published record for ${b.identifier}@${b.npmVersion} this` +
           ` run (offline, a yanked version, or no comparable dist.integrity). --frozen requires proof` +
-          ` the record matches your lock — this may be a transient registry error, so re-run; if it` +
-          ` persists, drop --frozen.`
+          ` the record matches your lock. Retry a transient registry error. If it persists,` +
+          ` stop and investigate the missing evidence before installing.`
         );
       case "missing-baseline":
         // Mixed-lock gap (the lock-wide case is the benign refuse-to-run above).
@@ -1012,7 +1012,7 @@ function frozenProvenanceMessage(b: ProvenanceBlock): string {
       return (
         `✗ FROZEN: could not cryptographically re-verify provenance for ${b.identifier}@${b.npmVersion}` +
         ` this run (${b.detail}). --frozen requires proof the attestation still verifies — this may be` +
-        ` a transient error, so re-run; if it persists, investigate before dropping --frozen.`
+          ` a transient error. Retry, then stop and investigate any persistent failure before installing.`
       );
     default: {
       const _never: never = b.reason;

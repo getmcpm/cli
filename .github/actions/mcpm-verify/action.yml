@@ -70,7 +70,8 @@ runs:
                 L.push("", "✓ " + d.verified + " npm server(s) verified against npm’s published integrity record.");
               if (d.checkedProvenanceCount > 0)
                 L.push("", "✓ " + d.checkedProvenanceCount + " npm attestation(s) cryptographically re-verified (signer unchanged).");
-              if (d.verified === 0 && d.checkedProvenanceCount === 0 && !d.noBaselines)
+              if (d.verified === 0 && d.checkedProvenanceCount === 0 && !d.noBaselines &&
+                  Array.isArray(d.unenforceable) && d.unenforceable.length === 0)
                 L.push("", "— nothing to verify: this stack declares no servers.");
             } else if (!uncov.length && !d.vacuous && !d.noBaselines && !blocked.length && !prov.length) {
               // Fail closed: never render a green summary for an ok:false model whose

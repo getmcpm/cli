@@ -561,7 +561,7 @@ async function readPinsUnlocked(): Promise<PinsFile> {
     throw new PinsIntegrityError(
       `pins.json integrity check failed (expected ${mismatch.expected}, got ${mismatch.actual}). ` +
         `If you intentionally modified ~/.mcpm/pins.json (e.g., copied between machines), ` +
-        `run \`mcpm guard reset-integrity\`. Otherwise, review ~/.mcpm/guard-events.jsonl ` +
+        `review it before running \`mcpm guard reset-integrity --yes\`. Otherwise, review ~/.mcpm/guard-events.jsonl ` +
         `for unauthorized activity.`,
     );
   }
