@@ -87,7 +87,7 @@ describe("handleImport — no servers found", () => {
       output: (t) => lines.push(t),
     });
     await handleImport({}, deps);
-    expect(lines.join("\n")).toMatch(/no existing mcp servers found/i);
+    expect(lines.join("\n")).toMatch(/no supported client configs detected/i);
   });
 
   it("does not prompt for confirmation when no servers found", async () => {
@@ -392,17 +392,29 @@ describe("handleImport — --yes flag", () => {
 // ---------------------------------------------------------------------------
 
 describe("handleImport — --client filter invalid client", () => {
-  it("throws when the specified --client is not installed", async () => {
+  it("throws when the specified --client has no detected config", async () => {
     const deps = makeDeps({
       detectClients: vi.fn().mockResolvedValue(["claude-desktop", "cursor"] as ClientId[]),
     });
     await expect(
       handleImport({ client: "vscode" }, deps)
-    ).rejects.toThrow(/vscode.*not.*install/i);
+    ).rejects.toThrow(/config.*vscode.*not detected/i);
   });
 });
 
 describe("handleImport — --client filter", () => {
+  it("limits empty results to the selected config", async () => {
+    const lines: string[] = [];
+    const deps = makeDeps({
+      detectClients: vi.fn().mockResolvedValue(["cursor", "vscode"]),
+      getAdapter: vi.fn().mockReturnValue(makeAdapter("cursor", {})),
+      output: (text) => lines.push(text),
+    });
+    await handleImport({ client: "cursor" }, deps);
+    expect(lines.join("\n")).toContain("No importable MCP servers found in the cursor config");
+    expect(deps.getAdapter).toHaveBeenCalledOnce();
+  });
+
   it("only reads from the specified client when --client is provided", async () => {
     const getAdapterMock = vi.fn().mockReturnValue(makeAdapter("cursor", {
       "postgres": { command: "npx" },

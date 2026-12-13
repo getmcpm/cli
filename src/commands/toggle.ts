@@ -7,6 +7,7 @@
  */
 
 import type { ClientId } from "../config/paths.js";
+import { clientConfigNotDetected } from "../config/detector.js";
 import { CLIENT_IDS } from "../config/paths.js";
 import type { ConfigAdapter, McpServerEntry } from "../config/adapters/index.js";
 
@@ -49,7 +50,7 @@ export async function handleToggleServer(
     }
     const target = options.client as ClientId;
     if (!clients.includes(target)) {
-      throw new Error(`Client "${target}" is not installed on this machine.`);
+      throw new Error(clientConfigNotDetected(target));
     }
     clients = [target];
   }
@@ -87,7 +88,7 @@ export async function handleToggleServer(
   }
 
   if (alreadyDone.length === 0 && toToggle.length === 0) {
-    const scope = options.client ? `client "${options.client}"` : "any client config";
+    const scope = options.client ? `client "${options.client}"` : "the checked client configs";
     throw new Error(`Server '${name}' not found in ${scope}.`);
   }
 

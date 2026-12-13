@@ -307,13 +307,13 @@ describe("removeHandler — --client filter", () => {
     expect(deps.removeFromStore).toHaveBeenCalledWith("my-server");
   });
 
-  it("throws if the specified --client is not installed", async () => {
+  it("throws if the specified --client has no detected config", async () => {
     const deps = makeDeps({
       detectClients: vi.fn().mockResolvedValue(["claude-desktop"] as ClientId[]),
     });
     await expect(
       removeHandler("my-server", { client: "vscode" }, deps)
-    ).rejects.toThrow(/vscode.*not.*installed/i);
+    ).rejects.toThrow(/config.*vscode.*not detected/i);
   });
 
   it("throws if server not found in the specified client", async () => {

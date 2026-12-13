@@ -15,7 +15,7 @@ import { Command } from "commander";
 import chalk from "chalk";
 import { sanitizeForTerminal } from "../guard/sanitize.js";
 import Table from "cli-table3";
-import { detectClientConfigCandidates } from "../config/detector.js";
+import { clientConfigNotDetected, detectClientConfigCandidates } from "../config/detector.js";
 import type { ClientId } from "../config/paths.js";
 import type { ConfigAdapter, McpServerEntry } from "../config/adapters/index.js";
 import { formatMcpEntryCommand } from "../utils/format-entry.js";
@@ -126,10 +126,17 @@ export async function handleList(
 
   // No servers found.
   if (rows.length === 0) {
+    if (clients.length === 0) {
+      output(options.client
+        ? clientConfigNotDetected(options.client)
+        : "No supported client configs detected. Try: mcpm search <query>");
+      return;
+    }
+    const scope = options.client ? `the ${options.client} config` : "the checked configs";
     output(
       malformed.length > 0 || unreadableClients.length > 0
-        ? "No readable MCP servers installed."
-        : "No MCP servers installed. Try: mcpm search <query>"
+        ? `No readable MCP servers found in ${scope}.`
+        : `No MCP servers found in ${scope}. Try: mcpm search <query>`
     );
     return;
   }

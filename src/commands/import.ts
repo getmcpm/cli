@@ -16,6 +16,7 @@ import { Command } from "commander";
 import chalk from "chalk";
 import Table from "cli-table3";
 import type { ClientId } from "../config/paths.js";
+import { clientConfigNotDetected } from "../config/detector.js";
 import type { ConfigAdapter, McpServerEntry } from "../config/adapters/index.js";
 import type { InstalledServer } from "../store/servers.js";
 import type { ServerEntry } from "../registry/types.js";
@@ -221,7 +222,7 @@ export async function handleImport(
     : allClients;
 
   if (options.client && clientsToScan.length === 0) {
-    throw new Error(`Client "${options.client}" is not installed on this machine.`);
+    throw new Error(clientConfigNotDetected(options.client));
   }
 
   // Read servers from each client — in parallel
@@ -259,13 +260,18 @@ export async function handleImport(
     // #59: "No existing MCP servers found" contradicts the warning above when
     // unreadable entries were the only ones present — servers WERE found, mcpm
     // just could not read them.
+    if (clientsToScan.length === 0) {
+      output(chalk.yellow("No supported client configs detected."));
+      return;
+    }
+    const scope = options.client ? `the ${options.client} config` : "the checked configs";
     output(
       chalk.yellow(
         unreadableClients.length > 0
           ? "No importable MCP servers found — some client configs could not be read."
           : omitted.length > 0
             ? "No importable MCP servers found — every entry present failed shape validation."
-            : "No existing MCP servers found in any client config."
+            : `No importable MCP servers found in ${scope}.`
       )
     );
     return;
