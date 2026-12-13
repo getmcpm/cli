@@ -178,7 +178,7 @@ describe("handleInstall", () => {
   // `healthCheckPassed: null` and `hasExternalScanner: false`, so this gate tops out at
   // 62 and a natural-sounding `minTrustScore: 70` rejects the entire registry. The
   // honest reading of a blanket rejection is that the ecosystem is unsafe, so say which
-  // one it is — and never name the server, which the threshold says nothing about.
+  // one it is, separately from the observed score for the requested server.
   it("refuses an unsatisfiable minTrustScore without blaming the server", async () => {
     const entry = makeEntry("io.github.acme/fine");
     const addServer = vi.fn().mockResolvedValue(undefined);
@@ -209,6 +209,31 @@ describe("handleInstall", () => {
       handleInstall({ name: "io.github.acme/fine", minTrustScore: 70 }, deps)
     ).rejects.not.toThrow(/io\.github\.acme\/fine.*below the minimum threshold/);
     expect(addServer).not.toHaveBeenCalled();
+  });
+
+  it.each([70, 25, 0])("reports the non-overridable floor for a low score at minimum %s", async (minTrustScore) => {
+    const name = "io.github.acme/sketchy";
+    const deps = makeDeps({
+      registryGetServer: vi.fn().mockResolvedValue(makeEntry(name)),
+      computeTrustScore: vi.fn().mockReturnValue(BELOW_FLOOR_TRUST),
+    });
+    await expect(handleInstall({ name, minTrustScore }, deps)).rejects.toThrow(
+      /10\/80.*floor of 25.*No minTrustScore/i
+    );
+    expect(deps.detectClients).not.toHaveBeenCalled();
+  });
+
+  it("distinguishes a score at the floor from one below it", async () => {
+    const name = "io.github.acme/boundary";
+    const deps = makeDeps({
+      registryGetServer: vi.fn().mockResolvedValue(makeEntry(name)),
+      computeTrustScore: vi.fn().mockReturnValue({
+        ...BELOW_FLOOR_TRUST, score: 25,
+        breakdown: { healthCheck: 15, staticScan: 10, externalScan: 0, registryMeta: 0 },
+      }),
+    });
+    await expect(handleInstall({ name, minTrustScore: 70 }, deps)).rejects.toThrow(/25\/80.*floor of 25/);
+    await expect(handleInstall({ name, minTrustScore: 25 }, deps)).resolves.toMatchObject({ installed: true });
   });
 
   it("treats 62 — the ceiling itself — as a satisfiable threshold", async () => {

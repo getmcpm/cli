@@ -210,5 +210,9 @@ describe("runDoctorConfineCommand", () => {
     const io = collect();
     await runDoctorConfineCommand({ write: io.write });
     expect(io.text()).toContain("No servers enrolled");
+    expect(io.text()).toContain("unwrapped stdio");
+    expect(io.text()).toContain("mcpm guard enable --client <id> --server <name> --confine");
+    expect(io.text()).toContain("Already-wrapped entries are skipped");
+    expect(io.text()).toContain("mcpm guard disable --client <id> --server <name>");
   });
 });

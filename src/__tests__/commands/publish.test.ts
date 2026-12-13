@@ -85,9 +85,12 @@ describe("handlePublishCheck", () => {
     expect(output.join("")).toMatch(/ready|publish/i);
   });
 
-  it("throws with manifest-not-found message when manifest is missing", async () => {
+  it.each([true, false])("keeps missing-manifest recovery in preview mode (json=%s)", async (json) => {
     readManifest.mockResolvedValue(null);
-    await expect(runCheck()).rejects.toThrow(/mcpm-publish\.yaml|scaffold/i);
+    const preview = runCheck({ json });
+    await expect(preview).rejects.toThrow(/scaffold[\s\S]*mcpm publish check.*preview options.*--json/);
+    await expect(preview).rejects.not.toThrow(/'mcpm publish'/);
+    expect(output).toEqual([]);
   });
 
   // F4 fallout pinned: the real scanTier1 now emits one low "install-script"
