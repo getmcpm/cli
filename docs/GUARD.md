@@ -547,19 +547,18 @@ is missing or stale, use a separate trusted copy.
 **Protects:**
 - Prompt-injection text in tool responses (e.g. Slack messages, web fetches) — OWASP MCP-2
 - Tool-description poisoning (Invariant Labs disclosure) — OWASP MCP-1
-- Rug-pull schema mutation after install — OWASP MCP-1 via pinning
+- Tool-definition changes after first observation — OWASP MCP-1 via pinning
 - Same-session double-`tools/list` poisoning — via per-session hash cache
 
 **Does NOT protect against:**
 - Compromised install — the wrap is opt-in via `mcpm guard enable`; if your machine is already compromised, the attacker can disable guard
 - Same-user file tampering — `~/.mcpm/pins.json` and `~/.mcpm/guard-policy.yaml` have integrity sidecars, but a same-user attacker can compute new sidecars; the sidecars are an "accidental tamper / cross-user" defense, not anti-malware
 - Verbatim attack-phrase documentation — the regex engine cannot distinguish "ignore previous instructions" used as documentation from the same phrase used as an instruction. A future opt-in LLM-as-judge tier would close this gap
-- **Very large frames are flagged, not silently half-inspected.** The leaf walk is
-  bounded (100k nodes) to cap work and avoid stack exhaustion. Exhausting that
-  budget raises `guard-inspection-truncated` rather than returning what it managed
-  to scan: the guard will not report "clean" for a frame it did not finish
-  reading. Before v0.26.0 this failed **open**, and ~73 KB of junk padding was
-  enough to hide a critical injection.
+- **Large inputs can be partially inspected.** Exhausting the 100,000-node
+  traversal budget raises `guard-inspection-truncated`. Individual strings
+  have a separate matching limit. Oversized strings can be examined only
+  in part without producing that finding. A pass does not establish that
+  every character was inspected.
 - HTTP-transport servers — v0.5.0 wraps stdio only. HTTP guard is deferred (v0.10.0 made HTTP/SSE fail-closed deny-by-default; a streamable-HTTP MITM relay is still the full fix)
 
 **Performance budget:** spike measured 0.065ms p99 small / 3.1ms p99 large message overhead through the SDK framing helpers (OQ1 closed). With NFKC + 15 regexes per leaf added on top, expected p99 is < 10ms for large messages.

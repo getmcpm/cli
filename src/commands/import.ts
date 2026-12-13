@@ -333,7 +333,7 @@ export async function handleImport(
           `${label}: "${safeName}" has ${findings.length} security finding` +
           `${findings.length === 1 ? "" : "s"} ` +
           `(trust ${trustScore.score}/${trustScore.maxPossible}, top severity: ${severity}). ` +
-          `Review it with ${chalk.bold(`mcpm audit ${safeName}`)}.`
+          `Review the imported configuration. ${chalk.bold("mcpm audit")} separately checks registry metadata for the whole store.`
         )
       );
     }

@@ -208,7 +208,7 @@ export async function handleWhy(
 
   const trust = computeTrustScore({
     findings,
-    healthCheckPassed: null, // health check only runs at install
+    healthCheckPassed: null, // metadata assessment does not launch the server
     hasExternalScanner: scannerAvailable,
     registryMeta,
   });
@@ -252,7 +252,7 @@ export async function handleWhy(
     `${scoreBar(score, maxPossible)}  ${score}/${maxPossible}  (${levelColor(levelLabel(trust))})`
   );
   lines.push("");
-  lines.push(componentLine("Health check", breakdown.healthCheck, 30, "not run until install"));
+  lines.push(componentLine("Health check", breakdown.healthCheck, 30, "not run"));
   lines.push(componentLine("Static scan", breakdown.staticScan, 40));
   lines.push(
     componentLine(

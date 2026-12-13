@@ -46,10 +46,12 @@ UserReject -->|Yes| Detect["Detect Clients<br/>Claude Desktop,<br/>Claude Code,<
 Detect --> CheckExisting{"Server already<br/>installed<br/>(unless --force)?"}
 CheckExisting -->|Yes| FailExisting["Throw Error<br/>already installed"]
 FailExisting --> End3["Exit 1"]
-CheckExisting -->|No| PromptEnv["Prompt Env Vars<br/>(required/secret)"]
+CheckExisting -->|No| ResolveEntries["Resolve and validate entries<br/>npm/pypi/oci or HTTP remote"]
+ResolveEntries --> Transport{"Transport allowed<br/>and any required consent given?"}
+Transport -->|No| End1
+Transport -->|Yes| PromptEnv["Prompt Env Vars<br/>(required/secret)"]
 PromptEnv --> ApplyKeychain["Apply Keychain<br/>Mode"]
-ApplyKeychain --> ResolveEntries["Resolve Entries<br/>npm/pypi/oci<br/>or HTTP remote"]
-ResolveEntries --> WriteConfig["Write Config<br/>(config/adapters/base.ts)<br/>atomic: O_EXCL,<br/>mode 0o600"]
+ApplyKeychain --> WriteConfig["Write Config<br/>(config/adapters/base.ts)<br/>atomic: O_EXCL,<br/>mode 0o600"]
 WriteConfig --> Store["Record in ~/.mcpm/servers.json<br/>name, version, clients, installedAt"]
 Store --> Output["Output Result<br/>JSON or human"]
 Output --> End4["Success"]

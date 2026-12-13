@@ -187,7 +187,7 @@ export async function buildDoctorModel(deps: DoctorModelDeps): Promise<DoctorMod
     if (read.malformed) {
       issues.push({
         kind: "malformed-config",
-        message: `Config file for ${label} is malformed — fix the JSON syntax.`,
+        message: `Config file for ${label} is unreadable or malformed. Check access and file format.`,
       });
     }
     const servers = read.servers ?? {};
@@ -312,7 +312,7 @@ export function renderDoctorText(model: DoctorModel, output: (text: string) => v
     if (!c.exists) {
       output(`  ✗ ${c.label} — config not found`);
     } else if (c.malformed) {
-      output(`  ✗ ${c.label} — config malformed (JSON parse error)`);
+      output(`  ✗ ${c.label} — config unreadable or malformed`);
     } else {
       const word = c.serverCount === 1 ? "server" : "servers";
       output(`  ✓ ${c.label} — config found, ${c.serverCount} ${word}`);
@@ -362,7 +362,7 @@ export function renderDoctorText(model: DoctorModel, output: (text: string) => v
           );
         }
       }
-      output("  Run `mcpm sync --check` for the full matrix (advisory, not a failure).");
+      output("  Drift is advisory in doctor. See `mcpm sync` for details. `mcpm sync --check` exits 2 on drift or incomplete coverage.");
     }
   }
 
@@ -380,7 +380,9 @@ export function renderDoctorText(model: DoctorModel, output: (text: string) => v
     // (guard resolves placeholders in env, not headers; HTTP servers aren't wrapped).
     if (model.secrets.some((s) => s.field === "env")) {
       output(
-        "  Move env secrets to the encrypted store: `mcpm secrets set <server> <KEY>` or re-install with `--secrets keychain`."
+        "  For guarded stdio, use `mcpm secrets set <id> <KEY>`. Both names must be 1–256 characters " +
+        "from [A-Za-z0-9._-] (no slashes). This does not edit the config. " +
+        "Replace the plaintext env value with mcpm:keychain:<id>/<KEY> and restart through the guard."
       );
     }
     if (model.secrets.some((s) => s.field === "header")) {
@@ -407,7 +409,7 @@ export function renderDoctorText(model: DoctorModel, output: (text: string) => v
       }
     }
     output("");
-    output("Critical issues found. Run the commands above to resolve them.");
+    output("Critical issues found. Review the affected entries before making changes.");
     return;
   }
 
@@ -474,14 +476,15 @@ export function renderReportText(r: DoctorReport): string {
   lines.push(`node:            ${r.node}`);
   lines.push(`os:              ${r.os}`);
   lines.push(`confine backend: ${r.confineBackend ? "available" : "unavailable"}`);
-  lines.push(`secret store:    ${r.secretStore}`);
+  const capability = r.secretStore === "os-keychain" ? "enabled for this platform" : "disabled or unsupported";
+  lines.push(`OS keychain support: ${capability} (actual backend unknown)`);
   lines.push("");
   lines.push("clients:");
   for (const c of r.clients) {
     if (!c.exists) {
       lines.push(`  ${c.id}: not found`);
     } else if (c.malformed) {
-      lines.push(`  ${c.id}: config malformed`);
+      lines.push(`  ${c.id}: config unreadable or malformed`);
     } else {
       const guarded = c.guardedCount > 0 ? `, ${c.guardedCount} guarded` : "";
       lines.push(`  ${c.id}: ${c.serverCount} servers${guarded}`);
@@ -492,7 +495,7 @@ export function renderReportText(r: DoctorReport): string {
     lines.push(`  ${rt.name}: ${rt.available ? "available" : "missing"}`);
   }
   lines.push(
-    `issues: ${r.issues.malformedConfigs} malformed config(s), ${r.issues.missingRuntime} missing-runtime, ${r.issues.plaintextSecrets} plaintext secret(s)`
+    `issues: ${r.issues.malformedConfigs} unreadable or malformed config issue(s), ${r.issues.missingRuntime} missing-runtime, ${r.issues.plaintextSecrets} plaintext secret(s)`
   );
   return lines.join("\n");
 }

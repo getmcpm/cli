@@ -628,6 +628,9 @@ describe("handleImport — trust assessment (#23)", () => {
     expect(out).toMatch(/security finding/i);
     expect(out).toMatch(/severity/i);
     expect(out).toContain(TYPOSQUAT_NAME);
+    expect(out).toContain("imported configuration");
+    expect(out).toContain("mcpm audit");
+    expect(out).not.toContain(`mcpm audit ${TYPOSQUAT_NAME}`);
     // The printed score must REFLECT the findings, not just be present. Without this
     // the only check that `assessImport` feeds its findings into the score lived in a
     // test deleted when `InstalledServer.trustScore` was removed: scoring against an

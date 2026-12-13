@@ -321,7 +321,10 @@ documented; until then, pin to the exit codes, not the field names.
 
 `mcpm doctor --report` is a **redacted, human-pasteable** text snapshot (not JSON):
 OS/arch, mcpm + node versions, per-client server counts, runtime availability,
-confine + secret-store backend, and issue *counts*. It carries **no server names or
+confinement backend availability, OS keychain platform support and issue *counts*.
+It does not probe keychain availability or determine the actual encryption
+backend. An adapter read failure uses the existing `malformed-config` category
+even when the cause is an access error. The report carries **no server names or
 arguments** by design (for pasting into public bug reports). Format is UNSTABLE.
 
 CLI `audit` reads the mcpm store. It does not enumerate client configurations.
@@ -329,7 +332,16 @@ With an empty store, `--sarif` and `--json` emit a plain-text message and exit 0
 For a nonempty store, `mcpm audit --sarif` produces **SARIF 2.1.0** with one
 rule per finding type. The rule catalog and severities may change within
 `0.x`. Validate the report before uploading it to GitHub code scanning.
-Risky findings can produce a valid report with exit 1.
+Risky scores and registry lookup failures both produce exit 1. A failed
+lookup adds no SARIF findings, so a valid report with zero findings can
+still represent incomplete coverage.
+
+In legacy `audit --json`, check each row's `error` first. A failed registry
+lookup retains the compatibility values `score: 0`, `level: "risky"` and
+`findings: []` without an assessment. On main after v0.54.10 these rows
+report `healthCheckRun: false`. In v0.54.10 the placeholder score can make
+that flag incorrectly read `true`. Failed lookups are ineligible for removal
+by `--fix`.
 
 ## Semver-exempt internals (may change any release)
 

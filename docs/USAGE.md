@@ -1,7 +1,9 @@
 # CLI workflows and command index
 
 Use `mcpm <command> --help` for the current options and flags. Search results show
-registry lifecycle status; use `info` or `why` for computed trust evidence. Installation
+registry lifecycle status. The CLI's `info` displays registry metadata. Use
+`mcpm why <name>` for a trust score and its breakdown. The separate MCP tool
+[`mcpm_info`](CONTRACTS.md#mcp-tool-result-shapes) includes scored evidence. Installation
 changes client configuration; runtime inspection requires explicit `guard enable` and a
 server restart. See [trust](TRUST.md) and [guard](GUARD.md).
 
@@ -22,8 +24,13 @@ mcpm up                          # install everything from mcpm.yaml
 mcpm diff                        # compare installed vs declared state
 ```
 
-Stack files include a trust policy. If a server's trust score drops below the threshold,
-`mcpm up` blocks it.
+Stack policy is optional. For registry entries, `mcpm up` applies
+`policy.minTrustScore` only when set. It compares the rounded percentage
+(`score / maxPossible × 100`) with the minimum. A score of 48/80 meets a
+minimum of 60. Separately, `blockOnScoreDrop: true` compares native evidence
+against the locked trust snapshot when present. `mcpm export` omits the
+minimum, disables score-drop blocking and sets a 24-hour release cooldown.
+The MCP tool `mcpm_up` also enforces its own [trust floor](TRUST.md).
 
 Locks record the MCP publication version separately from the actual package version.
 `up` verifies the locked package tuple before writing client configuration that
@@ -91,6 +98,8 @@ an explicit empty-inventory result.
 For GitHub code scanning, capture `mcpm audit --sarif > mcpm.sarif` and retain
 the exit code. Upload only a valid SARIF 2.1.0 report, including when risky
 findings cause exit 1. An invalid or missing report leaves coverage unknown.
+Registry failures can also produce exit 1 with valid SARIF and zero findings.
+Check `mcpm audit --report-json` for explicit coverage on a separate run.
 Combining `--sarif` with `--fix` exits 2. See the [audit contract](CONTRACTS.md).
 
 ## Commands
@@ -115,7 +124,7 @@ Combining `--sarif` with `--fix` exits 2. See the [audit contract](CONTRACTS.md)
 | `mcpm init` | Scaffold a starter `mcpm.yaml` stack file in the current directory |
 | `mcpm disable <name>` | Disable an MCP server without removing it from config |
 | `mcpm enable <name>` | Re-enable a previously disabled MCP server |
-| `mcpm import` | Import existing MCP servers from client config files |
+| `mcpm import` | Track existing client entries. Review flagged configuration locally. The store-wide `mcpm audit` checks registry metadata and cannot reproduce the offline import scan. |
 | `mcpm alias` | Create short aliases for long MCP server names |
 | `mcpm export` | Export installed servers as an mcpm.yaml stack file. Use `--preflight` for a read-only JSON coverage report. |
 | `mcpm lock` | Resolve versions and create mcpm-lock.yaml with trust snapshots (+ npm provenance identity, WARNs on drift) |
