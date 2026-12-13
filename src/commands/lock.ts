@@ -125,8 +125,8 @@ export async function handleLock(
   const scannerAvailable = await deps.checkScannerAvailable();
   const entries = Object.entries(stackFile.servers);
 
-  // F4 lock/up symmetry: snapshots must be scored with the SAME cooldown
-  // threshold `up` re-scores with, or blockOnScoreDrop trips spuriously.
+  // Lock scoring uses the CLI up threshold. mcpm_up reassesses with the
+  // default under its trust floor, so a custom threshold can affect score drops.
   const minAgeHours =
     stackFile.policy?.minReleaseAgeHours ?? DEFAULT_MIN_RELEASE_AGE_HOURS;
 
@@ -392,8 +392,7 @@ async function resolveServer(
     allFindings = [...allFindings, ...tier2Findings];
   }
 
-  // Release-age assessment (F4): the snapshot carries the same cooldown
-  // penalty `up` will re-score with (see handleLock's minAgeHours threading).
+  // Apply the lock threshold to the snapshot at the time of assessment.
   const registryMeta = extractRegistryMeta(serverEntry);
   const releaseAge = assessReleaseAge({
     publishedAt: registryMeta.publishedAt,

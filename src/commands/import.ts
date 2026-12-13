@@ -131,9 +131,9 @@ function deduplicateServers(discovered: DiscoveredServer[]): Array<{
  * Map a discovered IDE-config entry (command/args/env or url/headers) into the
  * minimal registry-shaped `ServerEntry` that the tier-1 scanner understands.
  *
- * This lets `import` reuse the exact same `scanTier1` logic `install` runs,
- * feeding the relevant config data (server name, runtime args, env var names,
- * remote URL/headers) through the scanner's pattern detectors.
+ * The scanner checks the server name, runtime arguments and environment
+ * names. It does not inspect endpoint URLs. Its remote header check needs
+ * descriptions, which this projection does not supply.
  *
  * Pure — never mutates the input entry.
  */
@@ -293,7 +293,7 @@ export async function handleImport(
 
   output(table.toString());
   output("The preview uses the first listed client for each name. Only new names receive an offline scan of that definition.");
-  output("For endpoints, both use only the url field. Gemini httpUrl is omitted.");
+  output("The preview uses the url field. Gemini httpUrl is omitted. The offline scan does not inspect endpoint URLs.");
   output("");
 
   // Determine which are already tracked

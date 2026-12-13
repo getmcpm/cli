@@ -172,7 +172,7 @@ describe("scanTier1 — prompt injection in descriptions", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Typosquatting on package name
+// Typosquatting on the MCP server name
 // ---------------------------------------------------------------------------
 
 describe("scanTier1 — typosquatting", () => {
@@ -181,7 +181,11 @@ describe("scanTier1 — typosquatting", () => {
       name: "io.github.modelcontextprotocol/servers-fi1esystem",
     });
     const findings = scanTier1(entry);
-    expect(findings.some((f) => f.type === "typosquatting")).toBe(true);
+    const typo = findings.find(f => f.type === "typosquatting");
+    expect(typo?.message).toContain(`Server name "${entry.server.name}"`);
+    expect(typo?.location).toBe("server name");
+    expect(scanTier1(makeServerEntry({ packages: entry.server.packages }))
+      .some(f => f.type === "typosquatting")).toBe(false);
   });
 
   it("does not flag exact match on known popular server", () => {

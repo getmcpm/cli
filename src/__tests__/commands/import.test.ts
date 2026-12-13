@@ -496,7 +496,8 @@ describe("handleImport — URL-based servers", () => {
     await handleImport({}, deps);
     const out = lines.join("\n");
     expect(out).toContain("remote-server");
-    expect(out).toMatch(/https:\/\/example\.com\/mcp|remote-server/);
+    expect(out).toContain("https://example.com/mcp");
+    expect(out).toContain("offline scan does not inspect endpoint URLs");
   });
 });
 
@@ -584,7 +585,7 @@ describe("handleImport — de-duplication across clients", () => {
     expect(text).toContain("(no command)");
     expect(text).not.toContain(remote.httpUrl);
     expect(scan.mock.calls[0][0].server.remotes).toBeUndefined();
-    expect(text).toContain("use only the url field");
+    expect(text).toContain("preview uses the url field");
     expect(text).toContain("httpUrl is omitted");
   });
 

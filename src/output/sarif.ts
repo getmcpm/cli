@@ -56,8 +56,8 @@ const RULES: Record<Finding["type"], { name: string; description: string }> = {
     description: "The package was published very recently — inside the rug-pull cooldown window.",
   },
   "install-script": {
-    name: "Install script",
-    description: "The package declares an install/postinstall script shape that runs on install.",
+    name: "Installation or startup risk",
+    description: "Review the package launcher, runtime arguments or environment declarations that can affect startup.",
   },
   "registry-status": {
     name: "Registry status",

@@ -56,6 +56,11 @@ Stack policy is optional. For registry entries, `mcpm up` applies
 minimum of 60. Separately, `blockOnScoreDrop: true` compares native evidence
 against the locked trust snapshot when present. `mcpm export` omits the
 minimum, disables score-drop blocking and sets a 24-hour release cooldown.
+Setting `policy.minReleaseAgeHours` enables an age requirement for registry
+entries. The CLI uses the configured number of hours. During installation
+and preview, `mcpm_up` uses 24 hours even if the stack specifies a shorter
+or longer period. See [release age and startup findings](TRUST.md#release-age-and-startup-findings).
+
 The MCP tool `mcpm_up` also enforces its own [trust floor](TRUST.md).
 It does not resolve stack variables from the process environment or the
 working directory's `.env` file and cannot prompt. A required variable
@@ -184,9 +189,11 @@ Combining `--sarif` with `--fix` exits 2. See the [audit contract](CONTRACTS.md)
 `mcpm import` groups readable entries by server name. For each name the
 preview uses the first listed client's nonempty `url` field or falls back
 to its command and arguments. Only new names receive an offline scan,
-using fields from that same definition. Both omit `httpUrl`. A Gemini
-entry with only `httpUrl` displays `(no command)` and its endpoint goes
-unscanned.
+using the server name, arguments and environment key names from that
+definition. Seeing a URL in the preview does not mean it was checked.
+The offline scan inspects neither endpoint URLs nor header values.
+Gemini's `httpUrl` is omitted even from the preview, so an entry with only
+that field displays `(no command)`.
 
 Other clients can use different definitions. Review each copy or narrow
 the import with `--client <id>`. Review flagged configurations locally.

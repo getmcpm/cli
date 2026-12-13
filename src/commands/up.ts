@@ -651,9 +651,7 @@ async function processServer(input: ProcessInput): Promise<ServerResult> {
     findings = [...findings, ...tier2];
   }
 
-  // Release-age assessment (F4): one assessment per server, with the policy
-  // threshold when set, so the soft-penalty finding and the policy gate below
-  // can never disagree.
+  // Use the same threshold for the score, the optional age gate and its message.
   //
   // The policy threshold is IGNORED when a hard floor is in effect. On the MCP
   // surface the caller supplies the stack file's path AND its content, and the
@@ -666,13 +664,13 @@ async function processServer(input: ProcessInput): Promise<ServerResult> {
   // catch, so this joins allowProcessEnv / allowUrlServers / allowEnvFile as a
   // knob the untrusted surface does not get.
   const registryMeta = extractRegistryMeta(serverEntry);
+  const minAgeHours = options.minTrustFloor !== undefined
+    ? DEFAULT_MIN_RELEASE_AGE_HOURS
+    : policy?.minReleaseAgeHours ?? DEFAULT_MIN_RELEASE_AGE_HOURS;
   const releaseAge = assessReleaseAge({
     publishedAt: registryMeta.publishedAt,
     now: (deps.now ?? Date.now)(),
-    minAgeHours:
-      options.minTrustFloor !== undefined
-        ? DEFAULT_MIN_RELEASE_AGE_HOURS
-        : policy?.minReleaseAgeHours ?? DEFAULT_MIN_RELEASE_AGE_HOURS,
+    minAgeHours,
   });
   if (releaseAge.finding) {
     findings = [...findings, releaseAge.finding];
@@ -736,6 +734,7 @@ async function processServer(input: ProcessInput): Promise<ServerResult> {
     lockedSnapshot: locked.trust,
     policy,
     releaseAge: {
+      minAgeHours,
       ageHours: releaseAge.ageHours,
       status: releaseAge.status,
       blocksArmedGate: releaseAge.blocksArmedGate,

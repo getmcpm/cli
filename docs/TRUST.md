@@ -8,7 +8,7 @@ What it checks:
 | Component | Points | What it measures |
 |---|---|---|
 | Health check | 0-30 | Reserved startup/response check; current commands do not run it and score 15/30 |
-| Static scan | 0-40 | Regex-based detection of hardcoded secrets, prompt injection patterns in registry descriptions/arguments, typosquatting in package names, suspicious argument schemas |
+| Static scan | 0-40 | Metadata checks for secret and prompt injection patterns, similar MCP server names, suspicious arguments and startup settings |
 | External scanner | 0-20 | Results from a third-party scanner you have installed, opt-in via `MCPM_EXTERNAL_SCANNER` (off by default) |
 | Registry metadata | 0-10 | Active registry status and publication age; capped to 0 when critical or high findings are present. The reserved download-count input is not populated by current commands |
 
@@ -87,6 +87,33 @@ threshold, a stack file's `policy.minTrustScore`, and `mcpm audit --fix` are una
 there the same person picks both the threshold and the scanner. `audit --fix` is also
 the one score gate that *deletes* rather than refuses, so subtracting the bucket there
 would remove more servers, not fewer.
+
+## Release age and startup findings
+
+The CLI uses `policy.minReleaseAgeHours` for the release-age assessment in
+`mcpm lock` and `mcpm up`, defaulting to 24 hours. The `mcpm_up` tool uses
+24 hours when scoring an installation or preview under its trust floor.
+Setting the policy field enables a separate age check during `up`. For
+`mcpm_up`, that check uses the same 24 hours even when the stack requests
+more or less. For example, a six-hour-old release fails this check with
+a one-hour stack setting. A 48-hour-old release clears it even with a
+72-hour setting. Other policy checks still apply. If the two thresholds
+differ, the age penalty can also differ between the lock snapshot and
+the MCP assessment, which can affect `blockOnScoreDrop`.
+
+Without the field, release age can affect the score but does not block
+installation on its own. A missing timestamp incurs no age penalty.
+An enabled age check rejects missing, unparseable or future timestamps.
+
+The `install-script` category covers npm launchers, flagged runtime arguments
+and environment declarations affecting startup or mcpm controls. For example,
+a `PATH` declaration can produce this finding on a PyPI entry. The finding
+alone cannot establish whether a lifecycle script exists or ran.
+`policy.blockInstallScripts: true` blocks any finding in this category
+during `up`.
+
+The typosquatting check compares the MCP server name (`server.name`) with
+known server names. It does not compare package identifiers.
 
 ## Locks and provenance
 
