@@ -195,6 +195,7 @@ describe("runDoctorConfineCommand", () => {
     expect(report.platform).toBe(process.platform);
     expect(report.backendAvailable).toBe(false); // MCPM_DISABLE_CONFINE=1
     expect(report.servers.map((s: { name: string }) => s.name)).toContain("probe");
+    expect(report.servers[0].requireConfine).toBeTypeOf("boolean");
   });
 
   test("text mode lists enrolled servers + the unconfined-here notice", async () => {
@@ -203,6 +204,7 @@ describe("runDoctorConfineCommand", () => {
     const io = collect();
     await runDoctorConfineCommand({ write: io.write });
     expect(io.text()).toContain("probe");
+    expect(io.text()).toContain("require_confine=");
     expect(io.text()).toContain("UNAVAILABLE");
   });
 

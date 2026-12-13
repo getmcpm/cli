@@ -64,6 +64,13 @@ async function runArgv(argv: readonly string[]): Promise<void> {
   }
 }
 
+test("reset-integrity help requires confirmation after review", () => {
+  const program = new Command();
+  registerGuardCommand(program);
+  const reset = program.commands[0].commands.find(c => c.name() === "reset-integrity");
+  expect(reset?.helpInformation().replace(/\s+/g, " ")).toContain("required to reset after reviewing the file");
+});
+
 describe("mcpm guard run --inner argv parsing through Commander", () => {
   test("parses --server-name + -- separator + command + args", async () => {
     await runArgv([

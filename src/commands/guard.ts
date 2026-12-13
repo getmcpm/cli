@@ -48,7 +48,7 @@ export function registerGuardCommand(program: Command, disconnect?: AbortSignal)
     .option("--dry-run", "print the planned changes without writing")
     .option(
       "--allow-unguarded",
-      "Acknowledge existing URL entries without relay inspection. Saving consent by server name across clients is best-effort.",
+      "Acknowledge selected entries without a stdio command. Review their transport first. Saving consent by server name across clients is best-effort.",
     )
     .option(
       "--confine [mode]",
@@ -348,7 +348,7 @@ export function registerGuardCommand(program: Command, disconnect?: AbortSignal)
     .command("reset-integrity")
     .description("Regenerate the pins.json or guard-policy.yaml integrity sidecar")
     .option("--policy", "reset the guard-policy.yaml sidecar instead of pins.json")
-    .option("--yes", "skip the safety warning (for CI / automation)")
+    .option("--yes", "required to reset after reviewing the file")
     .action(async (opts: { policy?: boolean; yes?: boolean }) => {
       const target = opts.policy === true ? "~/.mcpm/guard-policy.yaml" : "~/.mcpm/pins.json";
       if (opts.yes !== true) {

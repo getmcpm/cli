@@ -12,6 +12,8 @@ const UP_PREVIEW = "dryRun requires an existing lock. It skips installation and 
 const UP_PROFILE = "A profile selects matching servers and servers without a profiles field.";
 export const UP_DESCRIPTION = "Install servers from the selected stack with trust verification. " + UP_PROFILE + " " + UP_PREVIEW;
 
+export const AUDIT_DESCRIPTION = "Score the latest registry metadata for readable entries in detected client configs. Check skipped entries and per-row errors. Store-only and project-only entries are outside this inventory.";
+
 export const REMOVE_DESCRIPTION = "Remove a server from client configs and clear all mcpm store records with that name across clients. Specifying a client limits only the config edits.";
 
 export const TOOL_DEFINITIONS = [
@@ -76,7 +78,7 @@ export const TOOL_DEFINITIONS = [
   },
   {
     name: "mcpm_audit",
-    description: "Scan all installed MCP servers and produce a trust report with scores.",
+    description: AUDIT_DESCRIPTION,
     inputSchema: {
       type: "object" as const,
       properties: {},

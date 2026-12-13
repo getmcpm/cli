@@ -168,7 +168,10 @@ and packed-candidate proof from installed native-client or provider behavior.
 
 **Added in 0.42.0, both additive (`#92`):**
 
-- `mcpm_audit` — every per-server row now carries `error: string | null`. It is
+- `mcpm_audit` scores the latest registry metadata by name for readable
+  entries in detected user-level client configs. Store-only and project-only
+  entries are outside this inventory. Check `skipped` for entries that failed
+  shape validation. Every per-server result carries `error: string | null`. It is
   `null` on a row that scored, and a specific reason on a row that did not. The
   `{score: 0, maxPossible: 80, level: "risky"}` placeholder on a failed row is
   UNCHANGED, so a consumer that only reads the score keeps working; previously
@@ -301,7 +304,8 @@ Combining it with `--output` is an invocation error (exit 1).
 - `ready` is false for unreadable sources, omissions, or conflicts. An absent
   source and equivalent duplicate definitions are compatible with a ready report.
   Readiness does not establish that the exported stack can recreate a launch.
-  Command entries use `version: latest` and omit the command and arguments.
+  Export copies a nonempty `url` or writes `version: latest`. It omits
+  `httpUrl` (including Gemini HTTP endpoints), commands and arguments.
   Environment declarations omit values. See [Stacks and CI](USAGE.md#stacks-and-ci).
 
 ### `verify --json`, schema version 1

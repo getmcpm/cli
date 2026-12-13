@@ -10,6 +10,9 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Clarify Gemini HTTP export limits, the client inventory used by
+  `mcpm_audit`, and Guard guidance for missing commands, confinement
+  output and integrity reset confirmation.
 - Warn about Cursor URL settings lost during stack installation. Clarify
   file creation modes, audit inventory version limits and MCP input errors.
 - Explain what stack export omits, when a failed command can still replace

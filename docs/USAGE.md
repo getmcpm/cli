@@ -20,10 +20,12 @@ report](CONTRACTS.md#export---preflight-schema-version-1). Resolve any
 omissions, unreadable sources or conflicts before exporting.
 
 Even with `ready: true`, export keeps only the first readable definition
-for each name. It retains URLs, but writes `version: latest` for command
-entries and drops launcher commands and arguments. Environment keys become
-required declarations with inferred secret flags. Their values are omitted.
-Review URLs before sharing the file.
+for each name. It copies a nonempty `url` field. Otherwise it writes
+`version: latest` and drops the launch command and arguments. In particular,
+a Gemini CLI entry with only `httpUrl` loses its endpoint and becomes a
+registry declaration. Check the draft against the original client config
+before locking. Environment keys become required declarations with inferred
+secret flags. Their values are omitted. Review URLs before sharing the file.
 
 **Check Cursor URL entries before applying the stack.** Export drops HTTP
 headers. When `mcpm up` installs a URL server, it ignores that entry's
@@ -232,6 +234,6 @@ and review any warnings about unreadable entries.
 | `mcpm guard inspect [file]` | Run the signature catalog over MCP JSON-RPC frame(s), offline — no relay, no server |
 | `mcpm guard list-signatures` | Show the shipped OWASP MCP Top 10 signature catalog |
 | `mcpm guard doctor-confine` | Report sandbox-backend availability and which servers are enrolled in confinement (`--json`) |
-| `mcpm guard reset-integrity` | Regenerate the pins.json or guard-policy.yaml integrity sidecar |
+| `mcpm guard reset-integrity` | Review the selected file first. Regeneration of the pins or policy integrity sidecar requires `--yes`. |
 
 Run `mcpm <command> --help` for options and flags.

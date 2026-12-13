@@ -59,6 +59,7 @@ describe("printUnguardedWarning (guard enable warn-once)", () => {
     printUnguardedWarning(summaryWithUnguarded(["A", "B", "C"]), ["A", "B"], out);
     const text = out.text();
     expect(text).toContain("⚠ C");
+    expect(text).not.toContain("URL/HTTP");
     // A and B must NOT be re-listed as new risks.
     expect(text).not.toContain("⚠ A");
     expect(text).not.toContain("⚠ B");

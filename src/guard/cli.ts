@@ -83,7 +83,7 @@ export interface EnableOpts extends CommandIO {
   readonly client?: ClientId;
   readonly server?: string;
   readonly dryRun?: boolean;
-  /** H9: `--allow-unguarded` — consent to run url servers without the relay. */
+  /** H9: `--allow-unguarded` — acknowledge entries without a command by name. */
   readonly allowUnguarded?: boolean;
   /** F1: `--confine` — enroll wrapped stdio servers in OS confinement (v1: standard). */
   readonly confine?: "standard" | "off";
@@ -443,7 +443,7 @@ export function printUnguardedWarning(
     const alreadyCount = current.length - newlyConsented.length;
     opts.write(
       chalk.yellow(
-        "\n⚠ UNGUARDED: these URL/HTTP entries remain configured without relay inspection:",
+        "\n⚠ UNGUARDED: these entries remain configured without relay inspection:",
       ) + "\n",
     );
     for (const name of newlyConsented) opts.write(`  ⚠ ${sanitize(name)}\n`);
@@ -639,8 +639,7 @@ function printStatus(status: StatusReport, opts: CommandIO): void {
       continue;
     }
     for (const s of c.servers) {
-      // H9: a url/HTTP-transport server cannot be wrapped — mark it UNGUARDED
-      // distinctly rather than letting it read as a plain unwrapped stdio server.
+      // UNGUARDED marks entries without a stdio command, including URL entries.
       // #23 follow-up: a config entry that failed shape validation gets its
       // own marker too, rather than silently missing from this list.
       const marker = s.malformed
