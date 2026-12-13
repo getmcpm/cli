@@ -7,7 +7,7 @@
  * rather than extracting from handleInstall().
  *
  * Key behaviors:
- * - Auto-runs `mcpm lock` if no lock file exists
+ * - Auto-locks the selected stack if no lock exists, except during a dry run
  * - Parallel trust re-assessment, sequential config writes
  * - Single .bak snapshot before batch starts
  * - Per-server error isolation (failures collected, others continue)
@@ -276,8 +276,8 @@ export async function handleUp(
   // Step 2: Read or create lock file
   let lockFile = await readLock(lockPath);
   if (lockFile === null) {
-    if (options.dryRun) throw new Error("No lock file for dry run. Review the stack and run mcpm lock first.");
-    deps.output("No lock file found. Running mcpm lock first...");
+    if (options.dryRun) throw new Error("No lock file for dry run. Review the stack before writing a lock with `mcpm lock --file <same-stack-path>`. Retry the original preview with all options unchanged.");
+    deps.output("No lock file found. Locking the selected stack first...");
     await deps.runLock(stackPath, stackFile);
     lockFile = await readLock(lockPath);
     if (lockFile === null) {
@@ -313,7 +313,7 @@ export async function handleUp(
   for (const [name, server] of serverEntries) {
     if (isUrlServer(server)) continue;
     const locked = lockFile.servers[name];
-    if (!locked || !isLockedRegistryServer(locked)) throw new Error(`Missing locked package coordinate for ${name}; run mcpm lock`);
+    if (!locked || !isLockedRegistryServer(locked)) throw new Error(`Missing locked package coordinate for ${name}; run mcpm lock --file <same-stack-path>`);
     const publication = await deps.getServer(name, locked.version);
     const coordinate = bindLockedPackage(publication, locked, name);
     const entries = new Map<ClientId, McpServerEntry>();
@@ -543,7 +543,7 @@ export async function handleUp(
   if (shadowCollisions > 0 && options.ci) {
     throw new Error(
       `${shadowCollisions} cross-server tool-name collision(s) detected (--ci). ` +
-        "Resolve the shadowing (rename/remove a duplicate tool) or drop --check-shadowing."
+        "Resolve the shadowing (rename/remove a duplicate tool) and repeat the original check."
     );
   }
 }
@@ -624,7 +624,7 @@ async function processServer(input: ProcessInput): Promise<ServerResult> {
   }
 
   if (!locked || !isLockedRegistryServer(locked)) {
-    return { name, status: "failed", message: "Not found in lock file. Run mcpm lock." };
+    return { name, status: "failed", message: "Not found in lock file. Run mcpm lock --file <same-stack-path>." };
   }
 
   // Trust re-assessment
@@ -835,7 +835,7 @@ async function runIntegrityPass(
         ` registry. mcpm checks the registry's published record, not the code your agent runs.` +
         ` This is a warning only — it does not block \`mcpm up\`; npx/uvx fetch and run the actual` +
         ` package independently when the server starts (possibly from a different mirror).` +
-        ` Re-run \`mcpm lock\` if this change is expected.`
+        ` Re-run \`mcpm lock --file <same-stack-path>\` if this change is expected.`
     );
   }
 
@@ -845,7 +845,7 @@ async function runIntegrityPass(
       `\n⚠ ${f.name}: npm changed the integrity format for ${f.identifier}@${f.npmVersion}, so` +
         ` mcpm cannot compare its published record against your locked baseline (mcpm checks the` +
         ` registry's published record, not the code your agent runs).` +
-        ` Re-run \`mcpm lock\` to refresh the baseline.`
+        ` Re-run \`mcpm lock --file <same-stack-path>\` to refresh the baseline.`
     );
   }
 
@@ -863,10 +863,13 @@ async function runIntegrityPass(
   if (c.absentBaseline.length > 0) {
     deps.output(
       `\nintegrity baseline missing for ${c.absentBaseline.length} npm server(s)` +
-        ` — re-run \`mcpm lock\` with network access to enable drift detection.`
+        ` — re-run \`mcpm lock --file <same-stack-path>\` with network access to enable drift detection.`
     );
   }
 }
+
+const FROZEN_RETRY =
+  "Retry the original frozen invocation with all options unchanged, including any --file, --profile and --dry-run flags.";
 
 /**
  * F3 — `up --frozen` fail-closed integrity BLOCK pass. Runs PRE-install (before any
@@ -921,7 +924,8 @@ async function runFrozenPass(
   if (v.noBaselines && provBlocks.length === 0) {
     throw new Error(
       "--frozen: this lock has no integrity baselines (it predates them, or was last locked" +
-        " offline). Run `mcpm lock` online once to record them, then `mcpm up --frozen`."
+        " offline). After review, run `mcpm lock --file <same-stack-path>` online once to record them. " +
+        FROZEN_RETRY
     );
   }
 
@@ -933,12 +937,12 @@ async function runFrozenPass(
         return (
           `✗ FROZEN: npm's published record for ${b.identifier}@${b.npmVersion} changed since you` +
           ` locked it (dist.integrity ${b.oldIntegrity.slice(0, 16)}… → ${b.newIntegrity.slice(0, 16)}…). --frozen refuses to install on` +
-          ` integrity drift. Re-pin with \`mcpm lock\` only if this change is expected.`
+          ` integrity drift. Re-pin with \`mcpm lock --file <same-stack-path>\` only if this change is expected.`
         );
       case "format":
         return (
           `✗ FROZEN: cannot compare npm's published record for ${b.identifier}@${b.npmVersion} against` +
-          ` your locked baseline (integrity format changed). Re-run \`mcpm lock\` to refresh it.`
+          ` your locked baseline (integrity format changed). Re-run \`mcpm lock --file <same-stack-path>\` to refresh it.`
         );
       case "could-not-verify":
         // NON-deterministic (a transient registry blip looks the same as a yanked
@@ -953,7 +957,7 @@ async function runFrozenPass(
         // Mixed-lock gap (the lock-wide case is the benign refuse-to-run above).
         return (
           `✗ FROZEN: no integrity baseline recorded for ${b.name}, though other servers in this lock` +
-          ` have one. Re-run \`mcpm lock\` online to record it, then \`mcpm up --frozen\`.`
+          ` have one. After review, run \`mcpm lock --file <same-stack-path>\` online to record it. ` + FROZEN_RETRY
         );
       default: {
         // Compile-time exhaustiveness: a new FrozenBlock reason must add a case here,
@@ -972,7 +976,7 @@ async function runFrozenPass(
   const noticeMessages = v.noBaselines
     ? [
         "⚠ FROZEN: this lock has no integrity baselines (predates them / locked offline) — run" +
-          " `mcpm lock` online to record them.",
+          " `mcpm lock --file <same-stack-path>` online to record them.",
       ]
     : [];
 
@@ -994,7 +998,7 @@ function frozenProvenanceMessage(b: ProvenanceBlock): string {
       return (
         `✗ FROZEN: the cryptographic signer for ${b.identifier}@${b.npmVersion} changed since you` +
         ` locked it (${b.detail}). --frozen refuses to install on a provenance signer swap. Re-pin` +
-        ` with \`mcpm lock\` only if this re-sign is expected.`
+        ` with \`mcpm lock --file <same-stack-path>\` only if this re-sign is expected.`
       );
     case "regression":
       return (
@@ -1002,7 +1006,7 @@ function frozenProvenanceMessage(b: ProvenanceBlock): string {
         ` verified when you locked it and no longer does (${b.detail}). --frozen refuses to install.` +
         ` If npm's record is unchanged, your mcpm/@sigstore version may have changed since you locked` +
         ` (e.g. after an mcpm upgrade); if that regression is expected, remove this server's stale lock` +
-        ` entry and re-lock to re-baseline (a plain \`mcpm lock\` keeps the prior verified baseline).`
+        ` entry and re-lock the same stack to re-baseline (\`mcpm lock --file <same-stack-path>\` keeps the prior verified baseline).`
       );
     case "unverifiable":
       // NON-deterministic (a transient attestation-endpoint blip) — distinct "re-run"
@@ -1064,7 +1068,9 @@ async function runShadowPass(
     deps.output(
       `  ${noBaseline.length} server(s) have NO guard baseline yet (${noBaseline.join(", ")}) — ` +
         "this check cannot see their tools, so a clean result does NOT mean no shadowing. " +
-        "Run them under `mcpm guard` (then re-run `mcpm up`) to include them."
+        "Guard needs to observe a tools/list response with tool names in a guarded stdio session. " +
+        "Retry the original invocation with all options unchanged, including any " +
+        "--file, --profile, --dry-run and --check-shadowing flags."
     );
   }
 
@@ -1344,7 +1350,7 @@ export function registerUpCommand(program: Command): void {
     .command("up")
     .description("Install selected servers from mcpm.yaml with trust checks")
     .option("-f, --file <path>", "path to mcpm.yaml", "mcpm.yaml")
-    .option("-p, --profile <name>", "install only servers matching this profile")
+    .option("-p, --profile <name>", "select matching servers and servers without a profiles field")
     .option("--dry-run", "preview without installing or writing client configs or locks (shadow checks may create ~/.mcpm)")
     .option("--ci", "Run without prompts. Check warnings because partial client writes can exit 0.")
     .option("--strict", "remove servers not declared in mcpm.yaml")

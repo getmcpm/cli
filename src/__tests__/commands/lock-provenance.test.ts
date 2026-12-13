@@ -224,6 +224,7 @@ describe("handleLock — provenance-identity drift (report-only)", () => {
     const locked = lockedFromWrite(deps) as { provenance?: NpmProvenanceSnapshot };
     expect(locked.provenance?.verification?.outcome).toBe("verified"); // baseline preserved, gate stays armed
     expect(outputText(deps)).toMatch(/verification regressed/i); // and loudly warned
+    expect(outputText(deps)).toContain("mcpm verify --file <same-stack-path>");
   });
 
   it("carries the verified baseline + WARNS when the attestation is served as a 404 (fresh unsigned) — no eviction lever", async () => {

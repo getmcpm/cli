@@ -146,13 +146,14 @@ the wrapper reference or Windows behavior. Local receipt:
 
 ## Historical context
 
-The complete former 1,008-line CLAUDE.md is preserved **byte-for-byte** in
-[CLAUDE-2026-11-06.md](history/CLAUDE-2026-11-06.md), from main source
-`d6de8bf927ba7cd6ba01be005a7055d061a11458`. It is a historical archive, not active
-instructions: its old release exceptions, expired freeze, proposed milestones,
-market figures, local paths and tool setup are not present authorization or fresh
-verification. Read it only when a dated decision or older release evidence matters.
-Its relative links retain original bytes and may need resolving from the repo root.
+[CLAUDE-2026-11-06.md](history/CLAUDE-2026-11-06.md) archives the 1,008-line
+`CLAUDE.md` from `d6de8bf927ba7cd6ba01be005a7055d061a11458`. The only edit
+adjusts the Cursor validation link on line 183 for the archive directory.
+Other relative links may need resolving from the repository root.
+
+Use this archive for historical decisions and dated evidence only. Its release
+exceptions, freeze, milestones, market figures, local paths and tool setup
+provide no current authorization or verification.
 
 Still-active decisions are summarized in AGENTS.md and the maintained references:
 local-first/no telemetry, deterministic defaults without another model/subscription,

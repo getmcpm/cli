@@ -46,6 +46,7 @@ describe("modern MCP server wire contract", () => {
     const up = first.tools.find(t => t.name === "mcpm_up");
     expect(up?.description).toBe(TOOL_DEFINITIONS.find(t => t.name === "mcpm_up")?.description);
     expect(up?.description).toContain("existing lock");
+    expect(up?.description).toContain("servers without a profiles field");
     expect(up?.description).toContain("~/.mcpm");
     expect(second.tools).toEqual(first.tools);
     expect(first.tools.every(t => t.inputSchema.additionalProperties === false)).toBe(true);

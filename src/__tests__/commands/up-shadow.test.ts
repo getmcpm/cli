@@ -195,10 +195,12 @@ describe("handleUp — F2 shadow pass", () => {
       readPins: vi.fn().mockResolvedValue(pinsOf({ alpha: ["read_file"] })),
     });
 
-    await handleUp({ stackFile: stackPath, checkShadowing: true }, deps);
+    await handleUp({ stackFile: stackPath, profile: "dev", dryRun: true, checkShadowing: true }, deps);
 
     const output = collectOutput(deps);
     expect(output).toMatch(/compared guarded tool inventories for 1 of 2 server/);
+    expect(output).toMatch(/tools\/list.*--file.*--profile.*--dry-run.*--check-shadowing/);
+    expect(output).not.toContain("re-run `mcpm up`");
     expect(output).toMatch(/NO guard baseline/);
     expect(output).toContain("beta");
     // Only one server contributed names → no collision possible.

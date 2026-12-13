@@ -229,12 +229,28 @@ describe("CLI smoke — empty update queries", () => {
 });
 
 describe("CLI smoke — sanity", () => {
-  it("explains up partial success and frozen lock creation", () => {
+  it.each([["verify", "--json"], ["diff"], ["up", "--dry-run"]])(
+    "%s keeps missing-lock guidance scoped to the original stack",
+    (command, flag) => {
+      withHome((home) => {
+        const stack = path.join(home, "custom stack.yml");
+        writeFileSync(stack, 'version: "1"\nservers: {}\n');
+        const result = run([command, "--file", stack, ...(flag ? [flag] : [])], home);
+        expect(result.code).toBe(1);
+        const message = command === "verify" ? JSON.parse(result.stdout).error : result.out;
+        expect(message).toContain("mcpm lock --file <same-stack-path>");
+        expect(existsSync(path.join(home, "custom stack-lock.yml"))).toBe(false);
+      });
+    },
+  );
+
+  it("explains up profile selection, partial success and frozen lock creation", () => {
     withHome((home) => {
       const help = run(["up", "--help"], home);
       expect(help.code).toBe(0);
       const text = help.stdout.replace(/\s+/g, " ");
       expect(text).toContain("partial client writes can exit 0");
+      expect(text).toContain("servers without a profiles field");
       expect(text).toContain("--frozen Create a missing lock file (default mcpm-lock.yaml) first unless --dry-run");
     });
   });

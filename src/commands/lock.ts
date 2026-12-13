@@ -176,7 +176,7 @@ export async function handleLock(
     }
     throw new Error(
       `${errors.length} server(s) failed to resolve — lock not written (${lockPath} left unchanged).\n` +
-        `Fix the entries above and re-run \`mcpm lock\`. With the stack present, \`mcpm verify\` reports missing entries declared by the stack.`
+        `Fix the entries above and re-run \`mcpm lock --file <same-stack-path>\`. With the stack present, \`mcpm verify --file <same-stack-path>\` reports missing entries declared by the stack.`
     );
   }
 
@@ -497,7 +497,7 @@ async function resolveServer(
       deps.output(
         `  ⚠ provenance verification regressed for ${name}: was cryptographically verified, now fails to ` +
           `verify — a poisoned attestation swap can look like this. If npm's record is unchanged, your ` +
-          `mcpm/@sigstore version may have changed since you locked; run \`mcpm verify\`. If the change is ` +
+          `mcpm/@sigstore version may have changed since you locked; run \`mcpm verify --file <same-stack-path>\`. If the change is ` +
           `expected, remove this server's \`provenance:\` block from the lock and re-lock to re-baseline.`
       );
     }

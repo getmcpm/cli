@@ -201,16 +201,16 @@ export function checkTrustPolicy(input: PolicyCheckInput): PolicyResult {
           (lockedNative.basis === "legacy-bound"
             ? ` This lock predates native-evidence drop checks and was written with ` +
               `an external scanner credited, so the baseline is an upper bound — ` +
-              `re-run \`mcpm lock\` to record an exact one.`
+              `re-run \`mcpm lock --file <same-stack-path>\` to record an exact one.`
             : lockedNative.basis === "out-of-range"
               ? // Deliberately NOT phrased as tampering: an upward re-weighting of the
                 // external bucket would make that accusation false for an older mcpm
                 // reading a newer lock. Re-locking is the remedy either way.
                 ` This lock records trust figures outside the range this version can ` +
-                `interpret, so the baseline is an upper bound — re-run \`mcpm lock\` to ` +
+                `interpret, so the baseline is an upper bound — re-run \`mcpm lock --file <same-stack-path>\` to ` +
                 `record an exact one.`
               : ` If you recently upgraded mcpm, new scanner findings can lower ` +
-                `scores — re-run \`mcpm lock\` to refresh snapshots if the drop is ` +
+                `scores — re-run \`mcpm lock --file <same-stack-path>\` to refresh snapshots if the drop is ` +
                 `expected.`),
       };
     }

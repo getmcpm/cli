@@ -214,8 +214,8 @@ describe("handleUp — F3 --frozen BLOCK tier", () => {
     const deps = makeDeps({ fetchNpmIntegrity });
 
     // The instruction lives in the thrown error (a refuse-to-run), not a per-server output line.
-    await expect(handleUp({ stackFile: stackPath, frozen: true }, deps)).rejects.toThrow(
-      /no integrity baselines.*online once/i
+    await expect(handleUp({ stackFile: stackPath, frozen: true, profile: "dev", dryRun: true }, deps)).rejects.toThrow(
+      /no integrity baselines.*mcpm lock --file <same-stack-path>.*online once.*--profile.*--dry-run/i
     );
     // It's a benign un-upgraded lock — never fetches and never emits a per-server "✗ FROZEN" verdict.
     expect(fetchNpmIntegrity).not.toHaveBeenCalled();
@@ -230,6 +230,7 @@ describe("handleUp — F3 --frozen BLOCK tier", () => {
 
     await expect(handleUp({ stackFile: stackPath, frozen: true }, deps)).rejects.toThrow(/failed verification/i);
     expect(out(deps)).toMatch(/no integrity baseline recorded for b/i);
+    expect(out(deps)).toMatch(/mcpm lock --file <same-stack-path>.*--profile.*--dry-run/);
   });
 
   it("non-npm (pypi) server → coverage notice, NOT a block; clean npm install proceeds", async () => {
