@@ -155,8 +155,9 @@ and use `mcpm <command> --help` for flags.
 For CI, use the [verification Action](.github/actions/mcpm-verify/README.md).
 Pin its source and executed CLI version separately. Verification checks lock
 coverage as well as applicable integrity/provenance baselines; unknown or
-unenforceable coverage must remain visible. `audit --sarif` provides a separate
-report for GitHub code scanning. Exit codes and JSON are documented in
+unenforceable coverage must remain visible. `audit --sarif` checks the mcpm
+store and prints plain text with exit 0 if it is empty. Validate the SARIF
+report before uploading it to GitHub. Exit codes and JSON are documented in
 [contracts](docs/CONTRACTS.md).
 
 When a guard block fires, read its signature and remediation. A legitimate upgrade

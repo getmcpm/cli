@@ -219,7 +219,9 @@ Runs the in-process `prompt-injection` scenario through the pattern engine and p
 
 ### `mcpm guard accept-drift <server> [--tool <name>] [--new-hash <sha256:...>] [--remove] [--yes]`
 
-Re-pin a tool's schema after a legitimate upgrade. **Requires `--yes` (no prompt today)**, and one of:
+Re-pin a tool's schema after a legitimate upgrade. Without `--yes`, the command
+previews the change and exits 1 without prompting. To apply it, supply
+**`--yes`** and one of the following options.
 
 - **`--new-hash sha256:...`** — copy the exact hash from the block-message remediation field. Required by default (no implicit "accept whatever comes next" window).
 - **`--remove`** — drop the pin entirely.
@@ -240,7 +242,8 @@ Sets a pause window (default 10 min) for new guard sessions. A session started w
 Use during debugging when guard is in the way and you want to turn it off without unwrapping configs.
 
 ### `mcpm guard cleanup [--yes]`
-Prunes pin entries for servers no longer installed in any client config. Dry-run by default; pass `--yes` to apply.
+Previews pins for servers absent from client configs. Pass `--yes` to prune
+those pins. Cleanup does not detect or remove orphan wrappers.
 
 A server whose config entry is malformed still counts as installed, so its pin is kept. A detected client's config that **cannot be read** (unparseable — VS Code permits JSONC comments/trailing commas, while the other clients use strict JSON — or a permission error, including on the directory that holds it) holds servers cleanup cannot see. So if any pin is held by no readable config, cleanup refuses — in the dry run and with `--yes` alike — names each unreadable client, its config path and the error, prunes nothing, and exits `1`: that pin cannot be told apart from one belonging to a live server there, and pruning it would erase the server's rug-pull baseline. Fix the config and re-run. If every pin is held by a readable config, the unreadable one cannot change the result: cleanup reports nothing to prune, notes the unreadable config, and exits `0`. A client with no config file at all is not an error. A refusal because `pins.json` fails its integrity check also exits `1`.
 

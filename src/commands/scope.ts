@@ -384,10 +384,12 @@ export function renderScope(model: ScopeModel | VSCodeScopeModel | CodexScopeMod
   ].join("\n");
 }
 
+export const SCOPE_CLIENTS = ["claude-code", "vscode", "codex"] as const;
+
 export function registerScopeCommand(program: Command): void {
   program.command("scope <project-root>")
     .description("Inventory fixed project/user sources without executing clients (Claude Code by default)")
-    .addOption(new Option("--client <client>", "Client inventory profile").choices(["claude-code", "vscode", "codex"]).default("claude-code"))
+    .addOption(new Option("--client <client>", "Client inventory profile").choices(SCOPE_CLIENTS).default("claude-code"))
     .option("--json", "Output the inventory as JSON")
     .action(async (root: string, options: { json?: boolean; client: "claude-code" | "vscode" | "codex" }) => {
       const model = options.client === "codex"

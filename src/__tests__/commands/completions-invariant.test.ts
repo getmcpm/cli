@@ -12,6 +12,7 @@
 
 import { describe, it, expect } from "vitest";
 import { Command } from "commander";
+import { execFileSync } from "node:child_process";
 import { registerCommands } from "../../commands/index.js";
 import {
   handleCompletions,
@@ -57,6 +58,25 @@ function fishCommandNames(): string[] {
 describe("completions ↔ command-surface invariant", () => {
   it("bash SUBCOMMANDS exactly matches the registered top-level commands", () => {
     expect([...SUBCOMMANDS].sort()).toEqual(programCommandNames());
+  });
+
+  it("bash suggests only registered flags and covers every --client command", () => {
+    const program = new Command();
+    registerCommands(program);
+    const commands = program.commands.flatMap((cmd) => [cmd, ...cmd.commands]);
+    const lines = execFileSync("/bin/bash", ["--noprofile", "--norc", "-c", [
+      script("bash"),
+      ...commands.map((cmd) => {
+        const path = cmd.parent === program ? cmd.name() : `${cmd.parent!.name()} ${cmd.name()}`;
+        return `COMP_WORDS=(mcpm ${path} --); COMP_CWORD=$((\${#COMP_WORDS[@]}-1)); _mcpm_completions; echo "\${COMPREPLY[*]}"`;
+      }),
+    ].join("\n")], { encoding: "utf8" }).trim().split("\n");
+    commands.forEach((cmd, i) => {
+      const flags = lines[i]!.split(" ").filter(Boolean);
+      const registered = cmd.options.map((option) => option.long);
+      for (const flag of flags) expect(["--help", ...registered], cmd.name()).toContain(flag);
+      expect(flags.includes("--client"), cmd.name()).toBe(registered.includes("--client"));
+    });
   });
 
   it("the zsh command list exactly matches the registered top-level commands", () => {

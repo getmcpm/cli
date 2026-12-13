@@ -119,14 +119,12 @@ export function registerGuardCommand(program: Command, disconnect?: AbortSignal)
     .option("--tool <name>", "scope to a single tool (default: all tools on the server)")
     .option("--new-hash <hash>", "exact sha256:... to pin (copy from block-message remediation)")
     .option("--remove", "delete the pin entry entirely instead of re-pinning")
-    .option("--yes", "skip interactive confirm (for CI)")
+    .option("--yes", "confirm the pin change (required to apply, no interactive prompt)")
     .action(async (
       server: string,
       opts: { tool?: string; newHash?: string; remove?: boolean; yes?: boolean },
     ) => {
-      // SECURITY F7: enforce --yes by gating the destructive operation on
-      // user input when no flag is supplied. CI gets --yes; humans get a
-      // one-line confirmation showing exactly what will change.
+      // Without --yes, show the proposed change and exit without modifying pins.
       if (opts.yes !== true) {
         const target = opts.tool !== undefined ? `tool "${opts.tool}"` : "all tools";
         const verb = opts.remove === true ? "drop the pin entries for" : "re-pin";
@@ -227,8 +225,8 @@ export function registerGuardCommand(program: Command, disconnect?: AbortSignal)
 
   guard
     .command("cleanup")
-    .description("Prune pin entries for uninstalled servers + orphan wrap entries")
-    .option("--yes", "skip the dry-run prompt")
+    .description("Preview orphan pins for servers absent from client configs")
+    .option("--yes", "prune orphan pins instead of previewing them")
     .action(async (opts: { yes?: boolean }) => {
       const { runCleanupCommand } = await import("../guard/cli.js");
       // process.exitCode (not process.exit): stdout may be a pipe, and exiting

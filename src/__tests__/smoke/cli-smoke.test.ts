@@ -522,7 +522,24 @@ describe("CLI smoke — CI-gate exit codes (docs/CONTRACTS.md)", () => {
     });
   });
 
-  it("audit exits 0 on a clean run with no servers installed", () => {
+  it.each(["--json", "--sarif"])("audit %s returns plain text for an empty store", (flag) => {
+    withHome((home) => {
+      const result = run(["audit", flag], home);
+      expect(result.code).toBe(0);
+      expect(result.stdout).toMatch(/^No servers installed/);
+    });
+  });
+
+  it("cleanup reports only the orphan pins it checked", () => {
+    withHome((home) => {
+      const result = run(["guard", "cleanup"], home);
+      expect(result.code).toBe(0);
+      expect(result.stdout).toContain("0 orphan pins");
+      expect(result.stdout).not.toContain("wrap");
+    });
+  });
+
+  it("audit exits 0 with no stored servers", () => {
     withHome((home) => {
       const r = run(["audit"], home);
       expect(r.code).toBe(0);

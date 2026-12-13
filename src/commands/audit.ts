@@ -1,5 +1,5 @@
 /**
- * `mcpm audit` command — scan all installed servers and produce a trust report.
+ * `mcpm audit` command — assess servers recorded in the mcpm store.
  *
  * Exports:
  * - handleAudit() — pure handler with injectable deps for testing
@@ -572,10 +572,10 @@ export async function handleAudit(
 export function registerAuditCommand(program: Command): void {
   program
     .command("audit")
-    .description("Scan all installed servers and produce a trust report")
-    .option("--json", "Output raw JSON instead of a formatted table")
+    .description("Assess servers recorded in the mcpm store")
+    .option("--json", "Output JSON (plain text for an empty store)")
     .option("--report-json", "Output versioned coverage evidence for the mcpm store (read-only)")
-    .option("--sarif", "Output a SARIF 2.1.0 report for GitHub code-scanning (report only)")
+    .option("--sarif", "Output SARIF 2.1.0 for a nonempty store (report only, plain text if empty)")
     .option("--fix", "remove servers whose trust score is below the threshold")
     .option("--min-trust <n>", "threshold used by --fix (default 50)", parseMinTrust)
     .option("-y, --yes", "skip confirmation prompts")

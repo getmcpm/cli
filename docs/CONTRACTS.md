@@ -22,7 +22,8 @@ do-not-proceed.
 | `mcpm scope <project-root>` | fixed candidates inventoried (present or absent) | `1` for an invalid root or incomplete fixed inventory | read-only Claude Code by default; explicit `--client vscode` selects VS Code/Copilot and `--client codex` selects the fixed Codex TOML inventory. `--json` emits a version-1 client-discriminated source/metadata/coverage model, not a health/activation gate. Unsupported profile/host coverage remains unknown even on exit `0`; see [scope contract](PROJECT-SCOPE.md) |
 | `mcpm review-artifacts <before.tar> <after.tar> --profile <profile>` | bounded byte inventory and supported declaration coverage complete | `1` for incomplete/unsupported input or declaration coverage | advisory version-1 receipt, never an update approval/safety/activation gate; [archive/profile contract](ARTIFACT-REVIEW.md) |
 | `mcpm doctor` | no blocking issues | `1` | health check; the cross-client advisory section never changes the exit code |
-| `mcpm install` | installed | `1` | non-zero on a policy/trust block (`--min-trust`, `--min-release-age`, a registry-**deleted** server) or any failure |
+| `mcpm install` | installed or confirmation declined | `1` | declining exits 0 without changing client configuration. Check the installation result. Policy and trust blocks, including a deleted listing, exit 1. |
+| `mcpm guard accept-drift` | confirmed operation completed, possibly with no matching pin | `1` | without `--yes` the command prints a preview and exits 1 without prompting or changing pins |
 | `mcpm guard enable` / `disable` | no Claude Code file-policy refusal | `1` on a denied or unknown Claude Code file-policy transformation, including enable `--dry-run` | file-policy projection only; overall host policy stays unknown. Policy refusals count as errors and do not create config backups or confine profiles; unrelated servers may have succeeded |
 | `mcpm guard run` (relay) | child exit `0` | child's code; `1` | propagates the wrapped child's exit, including after a reader disconnect. Returns `1` if a broken pipe prevents startup or the child dies by signal during disconnect cleanup. **Fails closed with `1`** on a confine hash mismatch, a stripped required marker, or a pins-integrity error |
 | `mcpm guard cleanup` | ran: pruned, a dry run, or nothing to prune | `1` when it refuses | refuses when `pins.json` cannot be read or fails its integrity check, and when a pin is held by no readable client config while some detected client's config cannot be read (the servers there are unknown, so the pin cannot be proven orphaned). **Changed in 0.43.0 (#236):** every refusal exited **`0`**, so `mcpm guard cleanup --yes && <next step>` read a refusal as success |
@@ -219,6 +220,12 @@ command entries.
 With no installed servers, `mcpm update --json` and `mcpm outdated --json`
 exit 0 and write `[]` to stdout. Plain invocations print `No servers installed.`.
 
+**Update checks on main after v0.54.10 ([#414](https://github.com/getmcpm/cli/pull/414)).**
+The following ordering and duplicate-record protections are absent in
+v0.54.10. That release treats different publication versions as potential
+updates, including older versions. Verify the direction and check for
+duplicate records before accepting an update on that release.
+
 If multiple installation records share a server name, both commands report an
 `error` for each of those records and skip that name before registry lookup.
 `update` leaves those installations unchanged even with `--yes`. A single
@@ -315,10 +322,12 @@ OS/arch, mcpm + node versions, per-client server counts, runtime availability,
 confine + secret-store backend, and issue *counts*. It carries **no server names or
 arguments** by design (for pasting into public bug reports). Format is UNSTABLE.
 
-`mcpm audit --sarif` emits **SARIF 2.1.0** — the most CI-automated structured output
-mcpm produces (uploaded to GitHub code-scanning). The outer shape is governed by the
-SARIF spec; there is one rule per `Finding` type. The rule catalog and severities may
-still change within `0.x`. Its exit code follows `audit` (risky → `1`).
+CLI `audit` reads the mcpm store. It does not enumerate client configurations.
+With an empty store, `--sarif` and `--json` emit a plain-text message and exit 0.
+For a nonempty store, `mcpm audit --sarif` produces **SARIF 2.1.0** with one
+rule per finding type. The rule catalog and severities may change within
+`0.x`. Validate the report before uploading it to GitHub code scanning.
+Risky findings can produce a valid report with exit 1.
 
 ## Semver-exempt internals (may change any release)
 

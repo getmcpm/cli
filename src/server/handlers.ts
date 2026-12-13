@@ -265,7 +265,7 @@ export async function handleInstall(
     // cap at 60 on the `npx -y` launcher class), producing a second rejection.
     throw new Error(
       `minTrustScore ${minScore} is above ${gateCeiling.score}, the highest score this gate can ` +
-      `award. Trust is scored before the health check runs and without a download count, so ` +
+      `award. This gate does not run a health check or read a download count, so ` +
       `${gateCeiling.maxPossible - gateCeiling.score} of ${gateCeiling.maxPossible} points are unreachable here — ` +
       `this is a property of the gate, not of "${args.name}", which scored ` +
       `${nativeTrust.score}/${nativeTrust.maxPossible}. Use ${nativeTrust.score} or lower.`
@@ -555,7 +555,7 @@ export async function handleSetup(
   if (minScore > setupCeiling.score) {
     throw new Error(
       `minTrustScore ${minScore} is above ${setupCeiling.score}, the highest score this gate can ` +
-      `award. Trust is scored before the health check runs and without a download count, so ` +
+      `award. This gate does not run a health check or read a download count, so ` +
       `${setupCeiling.maxPossible - setupCeiling.score} of ${setupCeiling.maxPossible} points are unreachable ` +
       `here — no server can satisfy it, so every match would be reported as untrusted ` +
       `regardless of its evidence. Use ${setupCeiling.score} or lower.`
