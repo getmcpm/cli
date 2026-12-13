@@ -188,7 +188,11 @@ async function runFix(
   );
 
   if (candidates.length === 0) {
-    output(chalk.green("Nothing to fix — all servers meet the trust threshold."));
+    if (results.some((r) => r.error !== undefined)) {
+      output(chalk.yellow("No removal candidates. Registry errors left some servers unassessed."));
+    } else {
+      output(chalk.green("Nothing to fix — all servers meet the trust threshold."));
+    }
     return { threshold, removed: [], failed: [] };
   }
 
@@ -414,8 +418,7 @@ export async function handleAudit(
   }
 
   // --sarif mode: a read-only SARIF 2.1.0 report for GitHub code-scanning. Report
-  // only — never fixes. Exit code matches audit's contract (risky → 1); upload with
-  // `if: always()` so the artifact survives a non-zero audit.
+  // only — never fixes. A lookup failure also exits 1 but contributes no findings.
   if (options.sarif === true) {
     // __PKG_VERSION__ is a tsup build-time define; guard for non-bundled (test) runs.
     const version = typeof __PKG_VERSION__ === "string" ? __PKG_VERSION__ : "0.0.0";
@@ -441,7 +444,7 @@ export async function handleAudit(
       level: r.score.level,
       // `level` alone could not distinguish "we looked and found nothing" from "we found
       // problems" — both read `caution`, for every server on the live registry.
-      healthCheckRun: healthCheckWasRun(r.score),
+      healthCheckRun: r.error === undefined && healthCheckWasRun(r.score),
       findings: r.findings,
       error: r.error ?? null,
     }));
@@ -484,7 +487,7 @@ export async function handleAudit(
 
   for (const result of results) {
     const safeName = sanitizeForTerminal(result.name);
-    if (result.error) {
+    if (result.error !== undefined) {
       table.push([
         chalk.white(safeName),
         chalk.gray("N/A"),
@@ -506,15 +509,15 @@ export async function handleAudit(
   // Summary line
   // Counted off the DISPLAYED verdict, not `level` — a summary that disagrees with the
   // rows above it is worse than either number alone.
-  const labels = results.map((r) => levelLabel(r.score));
+  const labels = results.filter((r) => r.error === undefined).map((r) => levelLabel(r.score));
   const safe = labels.filter((l) => l === "safe").length;
   const cleanPending = labels.filter((l) => l === CLEAN_PENDING_LABEL).length;
   const caution = labels.filter((l) => l === "caution").length;
   const risky = labels.filter((l) => l === "risky").length;
-  const registryErrors = results.filter((r) => r.error !== undefined).length;
+  const registryErrors = results.length - labels.length;
 
   const summaryParts = [
-    `${results.length} server${results.length !== 1 ? "s" : ""} scanned`,
+    `${labels.length} server${labels.length !== 1 ? "s" : ""} scanned`,
     `${safe} safe`,
     `${cleanPending} ${CLEAN_PENDING_LABEL}`,
     `${caution} caution`,
@@ -524,16 +527,13 @@ export async function handleAudit(
     summaryParts.push(`${registryErrors} registry error${registryErrors !== 1 ? "s" : ""}`);
   }
 
-  // Still the exit-code signal, and still keyed off `risky`. Safe to count off labels:
-  // `levelLabel` only ever replaces `caution`, because `isCleanPendingHealthCheck`
-  // requires the measured-basis level to be `safe` — so a `risky` server can never be
-  // relabelled and this count is identical to filtering on `score.level`. Pinned by test.
-  const hasRisky = risky > 0;
+  // A lookup failure still fails the audit, without presenting it as a measured score.
+  const failedAudit = risky > 0 || registryErrors > 0;
   const summaryLine = summaryParts.join(", ");
   // Green only when something was actually VERIFIED green. A run that is entirely
   // `clean · not run` is cyan: nothing was found, and nothing was executed.
   output(
-    risky > 0
+    failedAudit
       ? chalk.red(summaryLine)
       : safe > 0
         ? chalk.green(summaryLine)
@@ -562,7 +562,7 @@ export async function handleAudit(
     return remainingRisky || fixOutcome.failed.length > 0 ? 1 : 0;
   }
 
-  return hasRisky ? 1 : 0;
+  return failedAudit ? 1 : 0;
 }
 
 // ---------------------------------------------------------------------------

@@ -278,6 +278,52 @@ describe("handleAudit — Tier 2 scanner available", () => {
 // ---------------------------------------------------------------------------
 
 describe("handleAudit — registry unavailable for one server", () => {
+  it.each([false, true])("keeps lookup failures unassessed in legacy JSON (fix: %s)", async (fix) => {
+    const lines: string[] = [];
+    const deps = makeDeps({
+      getServer: vi.fn().mockRejectedValue(new Error("Registry down")),
+      output: (text) => lines.push(text),
+    });
+    expect(await handleAudit({ json: true, fix, yes: fix }, deps)).toBe(1);
+    const report = JSON.parse(lines.join(""));
+    expect((fix ? report.servers : report)[0]).toMatchObject({
+      healthCheckRun: false, error: expect.any(String), findings: [], level: "risky",
+    });
+    expect(deps.removeFromStore).not.toHaveBeenCalled();
+  });
+
+  it("reports an incomplete fix when a passing score has an unassessed sibling", async () => {
+    const lines: string[] = [];
+    const deps = makeDeps({
+      getInstalledServers: vi.fn().mockResolvedValue([
+        makeInstalledServer({ name: "io.github.test/server-a" }),
+        makeInstalledServer({ name: "io.github.test/server-b" }),
+      ]),
+      getServer: vi.fn().mockResolvedValueOnce(makeServerEntry("io.github.test/server-a"))
+        .mockRejectedValueOnce(new Error("Registry down")),
+      output: (text) => lines.push(text),
+    });
+    expect(await handleAudit({ fix: true }, deps)).toBe(1);
+    const text = lines.join("\n");
+    expect(text).toContain("1 server scanned");
+    expect(text).toContain("0 risky");
+    expect(text).toContain("1 registry error");
+    expect(text).toContain("unassessed");
+    expect(text).not.toContain("all servers meet");
+    expect(deps.confirm).not.toHaveBeenCalled();
+    expect(deps.removeFromStore).not.toHaveBeenCalled();
+  });
+
+  it("exits 1 even when a failed lookup leaves SARIF with zero results", async () => {
+    const lines: string[] = [];
+    const deps = makeDeps({
+      getServer: vi.fn().mockRejectedValue(new Error("Registry down")),
+      output: (text) => lines.push(text),
+    });
+    expect(await handleAudit({ sarif: true }, deps)).toBe(1);
+    expect(JSON.parse(lines.join("")).runs[0].results).toEqual([]);
+  });
+
   it("skips server gracefully when getServer throws", async () => {
     const deps = makeDeps({
       getInstalledServers: vi.fn().mockResolvedValue([
@@ -726,7 +772,8 @@ describe("handleAudit — --fix", () => {
       getInstalledServers: vi.fn().mockResolvedValue([server]),
       getServer: vi.fn().mockRejectedValue(new Error("Registry down")),
     });
-    await handleAudit({ fix: true, yes: true }, deps);
+    expect(await handleAudit({ fix: true, yes: true }, deps)).toBe(1);
+    expect(vi.mocked(deps.output).mock.calls.flat().join("\n")).toContain("unassessed");
     expect(deps.removeFromStore).not.toHaveBeenCalled();
   });
 
