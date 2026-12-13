@@ -543,7 +543,8 @@ export async function handleUp(
   if (shadowCollisions > 0 && options.ci) {
     throw new Error(
       `${shadowCollisions} cross-server tool-name collision(s) detected (--ci). ` +
-        "Resolve the shadowing (rename/remove a duplicate tool) and repeat the original check."
+        "Review ~/.mcpm/pins.json for obsolete tool names. Renaming or removing a tool can leave its pin behind. " +
+        "Compare the pins with current tool lists and resolve any conflicts before repeating the original check with the same options."
     );
   }
 }
@@ -1076,11 +1077,10 @@ async function runShadowPass(
 
   for (const f of findings) {
     deps.output(
-      `\n⚠ SHADOW: tool "${f.toolName}" is exposed by ${f.servers.length} servers (${f.servers.join(", ")}). ` +
-        "A lower-trust server can shadow a tool meant for another, so agent calls to " +
-        `"${f.toolName}" are ambiguous. This can also be benign (two servers of the same kind ` +
-        "legitimately export the same tool). Review which server should own it. (Exact-name match " +
-        "only — a homoglyph/case variant evades this check.)"
+      `\n⚠ SHADOW: tool "${f.toolName}" appears in the stored pins for ${f.servers.length} servers (${f.servers.join(", ")}). ` +
+        "Renamed or removed tools can leave obsolete pins. Compare the current tool lists before deciding " +
+        "which server should handle calls. A lower-trust server can shadow another server's tool. " +
+        "This check compares exact names only."
     );
   }
 
@@ -1357,7 +1357,7 @@ export function registerUpCommand(program: Command): void {
     .option("-y, --yes", "skip confirmation prompts (required with --strict --ci)")
     .option("--secrets <mode>", "where to store secret env vars: 'keychain' (encrypted in ~/.mcpm, resolved by mcpm guard at launch) or 'plaintext' (default); 'keychain' is rejected with --ci", parseSecretsMode)
     .option("--allow-unguarded", "Allow URL entries without relay inspection. Saving consent by server name across clients is best-effort.")
-    .option("--check-shadowing", "report tool-name collisions across guarded servers (a shadowing signal); advisory interactively, exits nonzero under --ci")
+    .option("--check-shadowing", "compare stored Guard pins for duplicate tool names. Pins can outlast tools. Collisions warn interactively and exit nonzero under --ci")
     .option("--frozen", "Create a missing lock file (default mcpm-lock.yaml) first unless --dry-run, which requires an existing lock. Before installing, verify locked npm integrity and recheck previously verified Sigstore provenance. Block installation on drift, missing npm integrity baselines or failed verification.")
     .action(
       async (opts: {

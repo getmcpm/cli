@@ -97,6 +97,11 @@ with all its options, including any `--profile`, `--dry-run` and `--check-shadow
 A profile selects matching servers plus every server without a `profiles`
 field, even if the profile name matches no declaration.
 
+`--check-shadowing` compares stored tool names in `~/.mcpm/pins.json` for the
+selected servers. A renamed or removed tool can leave an obsolete pin.
+Compare the stored names with current tool lists before retrying. The check
+cannot assess servers without pinned names.
+
 `mcpm audit --report-json` emits separate versioned coverage evidence for the
 mcpm store and latest registry metadata. Consume inventory/check states and
 findings together; empty inventory and unavailable checks never prove safety.

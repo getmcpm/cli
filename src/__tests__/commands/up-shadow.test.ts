@@ -18,7 +18,8 @@ import type { ClientId } from "../../config/paths.js";
 import type { ServerEntry } from "../../registry/types.js";
 import type { TrustScore } from "../../scanner/trust-score.js";
 import type { McpServerEntry } from "../../config/adapters/index.js";
-import type { PinsFile } from "../../guard/pins.js";
+import { emptyPinsFile, type PinsFile } from "../../guard/pins.js";
+import { inspectForDrift } from "../../guard/drift.js";
 import { writeFile, mkdtemp } from "fs/promises";
 import path from "path";
 import os from "os";
@@ -131,6 +132,8 @@ describe("handleUp — F2 shadow pass", () => {
     expect(readPins).toHaveBeenCalledTimes(1);
     expect(output).toContain("SHADOW");
     expect(output).toContain("send_email");
+    expect(output).toContain("stored pins");
+    expect(output).not.toContain("is exposed by");
     expect(output).toContain("alpha, beta"); // sorted owners
     expect(output).toMatch(/1 installed|2 installed/);
   });
@@ -144,6 +147,25 @@ describe("handleUp — F2 shadow pass", () => {
     await expect(
       handleUp({ stackFile: stackPath, checkShadowing: true, ci: true, yes: true }, deps)
     ).rejects.toThrow(/collision/i);
+  });
+
+  it("explains a retained collision after a tool is renamed and then removed", async () => {
+    const stackFile = await writeTwoServerStack();
+    let pins = emptyPinsFile();
+    for (const [server, names] of [
+      ["alpha", ["shared"]], ["beta", ["shared"]], ["beta", ["renamed"]], ["beta", []],
+    ] as const) {
+      const tools = names.map((name) => ({ name, inputSchema: { type: "object" } }));
+      await inspectForDrift({ jsonrpc: "2.0", id: 1, result: { tools } }, server, {
+        signatureListVersion: "test",
+        update: async (fn) => { pins = fn(pins); return pins; },
+      });
+    }
+    expect(Object.keys(pins.servers.beta!)).toEqual(expect.arrayContaining(["shared", "renamed"]));
+    const deps = makeDeps({ readPins: async () => pins });
+    await expect(handleUp({ stackFile, checkShadowing: true, dryRun: true, ci: true }, deps))
+      .rejects.toThrow(/collision.*pins.json.*obsolete.*original/i);
+    expect(collectOutput(deps)).toContain('tool "shared"');
   });
 
   it("NOT armed → detector never runs (readPins not called), no SHADOW output", async () => {
