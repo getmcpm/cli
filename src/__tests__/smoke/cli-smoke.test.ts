@@ -21,6 +21,7 @@ import { chmodSync, mkdtempSync, rmSync, existsSync, mkdirSync, readFileSync, re
 import path from "node:path";
 import os from "node:os";
 import { parse as parseYaml } from "yaml";
+import { CLIENT_IDS } from "../../config/paths.js";
 
 const BIN = path.resolve(process.cwd(), "dist/index.js");
 
@@ -210,6 +211,14 @@ describe("CLI smoke — sanity", () => {
       expect(r.code).toBe(0);
       expect(r.stdout.trim()).toMatch(/^\d+\.\d+\.\d+$/);
     });
+  });
+});
+
+it.each(["enable", "disable"])("guard %s help lists every supported client", (command) => {
+  withHome((home) => {
+    const help = run(["guard", command, "--help"], home);
+    expect(help.code).toBe(0);
+    for (const client of CLIENT_IDS) expect(help.stdout).toContain(client);
   });
 });
 

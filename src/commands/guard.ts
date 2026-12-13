@@ -43,7 +43,7 @@ export function registerGuardCommand(program: Command, disconnect?: AbortSignal)
   guard
     .command("enable")
     .description("Wrap detected client configs with the inspection relay")
-    .option("--client <name>", "limit to one client (claude-desktop|cursor|vscode|windsurf)")
+    .option("--client <name>", `limit to one client (${CLIENT_IDS.join(", ")})`)
     .option("--server <name>", "limit to one server name")
     .option("--dry-run", "print the planned changes without writing")
     .option(
@@ -97,7 +97,7 @@ export function registerGuardCommand(program: Command, disconnect?: AbortSignal)
   guard
     .command("disable")
     .description("Unwrap detected client configs (restore original entries)")
-    .option("--client <name>", "limit to one client (claude-desktop|cursor|vscode|windsurf)")
+    .option("--client <name>", `limit to one client (${CLIENT_IDS.join(", ")})`)
     .option("--server <name>", "limit to one server name")
     .action(async (rawOpts: { client?: string; server?: string }) => {
       const { runDisableCommand } = await import("../guard/cli.js");

@@ -26,8 +26,8 @@ slow_type() {
 
 clear
 echo ""
-echo -e "  \033[1;36mmcpm\033[0m — the MCP package manager  \033[2mv0.3.2\033[0m"
-echo -e "  \033[2msecurity-first · open source · works with every AI client\033[0m"
+echo -e "  \033[1;36mmcpm\033[0m — MCP security guard and package manager"
+echo -e "  \033[2mopen source · local trust assessment · stdio guard\033[0m"
 echo ""
 sleep 2
 
@@ -56,7 +56,7 @@ slow_type "mcpm diff" node "$MCPM" diff
 
 echo ""
 echo -e "  \033[1;36mmcpm serve\033[0m — run mcpm as an MCP server"
-echo -e "  \033[2m9 tools · AI agents can search, install, and audit servers\033[0m"
+echo -e "  \033[2mAI agents can search, install, and audit servers\033[0m"
 echo ""
 sleep 2
 

@@ -48,13 +48,15 @@ Plus four entries that carry **no patterns** — they are emitted by dedicated p
 rather than by a content regex, and exist in the catalog so their ids are
 recognized by `guard mute`, `guard list-signatures`, and policy overrides:
 
-- `hidden-chars-in-metadata` (OWASP-MCP-1; tool_description / tool_annotations /
-  initialize_instructions) — the H2 presence detector. It flags every codepoint in
+- `hidden-chars-in-metadata` (OWASP-MCP-1) checks `discovery_metadata`,
+  `tool_description`, `tool_annotations` and `initialize_instructions`.
+  This H2 presence detector flags every codepoint in
   Unicode's `Default_Ignorable_Code_Point` property (the codepoints a renderer draws as
   nothing: zero-width, bidi, soft hyphen, word joiners, the combining grapheme joiner,
   the Arabic letter mark, Hangul fillers, Khmer and Mongolian format characters, every
-  variation selector, the tag block, …) plus C0/C1 controls, DEL and ANSI ESC. The same
-  property drives what the match pipeline strips and what `tool-name-deceptive-characters`
+  variation selector, the tag block, …) plus C0 controls except tab, LF and CR,
+  C1 controls and DEL. The same property drives what the match pipeline
+  strips and what `tool-name-deceptive-characters`
   flags, so the three cannot drift apart again (each used to carry its own hand-written
   list and each missed 4,018–4,025 of the property's 4,174 codepoints on Node 24.20.0 / Unicode 17.0 — `#114`). Because the
   property also covers ordinary emoji plumbing, the detector carves out what it can

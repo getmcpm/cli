@@ -95,4 +95,9 @@ see the [guard threat model](GUARD.md).
 
 ## Concurrency
 
-`pins.json` takes one `proper-lockfile` lock around each read-modify-write, so concurrent guard sessions, `accept-drift` and `cleanup` never lose each other's pins. `guard-policy.yaml` locks only around its write, so two simultaneous `mcpm guard mute` invocations can still lose one update (known gap).
+`pins.json` uses one `proper-lockfile` lock per read-modify-write across guard
+sessions, `accept-drift` and `cleanup`. On main, [#410](https://github.com/getmcpm/cli/pull/410)
+also serializes `mcpm guard mute`, `unmute` and `pause` edits. Each command
+reads the latest `guard-policy.yaml` under the lock and holds it through the
+policy and integrity sidecar writes. In v0.54.10 the lock covered only the
+write, so simultaneous edits could overwrite one another.

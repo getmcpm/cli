@@ -66,7 +66,9 @@ deliberately doesn't ship curated packs — blessing specific community servers 
 decision a security tool shouldn't bake in.
 
 Commit `mcpm.yaml` and `mcpm-lock.yaml`; run `mcpm verify` in CI without installed AI
-clients. `up --frozen` applies the integrity/provenance freeze before installation.
+clients. `up --frozen` checks integrity and provenance before installation but
+can create a missing lock first. If an existing reviewed lock is required,
+run `mcpm verify && mcpm up --frozen` with the reviewed files in place.
 Review drift instead of automatically re-locking it. See the [verification
 Action](../.github/actions/mcpm-verify/README.md) and [versioned
 contracts](CONTRACTS.md) for failure and coverage semantics.
