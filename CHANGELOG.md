@@ -10,6 +10,8 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Document how a broken pipe can mask the relay child's exit in v0.54.10
+  and why a rejected confinement store can abort enrollment with exit 0.
 - Distinguish the `guard unmute` message in v0.54.10 from the new
   missing-override message and describe which fields `mcpm info` displays.
 - Report when `guard unmute` finds no matching override. Clarify which MCP

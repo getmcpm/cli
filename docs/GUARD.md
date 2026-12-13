@@ -486,6 +486,14 @@ rejects the store. The relay reports `CONFINE-STORE-ERROR` and follows the
 no-profile rules above. An absent sidecar supplies no integrity check.
 The unkeyed hash cannot authenticate changes by a writer who can edit both files.
 
+**Check the enrollment result.** In v0.54.10 and on main, when an eligible
+command needs a profile and Guard rejects the store (for example, an
+unsupported `format_version`), `mcpm guard enable --confine --dry-run`
+exits 1. Applying the same command without `--dry-run` prints
+`OS confinement aborted` and exits 0 before wrapping any entries.
+Treat that message as a failure. Verify the profile and client wrapper
+before relying on enrollment.
+
 Investigate unexpected changes before using the affected server. For recovery,
 restore the reviewed store and matching sidecar from a trusted backup. Check
 `mcpm guard doctor-confine --json` for `storeError` before interpreting its
