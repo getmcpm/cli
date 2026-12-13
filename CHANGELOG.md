@@ -10,6 +10,9 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Explain why `audit --fix` can refuse a threshold when scanner coverage
+  varies by server. Remove the misleading numeric retry suggestion and
+  clarify that a configured scanner can run during `--report-json`.
 - Explain when configured external scanners can run during assessment
   and stack previews. Clarify how MCP tools truncate registry explanations.
 - Explain relay exit codes when a child terminates by signal and correct
