@@ -10,6 +10,9 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Clarify which Guard findings reach the event log, which sessions a mute
+  affects, how to confirm a pin integrity reset and when `up --frozen`
+  creates a missing lock file.
 - Scope client recovery and URL installation guidance, document the discovery
   version array and distinguish Guard findings from live relay actions.
 - Explain why existing URL entries remain configured when Guard skips them,

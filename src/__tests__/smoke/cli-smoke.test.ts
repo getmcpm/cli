@@ -229,11 +229,13 @@ describe("CLI smoke — empty update queries", () => {
 });
 
 describe("CLI smoke — sanity", () => {
-  it("warns that up can partially succeed in CI", () => {
+  it("explains up partial success and frozen lock creation", () => {
     withHome((home) => {
       const help = run(["up", "--help"], home);
       expect(help.code).toBe(0);
-      expect(help.stdout.replace(/\s+/g, " ")).toContain("partial client writes can exit 0");
+      const text = help.stdout.replace(/\s+/g, " ");
+      expect(text).toContain("partial client writes can exit 0");
+      expect(text).toContain("--frozen Create a missing lock file (default mcpm-lock.yaml) first unless --dry-run");
     });
   });
 

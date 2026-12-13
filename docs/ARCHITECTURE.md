@@ -148,7 +148,7 @@ Before applying a batch, `guard enable` and `guard disable` separately attempt
 to snapshot each affected config as `<config>.guard-enable.bak` or
 `<config>.guard-disable.bak`. A failed batch snapshot does not stop the operation.
 
-### Client config paths (macOS)
+### Client config paths
 
 [Client path resolution](../src/config/paths.ts) selects the native configuration file for each platform. The [adapters](../src/config/adapters/) own each client's configuration format.
 

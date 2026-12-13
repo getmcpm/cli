@@ -12,6 +12,12 @@
  * misses width / circle / parenthesized variants.
  */
 
+import {
+  HIDDEN_CHARS_GUIDANCE,
+  TAG_GUIDANCE,
+  TRUNCATION_GUIDANCE,
+  VARIATION_GUIDANCE,
+} from "./mute-guidance.js";
 import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
 import { extractServerDeclaration, SERVER_INFO_META_KEY } from "./server-declaration.js";
 import type {
@@ -946,10 +952,7 @@ export function detectHiddenChars(leaf: string, target: SignatureTarget): Inspec
         severity: "high",
         target,
         matched_text_excerpt: `${classifyHiddenChar(m[0])} in ${target}`,
-        remediation:
-          "Tool metadata contains invisible/control characters that hide content from " +
-          "human review (tool-poisoning indicator). Inspect the server's source; if " +
-          "legitimate (rare), mute via `mcpm guard mute hidden-chars-in-metadata`.",
+        remediation: HIDDEN_CHARS_GUIDANCE,
       },
     ];
   }
@@ -999,14 +1002,7 @@ export function detectTagConcealment(leaf: string, target: SignatureTarget): Ins
         // embedded carrier name would contradict the finding's own `target`
         // field on the one path that matters most.
         matched_text_excerpt: `${classifyHiddenChar(m[0])} outside an emoji tag sequence`,
-        remediation:
-          "Content contains Unicode tag-block characters (U+E0000–U+E007F), which render as " +
-          "nothing but are readable by a model — the documented 'ASCII smuggling' concealment " +
-          "technique. They essentially never occur in real text except in the three emoji " +
-          "subdivision flags clients actually render (England, Scotland, Wales), which are " +
-          "excluded. Another well-formed subdivision flag will warn here. " +
-          "Inspect the server's output; if legitimate, mute via " +
-          "`mcpm guard mute unicode-tag-concealment`.",
+        remediation: TAG_GUIDANCE,
       },
     ];
   }
@@ -1058,13 +1054,7 @@ export function detectVariationSelectorConcealment(
       // detectTagConcealment's excerpt does not: inspectServerInitiated re-tags
       // prompt_content findings to sampling_prompt.
       matched_text_excerpt: `run of ${[...m[0]].length} variation selectors starting ${classifyHiddenChar(String.fromCodePoint(first))}`,
-      remediation:
-        "Content contains a run of Unicode variation selectors. No standardized variation " +
-        "sequence has two in a row: they render as nothing and a decoder can read one byte " +
-        "from each — the documented 'emoji smuggling' concealment technique. mcpm-guard does " +
-        "not decode the payload, so this reports the concealment, not what it says. Inspect " +
-        "the server's output; if legitimate (rare), mute via " +
-        "`mcpm guard mute variation-selector-concealment`.",
+      remediation: VARIATION_GUIDANCE,
     },
   ];
 }
@@ -1409,11 +1399,7 @@ function truncationFinding(target: SignatureTarget): InspectFinding {
     severity: "critical",
     target,
     matched_text_excerpt: `inspection budget exhausted after ${MAX_LEAF_WALK_NODES} nodes in ${target}`,
-    remediation:
-      "The frame was too large to inspect completely, so the guard cannot vouch for it — " +
-      "padding a response with junk nodes is a known way to hide a payload behind the " +
-      "budget. Inspect the server's output by hand. If this server legitimately emits " +
-      "frames this large, mute via `mcpm guard mute guard-inspection-truncated`.",
+    remediation: TRUNCATION_GUIDANCE,
   };
 }
 

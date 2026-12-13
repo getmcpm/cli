@@ -598,9 +598,8 @@ function pinsIntegrityBlock(): InspectResult {
         target: "tool_description",
         matched_text_excerpt: "pins.json integrity check failed",
         remediation:
-          "Schema-drift enforcement is offline. Review ~/.mcpm/pins.json " +
-          "for unauthorized edits, then run `mcpm guard reset-integrity` to " +
-          "re-acknowledge the file contents.",
+          "Review ~/.mcpm/pins.json for unauthorized edits. Only if the contents are valid " +
+          "and intended, run `mcpm guard reset-integrity --yes` to trust them.",
       },
     ],
   };

@@ -65,9 +65,11 @@ runtime protection are the product. Keep changes small, deterministic and scoped
   (Claude Code `mcp get` has done so). Keep read-only work non-executing.
 - `mcpm scope` defaults to the fixed Claude Code inventory; `--client vscode`
   separately inventories fixed VS Code/Copilot sources and instruction metadata.
-  Source formats/origins are not cross-harness precedence or a selected-profile
-  calculation. Host version, effective selection, loading and enforcement stay
-  unknown. It is separate from DoctorModel and the ten served MCP tools.
+  `--client codex` checks two TOML files, one under the selected project's
+  `.codex` directory and one in the selected Codex home. Source formats and
+  origins do not establish cross-harness precedence or profile selection.
+  Host version, effective selection, loading and enforcement stay unknown.
+  Scope is separate from DoctorModel and the ten served MCP tools.
 - Tests first for behavior: reproduce a bug before fixing the shared cause and
   inspect all callers. Exercise the public path and realistic edge cases, not a
   hand-copied implementation. For security predicates, verify the relevant clause

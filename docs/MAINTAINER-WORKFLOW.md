@@ -135,7 +135,9 @@ the wrapper reference or Windows behavior. Local receipt:
   [Skills metadata](SKILLS-GUARD-VALIDATION.md), [doctor evidence](DOCTOR-EVIDENCE-VALIDATION.md),
   [native clients](NATIVE-CLIENT-VALIDATION.md), [Cursor](CURSOR-CLIENT-VALIDATION.md)
   and [Gemini](GEMINI-CLIENT-VALIDATION.md): choose evidence for the changed surface.
-- [Coverage-aware audit](AUDIT-REPORT.md): opt-in CLI store/report contract; legacy audit outputs remain separate.
+- [Coverage-aware audit](AUDIT-REPORT.md): store report shared by
+  `mcpm audit --report-json` and the `mcpm_audit_report` MCP tool. Legacy audit
+  outputs remain separate.
 - [Project scope](PROJECT-SCOPE.md): read-only inventory coverage and unknowns.
   [Artifact review](ARTIFACT-REVIEW.md) and [candidate evidence](ARTIFACT-REVIEW-VALIDATION.md):
   archive/profile boundaries, concrete consumer decision and artifact attribution.

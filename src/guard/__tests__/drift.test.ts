@@ -304,6 +304,7 @@ describe("inspectForDrift — drift detection", () => {
     const result = await inspectForDrift(msg, "fs-mcp", deps);
     expect(result.action).toBe("block");
     expect(result.findings[0]?.signature_id).toBe("pins-integrity-failure");
+    expect(result.findings[0]?.remediation).toContain("mcpm guard reset-integrity --yes");
   });
 
   test("transient I/O read failure fails OPEN (recoverable)", async () => {
