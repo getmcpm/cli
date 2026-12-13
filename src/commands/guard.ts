@@ -161,7 +161,7 @@ export function registerGuardCommand(program: Command, disconnect?: AbortSignal)
 
   guard
     .command("mute <signature-id>")
-    .description("Disable a signature (action: ignore). Use --for to auto-expire.")
+    .description("Ignore a signature for all servers using this policy. New sessions check --for expiry at startup.")
     .option("--for <duration>", "duration: 30s, 5m, 1h, 24h, 7d")
     .action(async (sigId: string, opts: { for?: string }) => {
       // SECURITY F7: refuse unknown signature ids so users don't typo and
@@ -187,17 +187,20 @@ export function registerGuardCommand(program: Command, disconnect?: AbortSignal)
         process.exit(1);
       }
       await updatePolicy((policy) => setOverride(policy, sigId, "ignore", expiresAt));
-      const until = expiresAt !== undefined ? ` until ${expiresAt}` : " (permanent until unmute)";
-      process.stdout.write(`mcpm guard mute: signature "${sigId}" muted${until}.\n`);
+      const window = expiresAt !== undefined ? ` starting before ${expiresAt}` : "";
+      process.stdout.write(
+        `mcpm guard mute: "${sigId}" muted for all servers using this policy in new sessions${window}. ` +
+        "Restart wrapped servers to load changes or resume after expiry.\n",
+      );
     });
 
   guard
     .command("unmute <signature-id>")
-    .description("Re-enable a muted signature")
+    .description("Remove the signature override for all servers using this policy. Restart wrapped servers to apply.")
     .action(async (sigId: string) => {
       const { updatePolicy, removeOverride } = await import("../guard/policy.js");
       await updatePolicy((policy) => removeOverride(policy, sigId));
-      process.stdout.write(`mcpm guard unmute: signature "${sigId}" override removed.\n`);
+      process.stdout.write(`mcpm guard unmute: "${sigId}" override removed for all servers using this policy. Restart wrapped servers to apply.\n`);
     });
 
   guard

@@ -119,6 +119,17 @@ describe("CLI smoke — verify lock coverage", () => {
   });
 });
 
+it("guard mute and unmute explain the shared policy and restart requirement", () => {
+  withHome((home) => {
+    for (const command of ["mute", "unmute"]) {
+      const result = run(["guard", command, "hidden-chars-in-metadata"], home);
+      expect(result.code).toBe(0);
+      expect(result.stdout).toContain("all servers");
+      expect(result.stdout).toMatch(/restart/i);
+    }
+  });
+});
+
 it("guard pause and --off explain the session boundary", () => {
   withHome((home) => {
     for (const args of [["--for", "5m"], ["--off"]]) {
@@ -236,6 +247,22 @@ it.each(["enable", "disable"])("guard %s help lists every supported client", (co
 });
 
 describe("CLI smoke — rendered recovery guidance", () => {
+  it("preserves scope and confinement in the keychain placeholder warning", () => {
+    withHome((home) => {
+      const entry = { command: "fixture", env: { TOKEN: "mcpm:keychain:demo/TOKEN" } };
+      mkdirSync(path.join(home, ".cursor"));
+      writeFileSync(path.join(home, ".cursor/mcp.json"), JSON.stringify({ mcpServers: { demo: entry } }));
+      const scope = ["--client", "cursor", "--server", "demo"];
+      expect(run(["guard", "enable", ...scope, "--confine"], home).code).toBe(0);
+      const { stdout, code } = run(["guard", "disable", ...scope], home);
+      expect(code).toBe(0);
+      expect(stdout).toContain("literal placeholder");
+      expect(stdout).toContain("--client <id> --server <name>");
+      expect(stdout).toContain("--confine");
+      expect(stdout).not.toContain("with plaintext");
+    });
+  });
+
   it.each(["enable", "enable --dry-run", "disable", "status", "doctor"])(
     "keeps scope and confinement advice visible in %s with a long server name",
     (command) => withHome((home) => {

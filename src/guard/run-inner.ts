@@ -81,7 +81,7 @@ const SIGNATURE_LIST_VERSION = "owasp-mcp-top-10@v0.5.0";
  * Per-finding semantics:
  *   - no override  → finding keeps its native severity → action
  *   - "ignore"     → finding is dropped from the result entirely
- *   - "log_only"   → finding is kept (visible in event log) but counts as "pass" for action
+ *   - "log_only"   → counts as pass, kept for logging only if the overall verdict warns or blocks
  *   - "warn"       → finding is kept, counts as "warn"
  *   - "block"      → finding is kept, counts as "block"
  *
@@ -396,7 +396,8 @@ export async function runInner(parsed: RunInnerArgs): Promise<number> {
             `[mcpm-guard] PIN-COMMIT-UNCONFIRMED ${safeName}: could not confirm the ` +
               `first-session tools/list pin was persisted to ~/.mcpm/pins.json. A crash ` +
               `before a future write succeeds would leave this session's tool definitions ` +
-              `unpinned. Review ~/.mcpm/guard-events.jsonl and re-check with \`mcpm guard status\`.\n`,
+              `unpinned. Check the affected tool entries in ~/.mcpm/pins.json and investigate ` +
+              `write permissions, free space and storage errors before relying on these pins.\n`,
           );
         }
       };
@@ -487,7 +488,12 @@ export async function runInner(parsed: RunInnerArgs): Promise<number> {
     childEnvSource = restoreChildEnv(childEnvSource, readChildEnv(process.env, parsed.declaredEnvKeys, false, true));
     delete childEnvSource[CHILD_ENV_FIELD];
   } catch {
-    process.stderr.write(`[mcpm-guard] CHILD-ENV-ERROR ${safeName}: invalid or missing child environment transport. Refusing to start; disable then enable the guard again.\n`);
+    process.stderr.write(
+      `[mcpm-guard] CHILD-ENV-ERROR ${safeName}: invalid, conflicting or missing child environment transport. Refusing to start. ` +
+      "Check the client launch environment for conflicting loader settings. For a recognized legacy wrapper only, " +
+      "use mcpm guard disable then enable with the same --client <id> --server <name> and retain --confine on enable if originally used. " +
+      `For an ambiguous wrapper: ${WRAP_RECOVERY_GUIDANCE}\n`,
+    );
     await eventsPersisted;
     return 1;
   }
@@ -887,6 +893,7 @@ function inspectToolDrift(
   let armedMutationFinding: InspectFinding | null = null;
   if (armed && firstSeen !== undefined && firstSeen !== liveWhole && firstSeenFields !== undefined) {
     armedMutationFinding = buildDriftFinding({
+      baseline: "session",
       cls: classifyFieldDrift(firstSeenFields, liveFields),
       safeServer: sanitizeLabel(serverName),
       safeTool: sanitizeLabel(toolName),
@@ -938,6 +945,7 @@ function inspectToolDrift(
   // key up exactly, so printing the look-alike would hand the user a command
   // that silently does nothing (review).
   return buildDriftFinding({
+    baseline: "pin",
     cls,
     safeServer: sanitizeLabel(serverName),
     safeTool: sanitizeLabel(toolName),
@@ -988,9 +996,8 @@ function inSessionDriftFinding(
     target: "tool_description",
     matched_text_excerpt: `${sanitizeLabel(toolName)}: ${firstSeen.slice(7, 19)}… → ${liveWhole.slice(7, 19)}… (same session)`,
     remediation:
-      `Server "${sanitizeLabel(serverName)}" delivered two different schemas for tool "${sanitizeLabel(toolName)}" ` +
-      `in the same session. This is a rug-pull attempt; restart the IDE and reinspect ` +
-      `the server's source.`,
+      `Server "${sanitizeLabel(serverName)}" delivered two different definitions for tool "${sanitizeLabel(toolName)}" ` +
+      `in the same session without announcing a change. Review the server and tool definition before continuing.`,
   };
 }
 

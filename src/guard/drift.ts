@@ -245,6 +245,7 @@ function lookupPin(pins: PinsFile, serverName: string, toolName: string): PinEnt
  * naming it in the excerpt is safe. `safeServer` / `safeTool` are pre-sanitized.
  */
 export function buildDriftFinding(args: {
+  baseline: "pin" | "session";
   cls: DriftClass;
   safeServer: string;
   safeTool: string;
@@ -267,13 +268,19 @@ export function buildDriftFinding(args: {
   pinnedAs?: string;
 }): InspectFinding {
   const { cls, safeServer, safeTool, expected, actual, newDescriptionExcerpt } = args;
+  const fields = cls.changedFields.length > 0 ? cls.changedFields.join(",") : "definition";
+  const change = args.baseline === "session"
+    ? `Tool "${safeTool}" ${fields} changed relative to the retained session baseline.`
+    : `Tool "${safeTool}" ${fields} changed relative to the stored pin.`;
   const target = args.pinnedAs ?? safeTool;
   const alias =
     args.pinnedAs !== undefined && args.pinnedAs !== safeTool
       ? ` This name is a look-alike of the pinned tool "${args.pinnedAs}", which is the name to pass to \`--tool\`.`
       : "";
+  const guidance = args.baseline === "session"
+    ? "Compare the current definition with that baseline and check for a stored pin before accepting any change."
+    : `If intended, run \`mcpm guard accept-drift ${safeServer} --tool ${target} --new-hash ${actual}\` to preview the change. Re-run with --yes to apply.${alias}`;
   if (cls.kind === "cosmetic") {
-    const fields = cls.changedFields.join(",");
     const newExcerpt = newDescriptionExcerpt ? ` new="${newDescriptionExcerpt}"` : "";
     return {
       signature_id: "schema-drift-cosmetic",
@@ -282,22 +289,17 @@ export function buildDriftFinding(args: {
       target: "tool_description",
       matched_text_excerpt: `${safeTool}: ${fields} changed (cosmetic)${newExcerpt}`,
       remediation:
-        `Tool "${safeTool}" ${fields} wording changed since install — a non-blocking ` +
-        `change (schema + annotations unchanged).${newExcerpt ? ` New wording:${newExcerpt}.` : ""} ` +
-        `If intended, run \`mcpm guard accept-drift ${safeServer} --tool ${target} --new-hash ${actual}\` to preview the change. Re-run with --yes to apply.${alias}`,
+        `${change} Schema and annotations are unchanged.${newExcerpt ? ` New wording:${newExcerpt}.` : ""} ` +
+        guidance,
     };
   }
-  const fields = cls.changedFields.length > 0 ? cls.changedFields.join(",") : "definition";
   return {
     signature_id: "schema-drift",
     category: "OWASP-MCP-1",
     severity: "critical",
     target: "tool_description",
     matched_text_excerpt: `${safeTool}: ${fields} changed (${expected.slice(7, 19)}… → ${actual.slice(7, 19)}…)`,
-    remediation:
-      `Tool "${safeTool}" schema changed since install (rug-pull suspected). ` +
-      `If this is a legitimate server upgrade, run \`mcpm guard accept-drift ${safeServer} --tool ${target} --new-hash ${actual}\` ` +
-      `to preview the change (or use \`--remove\` to drop the pin entirely). Re-run with --yes to apply.${alias}`,
+    remediation: `${change} Review the changed definition before trusting it. ${guidance}`,
   };
 }
 
@@ -565,6 +567,7 @@ export async function inspectForDrift(
 
   const findings: InspectFinding[] = driftedTools.map((d) =>
     buildDriftFinding({
+      baseline: "pin",
       cls: d.cls,
       safeServer: sanitizeLabel(serverName),
       safeTool: sanitizeLabel(d.toolName),

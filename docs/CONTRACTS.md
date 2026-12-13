@@ -37,7 +37,9 @@ new failure modes, but the meanings above will not be repurposed within `0.x`.
 If you require an existing reviewed lock, check out the reviewed files and run
 `mcpm verify && mcpm up --frozen` in the same unchanged workspace. On its own,
 `up --frozen` can create a missing lock before checking it. With `--dry-run`,
-`up` refuses a missing lock without creating one.
+`up` refuses a missing lock without creating one. A dry run skips installation
+and leaves client configurations and locks unchanged. Shadow checking can
+create `~/.mcpm` while looking for pins.
 
 - **`mcpm.yaml`** carries a top-level `version: "1"`. New optional fields may be
   added; a breaking change bumps this and ships a documented migration.

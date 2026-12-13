@@ -126,7 +126,7 @@ Relay->>Client: Forward original response
 else pass (including log_only contribution)
 Relay->>Client: Forward original response
 end
-Note over Relay,Events: Findings may be logged even when log_only contributes pass
+Note over Relay,Events: Only overall warn or block decisions log retained log_only findings
 ```
 
 ---
@@ -180,13 +180,15 @@ unresolved references on disk. The existing original-entry hash still covers key
 values. Registry metadata declaring these names produces a high tier-1
 `install-script` advisory finding, including names supplied through defaults.
 
-**Existing wrapped configs need migration:** upgrading alone cannot stop a loader
-variable already attached to the IDE-launched guard. Stop/restart the affected
-server after `mcpm guard disable --client <id> --server <name>` followed by
-`mcpm guard enable --client <id> --server <name>` (retain `--confine` if used).
-`enable` skips entries that are already wrapped. A legacy wrap with declared
-child-only settings refuses to spawn its server until rebuilt; a startup loader
-can still execute before that refusal, so rebuild before launching it.
+**Migrating existing wrappers.** Stop the affected server first. A startup
+loader can run before the relay refuses a missing or invalid child environment.
+For a recognized legacy wrapper, use
+`mcpm guard disable --client <id> --server <name>`, confirm that it unwrapped
+the intended entry, then use `mcpm guard enable` with the same client and
+server filters and retain `--confine` if previously used. Verify the resulting
+markers before restart. If either operation skips an ambiguous or malformed
+wrapper, follow the [trusted recovery steps](#recovering-an-ambiguous-wrapper).
+Upgrading alone cannot repair the entry.
 
 This protects settings declared in the server config. Loader settings inherited
 from the IDE or shell still act before mcpm starts and must be removed from that
@@ -260,13 +262,23 @@ previews the change and exits 1 without prompting. To apply it, supply
 
 `--tool` scopes to one tool; otherwise applies to all tools on that server.
 
+Drift can be measured against a stored pin or the retained session baseline.
+An unannounced change does not replace that baseline, even if a policy
+override lets the frame through. A session change does not establish that a pin was saved. If
+the relay reports `PIN-COMMIT-UNCONFIRMED`, check the affected tool entries
+in `~/.mcpm/pins.json` and investigate write permissions, free space and
+storage errors. `guard status` cannot confirm pin persistence.
+
 ### `mcpm guard mute <signature-id> [--for <duration>]`
-Adds an `ignore` override to `~/.mcpm/guard-policy.yaml`. `--for 5m` / `1h` / `24h` / `7d` expires for subsequent sessions. Restart the wrapped server to load policy changes; an existing session retains its startup overrides.
+Adds an `ignore` override for all servers using `~/.mcpm/guard-policy.yaml`.
+The `--for` duration limits which new sessions load the mute. Restart wrapped
+servers to apply the change and again after expiry to resume inspection of
+that signature.
 
 The signature id must exist in the shipped set — typos are rejected with a list of valid ids (see `mcpm guard list-signatures`).
 
 ### `mcpm guard unmute <signature-id>`
-Removes the override.
+Removes the shared override for new sessions. Restart affected servers to reload the policy.
 
 ### `mcpm guard pause [--for <duration>] [--off]`
 Sets a pause window (default 10 min) for new guard sessions. A session started within it forwards without inspection for its entire lifetime. Policy is read only at startup: `--off` or expiry affects subsequent sessions, so restart the wrapped server to resume inspection. Pause/mute commands do not change an already-running session.
@@ -513,7 +525,9 @@ If a wrapped server stops working after `enable`, the order of escalation:
 2. **`~/.mcpm/guard-events.jsonl`** — review the server, action and finding IDs.
    The log omits remediation text. Consult the relay warning or client block
    response and verify the cause and affected pin before acting.
-3. **`mcpm guard mute <id> --for 5m`** — temporary mute while you investigate.
+3. **`mcpm guard mute <id> --for 5m`** — only for a confirmed false positive.
+   The mute applies to all servers using this policy that start within five
+   minutes. Restart affected servers after expiry or unmuting.
 4. **`mcpm guard pause --for 10m`** — pauses new sessions started within 10 minutes; restart after clearing pause to resume inspection.
 5. **`mcpm guard disable --server <name>`** — permanently unwraps just that one server while keeping others protected.
 

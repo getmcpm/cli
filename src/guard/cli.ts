@@ -531,7 +531,7 @@ async function warnUnresolvablePlaceholders(opts: DisableOpts): Promise<void> {
       chalk.yellow(
         "warning: these servers reference encrypted secrets " +
           "(mcpm:keychain:…) that only resolve while mcpm guard is enabled. Without " +
-          "guard they receive the literal placeholder and will fail to start:"
+          "guard they receive the literal placeholder and may fail to start:"
       ) +
       "\n",
   );
@@ -541,7 +541,9 @@ async function warnUnresolvablePlaceholders(opts: DisableOpts): Promise<void> {
     );
   }
   opts.write(
-    "Re-enable with `mcpm guard enable`, or replace those env values with plaintext.\n",
+    "Before restarting, verify the affected entries. To re-enable a previously wrapped server, " +
+      "use mcpm guard enable --client <id> --server <name> and retain --confine if originally used. " +
+      "Check the wrapper and expected markers before launch.\n",
   );
 }
 
