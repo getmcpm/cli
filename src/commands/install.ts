@@ -646,7 +646,8 @@ export async function handleInstall(
       });
       if (Object.prototype.hasOwnProperty.call(existing, name) || sawTarget) {
         throw new Error(
-          `Server '${name}' is already installed in ${clientId}. Use --force to overwrite.`
+          `Server '${name}' is already installed in ${clientId}. Review the existing entry before replacing it. ` +
+          `For an authorized overwrite, retain the original install options and use --client ${clientId} --force.`
         );
       }
     }
