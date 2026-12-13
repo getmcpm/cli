@@ -95,6 +95,14 @@ can be absent from that inventory. With an empty store, both `mcpm audit --json`
 and `mcpm audit --sarif` print plain text and exit 0. Use `--report-json` for
 an explicit empty-inventory result.
 
+Before using `mcpm audit --fix`, run `mcpm audit --report-json` separately.
+If `inventory.state` is `incomplete`, resolve the inventory issues first.
+**Do not use `--fix` with duplicate names** (`duplicate-name` in
+`inventory.issues`). Removing one record can delete every store record with
+that name and exit 0 while an unassessed client remains configured. One
+record listing multiple clients is distinct from multiple records sharing
+a name. The report is a snapshot and does not lock the store for a later fix.
+
 For GitHub code scanning, capture `mcpm audit --sarif > mcpm.sarif` and retain
 the exit code. Upload only a valid SARIF 2.1.0 report, including when risky
 findings cause exit 1. An invalid or missing report leaves coverage unknown.

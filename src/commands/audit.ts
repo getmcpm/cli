@@ -576,7 +576,7 @@ export function registerAuditCommand(program: Command): void {
     .option("--json", "Output JSON (plain text for an empty store)")
     .option("--report-json", "Output versioned coverage evidence for the mcpm store (read-only)")
     .option("--sarif", "Output SARIF 2.1.0 for a nonempty store (report only, plain text if empty)")
-    .option("--fix", "remove servers whose trust score is below the threshold")
+    .option("--fix", "Remove servers below the trust threshold. Do not use with duplicate store names.")
     .option("--min-trust <n>", "threshold used by --fix (default 50)", parseMinTrust)
     .option("-y, --yes", "skip confirmation prompts")
     .action(async (opts: AuditOptions) => {
