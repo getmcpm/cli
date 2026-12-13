@@ -88,6 +88,7 @@ export async function handleToggleServer(
   }
 
   if (alreadyDone.length === 0 && toToggle.length === 0) {
+    if (clients.length === 0) throw new Error("No supported client configs detected.");
     const scope = options.client ? `client "${options.client}"` : "the checked client configs";
     throw new Error(`Server '${name}' not found in ${scope}.`);
   }

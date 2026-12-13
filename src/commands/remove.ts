@@ -81,6 +81,7 @@ export async function removeHandler(
 
   // 4. Handle not-found case.
   if (clientsWithServer.length === 0) {
+    if (installedClients.length === 0) throw new Error("No supported client configs detected.");
     const scope = options.client ? `client "${options.client}"` : "the checked client configs";
     throw new Error(`Server '${name}' not found in ${scope}.`);
   }

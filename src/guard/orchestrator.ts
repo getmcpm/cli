@@ -147,6 +147,7 @@ async function runAcrossClients(
   if (filter?.server !== undefined) {
     const matched = reports.some((r) => r.servers.some((s) => s.name === filter.server));
     if (!matched && !reports.some(report => report.error?.startsWith("Claude Code file policy"))) {
+      if (targetClients.length === 0) throw new Error("No supported client configs detected.");
       const unreadable = plans.filter(plan => plan.readError !== undefined).map(plan => plan.clientId);
       if (unreadable.length > 0) {
         throw new Error(`Could not read config for ${unreadable.join(", ")}. Server lookup is incomplete. Run \`mcpm doctor\` for details.`);
