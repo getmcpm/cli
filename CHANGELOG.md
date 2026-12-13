@@ -10,6 +10,8 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Clarify when Guard can wrap a command and keep a URL in the same client
+  entry, and why wrapper status cannot confirm which transport is in use.
 - Clarify which Cursor settings survive forced installation and when
   stack export selects a URL over a command.
 - Explain why a PyPI version can go unchecked in `mcpm diff` and identify

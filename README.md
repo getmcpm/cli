@@ -61,9 +61,11 @@ Use `--client <name>` or `--server <name>` to narrow enrollment. Status reports
 recognized wrappers in client configuration. It does not show pin state or
 prove your client loaded that configuration.
 
-The relay supports **stdio only**. Guard skips existing URL entries and
-leaves them configured without relay inspection. `--allow-unguarded`
-acknowledges this limitation. [Saved consent](docs/GUARD.md#mcpm-guard-enable----allow-unguarded)
+The relay supports **stdio only**. Guard leaves URL-only entries unwrapped.
+If an entry has both a `command` and a `url`, Guard can wrap the command
+while keeping the URL. Direct HTTP traffic stays outside the relay even
+when status shows a wrapper. `--allow-unguarded` acknowledges this limitation.
+[Saved consent](docs/GUARD.md#mcpm-guard-enable----allow-unguarded)
 applies by server name across clients.
 
 **Warnings forward the original traffic. Blocks drop the frame.**

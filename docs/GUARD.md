@@ -24,7 +24,7 @@ A wrapped MCP server's stdio looks like this:
    the real MCP server (e.g. servers-filesystem)
 ```
 
-`mcpm guard enable` rewrites your detected client configs (Claude Desktop / Claude Code / Cursor / VS Code / Windsurf / Gemini CLI) so each server's `command` becomes the relay, with the original command/args sandwiched after a `--` separator. `mcpm guard disable` restores the original entries.
+`mcpm guard enable` rewrites your detected client configs (Claude Desktop / Claude Code / Cursor / VS Code / Windsurf / Gemini CLI) so each selected, eligible server's `command` becomes the relay, with the original command/args after a `--` separator. `mcpm guard disable` restores the original entries.
 
 Detection is layered:
 
@@ -58,7 +58,7 @@ and [MRTR contract](https://modelcontextprotocol.io/specification/2026-07-28/bas
 | Skills and resource discovery metadata (v0.48.1) | `skills/list` entries and `skills/get` entry frontmatter/`_meta`, plus resource listing name/title/description/annotations/`_meta`, reach the shared metadata patterns and concealment/budget checks under `discovery_metadata`. Critical instruction matches block; ordinary `resources/read` file text stays warn-and-forward. Directory reads and `resources/list` share a reply shape, so both resource listing surfaces are inspected regardless of URI scheme. |
 | Ordinary tool/resource/prompt results | Existing field-scoped detectors and retrieved-data warn clamp remain unchanged, including results that omit `resultType`. |
 | External schema references, skill archives, binary media | No external `$ref` resolution, archive fetching/extraction, image/audio understanding, or complete extension validation. Existing in-frame string scanning does not establish coverage of these contents. |
-| HTTP transports | No relay inspection. Guard leaves existing URL entries configured. New CLI URL installations require consent. |
+| HTTP transports | No relay inspection, even when the same entry has a wrapped command. New CLI URL installations require consent. |
 
 The coverage warning detects unsupported methods and scan-container shapes,
 including skipped sampling message/tool entries and wrong-typed system prompts;
@@ -221,13 +221,18 @@ server or an incomplete definition. Check the client configuration before
 giving consent. Even an entry with only `args` can receive consent by name
 without a usable endpoint.
 
-**Existing configurations.** Without consent, `mcpm guard enable` reports
-the entry as skipped and leaves it configured. The command can exit 0 and
-wrap other selected stdio entries. A configured URL remains available to
-the client. With consent, the entry stays unwrapped and is reported as
-unguarded. Neither
-result tells you whether the client connected. If you retry, keep your
-original `--client` and `--server` filters and any other options.
+**Entries without a command.** Without consent, `mcpm guard enable` reports
+the entry as skipped and leaves it configured. With consent, it reports
+the entry as unguarded. In either case, a URL-only entry stays unwrapped.
+The command can exit 0 and wrap other selected entries. If you retry, keep
+your original `--client` and `--server` filters and any other options.
+
+**Entries with both a command and a URL.** Even when `mcpm export` selects
+the `url`, Guard can wrap the `command` and retain the endpoint. Preview
+the change with `mcpm guard enable --client <id> --server <name> --dry-run`.
+Check which transport the client actually uses. `mcpm guard status` can
+recognize the wrapper without establishing that the client launched it.
+Direct HTTP connections bypass the relay.
 
 **New installations.** By default the CLI refuses to install a URL entry
 without consent. `mcpm install` and `mcpm up` accept `--allow-unguarded`
@@ -417,8 +422,9 @@ mcpm guard enable --confine --server foo    # scope to one server
 mcpm guard enable --confine off             # same as omitting: no enrollment
 ```
 
-`--confine` selects unwrapped stdio candidates within the `--client` and
-`--server` filters. URL/HTTP and already-wrapped entries are skipped.
+`--confine` selects plain, unwrapped entries with a command within the
+`--client` and `--server` filters. It skips URL-only entries. An entry with
+both fields can be enrolled and have its command wrapped while keeping its URL.
 Profiles are keyed by server name across clients. An existing profile is
 reused. For a new name, the first selected command determines the profile.
 
@@ -627,9 +633,9 @@ in the signature catalog are internal tags.
   in part without producing that finding. A pass does not establish that
   every character was inspected.
 - **HTTP/SSE traffic.** The relay inspects stdio only. The CLI refuses new
-  URL installations by default without consent. `mcpm guard enable` leaves
-  existing URL entries configured without relay inspection, even when it
-  exits 0. See [URL consent and scope](#mcpm-guard-enable----allow-unguarded).
+  URL installations by default without consent. Wrapping a command in the
+  same entry leaves the URL available for direct connections.
+  See [URL consent and scope](#mcpm-guard-enable----allow-unguarded).
 
 **Performance budget:** spike measured 0.065ms p99 small / 3.1ms p99 large message overhead through the SDK framing helpers (OQ1 closed). With NFKC + 15 regexes per leaf added on top, expected p99 is < 10ms for large messages.
 
