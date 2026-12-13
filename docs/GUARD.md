@@ -386,7 +386,12 @@ On macOS, confinement is applied via Seatbelt (`sandbox-exec`). The one shipped 
 - **READ — allow-all except a secret-dir denylist.** Reads are permitted everywhere *except* a curated set of credential/config locations: SSH / AWS / gcloud / gh / GnuPG keys, `~/.npmrc` / `~/.docker` / `~/.kube` / `~/.netrc` / `~/.git-credentials` and similar credential files, macOS Keychains, browser cookie stores, the MCP client config dirs, and mcpm's own `~/.mcpm` store.
 - **WRITE — deny-all-of-`$HOME` except caches + scratch.** A single rule blocks the whole persistence class (`~/.zshrc`, `~/Library/LaunchAgents`, PATH-shadowing `~/bin`, git hooks). Writes are allowed only to caches (`~/.npm`, `~/.cache`, `~/Library/Caches`), the per-server scratch dir, system temp (`/tmp`, `/private/tmp`, `/var/folders`, `/var/tmp`), and `/dev`.
 - **NET — launcher-classified.** Launchers that fetch at startup get network "all"; everything else gets egress-deny "none". The full set (`LAUNCHER_COMMANDS`, `src/guard/confine/derive.ts`) is 14 commands: `npx`, `npm`, `pnpm`, `yarn`, `bun`, `bunx`, `uv`, `uvx`, `pip`, `pip3`, `pipx`, `pipenv`, `poetry`, `docker` — matched on the lowercased basename without extension, so `/usr/bin/npx` and `npx.cmd` both classify.
-- The server's own scratch dir (`~/.mcpm/sandbox/<server>`) is both readable and writable.
+- **Scratch directory.** The server can read and write its own scratch
+  directory under `~/.mcpm/sandbox/`. For a new profile, Guard sanitizes
+  the server name and appends a hyphen and the first eight hexadecimal
+  digits of the original name's SHA-256 hash. For example, `io.example/demo` becomes
+  `io.example_demo-c6bd3502`. Find the exact path in the server profile's
+  `scratch_dir` field in `~/.mcpm/guard-confine.yaml`.
 
 ### Enabling and disabling
 
@@ -435,7 +440,15 @@ available backend. Enrollment alone does not establish that a launch was confine
 
 ### Marker tokens
 
-The wrapped config entry carries two new tokens **before** the `--` separator: `--confine-profile-hash <sha256>` (a content hash of the stored profile, binding the marker to that profile) and `--confine-required` (a bare flag, present iff the server is `require_confine`, replicated into the IDE config so it survives a wiped store). Both are **neutral** to `--orig-hash` — excluded from its hash input, and the `--` position is unchanged — so unwrap/disable still work.
+For a confined wrapper, Guard inserts `--confine-profile-hash <sha256>`
+after the `--orig-hash` value. This profile hash binds the wrapper to the
+stored profile. When the profile requires confinement, Guard also adds
+`--confine-required` so the requirement survives loss of the store.
+
+These arguments move the `--` separator farther along the argument list.
+The original command and its arguments still follow `--`. The confinement
+arguments are excluded from `--orig-hash`, so Guard can verify and restore
+the same original launch when you disable the wrapper.
 
 ### Store
 

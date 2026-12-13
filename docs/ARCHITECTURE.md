@@ -135,10 +135,14 @@ send accessible data. The [CI section](#cicd) describes the macOS enforcement jo
 ├── guard-policy.yaml.integrity   — sha256 sidecar over guard-policy.yaml
 ├── guard-confine.yaml            — confinement enrollment profiles, separate from runtime enforcement
 ├── guard-confine.yaml.integrity  — SHA-256 sidecar (mismatch rejects the store, see launch rules above)
-├── sandbox/<server>/             — per-server confine scratch dir (read+write inside the sandbox)
+├── sandbox/<name>-<hash>/        — per-server scratch directory (see scratch_dir in guard-confine.yaml)
 ├── guard-unguarded.json          — H9 consent record for un-wrappable (HTTP/SSE) servers the user allowed
 └── guard-events.jsonl            — append-only event log (parse with jq)
 ```
+
+For new profiles, Guard derives the [scratch directory](GUARD.md#the-standard-tier) from
+the sanitized server name and the first eight hexadecimal digits of the
+original name's SHA-256 hash.
 
 `BaseAdapter.writeAtomic` saves existing configuration text to `<config>.bak`
 only if that backup is absent. Valid UTF-8 text retains its formatting and
