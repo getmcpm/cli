@@ -235,6 +235,41 @@ it.each(["enable", "disable"])("guard %s help lists every supported client", (co
   });
 });
 
+describe("CLI smoke — rendered recovery guidance", () => {
+  it.each(["enable", "enable --dry-run", "disable", "status", "doctor"])(
+    "keeps scope and confinement advice visible in %s with a long server name",
+    (command) => withHome((home) => {
+      const name = "broken\x1b[91;42m" + "x".repeat(400);
+      const broken = { command: "mcpm", args: ["guard", "run", "--inner"] };
+      mkdirSync(path.join(home, ".cursor"));
+      writeFileSync(path.join(home, ".cursor/mcp.json"), JSON.stringify({ mcpServers: { [name]: broken } }));
+      const args = command === "doctor" ? ["doctor"] : ["guard", ...command.split(" ")];
+      const { stdout } = run(args, home);
+      expect(stdout).toContain("trusted client-config backup");
+      expect(stdout).toContain("--client <id> --server <name>");
+      expect(stdout).toContain("--confine");
+      expect(stdout).toContain("Verify profile and markers before restart.");
+      expect(stdout).not.toContain("\x1b[91;42m");
+      expect(stdout).not.toContain("x".repeat(257));
+    }),
+  );
+
+  it.each([false, true])("shows trusted backup advice on enrollment failure (dry run: %s)", (dry) => {
+    withHome((home) => {
+      mkdirSync(path.join(home, ".cursor"));
+      writeFileSync(path.join(home, ".cursor/mcp.json"), '{"mcpServers":{"demo":{"command":"fixture"}}}');
+      mkdirSync(path.join(home, ".mcpm"));
+      writeFileSync(path.join(home, ".mcpm/guard-confine.yaml"), "format_version: 1\nservers: {}\n");
+      writeFileSync(path.join(home, ".mcpm/guard-confine.yaml.integrity"), "mismatch");
+      const args = ["guard", "enable", "--confine", ...(dry ? ["--dry-run"] : [])];
+      const { stdout } = run(args, home);
+      expect(stdout).toContain("integrity check failed");
+      expect(stdout).toContain("trusted backup");
+      expect(stdout).not.toContain("reset-integrity --confine");
+    });
+  });
+});
+
 describe("CLI smoke — guard relay EOF", () => {
   it("does not launch the peer if a startup warning hits a closed stderr pipe", async () => {
     const home = mkdtempSync(path.join(os.tmpdir(), "mcpm-smoke-"));

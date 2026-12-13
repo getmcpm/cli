@@ -194,7 +194,7 @@ export async function buildDoctorModel(deps: DoctorModelDeps): Promise<DoctorMod
     const entries = Object.values(servers);
     for (const [name, entry] of Object.entries(servers)) {
       if (classifyWrap(entry) === "ambiguous") issues.push({
-        kind: "malformed-config", message: `Server "${name}" in ${label}: ${WRAP_REPAIR_MESSAGE}`,
+        kind: "malformed-config", message: `${label} server "${name}": ${WRAP_REPAIR_MESSAGE}`,
       });
     }
     return {
@@ -398,7 +398,13 @@ export function renderDoctorText(model: DoctorModel, output: (text: string) => v
       // config-supplied (attacker-influenceable) server name in its message.
       // Sanitize at render time, matching the secrets list above — the raw
       // message is kept in the model for --json/--report/MCP consumers.
-      output(`  ⚠ ${sanitizeForTerminal(issue.message)}`);
+      // Keep a long server name from consuming the trusted recovery instructions.
+      if (issue.message.endsWith(WRAP_REPAIR_MESSAGE)) {
+        const context = issue.message.slice(0, -WRAP_REPAIR_MESSAGE.length).trimEnd();
+        output(`  ⚠ ${sanitizeForTerminal(context)} ${WRAP_REPAIR_MESSAGE}`);
+      } else {
+        output(`  ⚠ ${sanitizeForTerminal(issue.message)}`);
+      }
     }
     output("");
     output("Critical issues found. Run the commands above to resolve them.");

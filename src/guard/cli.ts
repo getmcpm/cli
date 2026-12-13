@@ -240,9 +240,7 @@ export async function computeConfineMarkers(
     store = await readConfineStore();
   } catch (err) {
     throw new Error(
-      `cannot read the confine store (~/.mcpm/guard-confine.yaml): ${(err as Error).message} ` +
-        `Review the store and its integrity sidecar before retrying. ` +
-        `Refusing to enroll — the store was left untouched.`,
+      `Refusing to enroll. Cannot read ~/.mcpm/guard-confine.yaml: ${(err as Error).message}`,
     );
   }
 

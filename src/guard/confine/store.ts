@@ -33,6 +33,7 @@ import {
 
 const CONFINE_FILENAME = "guard-confine.yaml";
 const CONFINE_INTEGRITY_FILENAME = "guard-confine.yaml.integrity";
+const STORE_RECOVERY = "Restore the store and matching .integrity sidecar from a trusted backup.";
 const SANDBOX_DIRNAME = "sandbox";
 
 export class ConfineIntegrityError extends Error {
@@ -80,9 +81,7 @@ export async function readConfineStore(): Promise<ConfineStore> {
   }
   if (sidecar !== null && fileSha(raw) !== sidecar) {
     throw new ConfineIntegrityError(
-      `guard-confine.yaml integrity check failed. Review ~/.mcpm/guard-confine.yaml and ` +
-        `~/.mcpm/guard-events.jsonl for unauthorized changes. Restore the reviewed store and ` +
-        `its matching .integrity sidecar from a trusted backup before relying on confinement.`,
+      `guard-confine.yaml integrity check failed. Review unexpected changes. ${STORE_RECOVERY}`,
     );
   }
 
@@ -91,16 +90,15 @@ export async function readConfineStore(): Promise<ConfineStore> {
     json = parseYaml(raw) ?? {};
   } catch (err) {
     throw new Error(
-      `guard-confine.yaml is not valid YAML (${(err as Error).message}). ` +
-        `Restore the store and its matching .integrity sidecar from a trusted backup.`,
+      `guard-confine.yaml is not valid YAML. ${STORE_RECOVERY} ${(err as Error).message}`,
     );
   }
   const result = ConfineStoreSchema.safeParse(json);
   if (!result.success) {
     throw new Error(
-      `guard-confine.yaml has an invalid structure: ${result.error.issues
+      `guard-confine.yaml has an invalid structure. ${STORE_RECOVERY} ${result.error.issues
         .map((i) => `${i.path.join(".") || "<root>"}: ${i.message}`)
-        .join("; ")}. Restore the store and its matching .integrity sidecar from a trusted backup.`,
+        .join("; ")}.`,
     );
   }
   const parsed = result.data as ConfineStore;

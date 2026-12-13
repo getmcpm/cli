@@ -229,12 +229,12 @@ function launcherMarkerIndex(entry: McpServerEntry): number {
 }
 
 export type WrapState = "plain" | "recognized" | "ambiguous";
+// Keep the whole repair message within the terminal sanitizer's 256-character limit.
 export const WRAP_RECOVERY_GUIDANCE =
-  "Stop the affected server. Verify its original settings and any confinement profile first. " +
-  "If unsure, keep it stopped. Restore only the original unwrapped entry from a trusted client-config backup. " +
-  "Scope mcpm guard enable to --client <id> --server <name> and retain --confine if originally used. " +
-  "Verify the wrapper and all expected confinement markers before restarting.";
-export const WRAP_REPAIR_MESSAGE = "Ambiguous guard wrapper. Refusing to rewrite it. " + WRAP_RECOVERY_GUIDANCE;
+  "Stop the server. Restore only its unwrapped entry from a trusted client-config backup. " +
+  "Use mcpm guard enable --client <id> --server <name> with --confine if originally used. " +
+  "Verify profile and markers before restart.";
+export const WRAP_REPAIR_MESSAGE = "Ambiguous guard wrapper. " + WRAP_RECOVERY_GUIDANCE;
 
 export function classifyWrap(entry: McpServerEntry): WrapState {
   if (!entry.args) return "plain";

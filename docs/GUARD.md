@@ -510,7 +510,9 @@ jq 'select(any(.findings[]; .owasp.id == "MCP03"))' ~/.mcpm/guard-events.jsonl
 If a wrapped server stops working after `enable`, the order of escalation:
 
 1. **`mcpm guard status`** — check whether the intended client entry is recognized as wrapped.
-2. **`~/.mcpm/guard-events.jsonl`** — review any block for that server. Verify the cause and affected pin before acting on remediation text.
+2. **`~/.mcpm/guard-events.jsonl`** — review the server, action and finding IDs.
+   The log omits remediation text. Consult the relay warning or client block
+   response and verify the cause and affected pin before acting.
 3. **`mcpm guard mute <id> --for 5m`** — temporary mute while you investigate.
 4. **`mcpm guard pause --for 10m`** — pauses new sessions started within 10 minutes; restart after clearing pause to resume inspection.
 5. **`mcpm guard disable --server <name>`** — permanently unwraps just that one server while keeping others protected.

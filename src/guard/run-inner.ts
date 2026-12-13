@@ -150,7 +150,7 @@ function confineGuardEvent(
         severity,
         target: "tool_response",
         matched_text_excerpt: reason,
-        remediation: "See docs/GUARD.md — `mcpm guard confine`.",
+        remediation: "Review enrollment and backend availability with `mcpm guard doctor-confine`. See docs/GUARD.md.",
       },
     ],
   };
