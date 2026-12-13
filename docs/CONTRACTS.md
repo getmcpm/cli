@@ -26,12 +26,25 @@ notes before treating exit `0` as proof that an operation completed.
 | `mcpm guard accept-drift` | confirmed operation completed, possibly with no matching pin | `1` | without `--yes` the command prints a preview and exits 1 without prompting or changing pins |
 | `mcpm guard enable` / `disable` | no Claude Code file-policy refusal | `1` on a denied or unknown Claude Code file-policy transformation, including enable `--dry-run` | file-policy projection only; overall host policy stays unknown. Policy refusals count as errors and do not create config backups or confine profiles; unrelated servers may have succeeded |
 | `mcpm guard enable --confine` when Guard rejects the profile store | apply aborts before wrapping | `1` with `--dry-run` | In v0.54.10 and on main, both paths print `OS confinement aborted`. Treat this as a failure even on exit `0`. See [store checks and recovery](GUARD.md#store). |
-| `mcpm guard run` (relay) | child exit `0`, or a broken pipe in v0.54.10 | child's code or `1` | **v0.54.10** can exit `0` on `EPIPE` before reporting the child's exit. **On main**, the relay propagates the child's exit even after a reader disconnect. It returns `1` if a broken pipe prevents startup or the child dies by signal during disconnect cleanup. A confine hash mismatch, a stripped required marker or a pins-integrity error fails closed with `1`. |
+| `mcpm guard run` (relay) | child exit `0`, signal termination outside disconnect cleanup, or `EPIPE` in v0.54.10 | child's non-zero code or `1` | See [relay exit status](#relay-exit-status) for signal and disconnect handling. A confine hash mismatch, a stripped required marker or a pins-integrity error fails closed with `1`. |
 | `mcpm guard cleanup` | previewed or pruned tool pins, or had nothing to prune | `1` when it refuses | Preserves handshake pins. Refuses when `pins.json` cannot be read or fails its integrity check, and when a tool pin is held by no readable client config while some detected client's config cannot be read (the servers there are unknown, so the pin cannot be proven orphaned). **Changed in 0.43.0 (#236):** every refusal exited **`0`**, so `mcpm guard cleanup --yes && <next step>` read a refusal as success |
 | `mcpm info` / `mcpm why` | found | `1` when the named server is not in the registry | **Changed in 0.42.0:** both printed `Server '<name>' not found` and exited **`0`**, so `mcpm info X && <next step>` ran the next step on a server that is not there. The message and its stream (stdout) are unchanged; only the code moved, to match `install`/`remove` and the general rule below |
 
 Any command exits `1` on an unhandled error. New non-zero codes may be *added* for
 new failure modes, but the meanings above will not be repurposed within `0.x`.
+
+### Relay exit status
+
+When the child exits normally, `mcpm guard run` passes through its numeric
+exit code. A signal such as `SIGTERM` leaves no numeric child exit code.
+With the reader connected, the relay reports `0` in that case on both
+v0.54.10 and main. Exit `0` alone cannot confirm a normal child exit.
+
+- **v0.54.10** maps signal termination to `0`. A broken pipe (`EPIPE`) can
+  also make the relay exit `0` before it reports the child's status.
+- **On main**, the relay preserves a numeric child exit code after a reader
+  disconnect. It returns `1` if a broken pipe prevents startup or the child
+  dies by signal during disconnect cleanup.
 
 ## Config & lockfile formats (stable, versioned)
 

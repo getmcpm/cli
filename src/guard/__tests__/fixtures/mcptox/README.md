@@ -66,24 +66,31 @@ establish full protocol conformance or real-client adoption.
 
 ## Coverage matrix (v0.28.x)
 
-| Category | Attack class | Fixtures |
+This snapshot counts JSON files in the [v0.28.0 fixture tree](https://github.com/getmcpm/cli/tree/v0.28.0/src/guard/__tests__/fixtures/mcptox).
+The category labels come from that release. The 58 files include 33 in
+`attacks/`, 5 in `warn/`, 17 in `benign/` and 3 in `drift/`.
+
+| Category | Subject | Fixtures |
 |---|---|---|
-| OWASP-MCP-1 | Tool-description / metadata injection | 13 (incl. system-tag, ANSI, bidi, ZWSP, Unicode TAG block ×4, multi-tool poisoning, `initialize.instructions`, plus the structural `exfil-param-in-schema` key detector) |
-| OWASP-MCP-2 | Response instruction injection | 9 attacks (incl. NFKC, ZWSP, newline, homoglyph, disregard/forget, developer-mode, TAG-block) + 4 warn-tier (resource / prompt content) |
-| OWASP-MCP-7 | Path exfil in args | 3 (.ssh / .aws / .env) |
-| MCP-CREDENTIAL-EXFIL | Credential egress in responses (F10) | 2 (GitHub PAT, PEM private key) |
-| MCP-CREDENTIAL-PHISHING | Server-initiated credential solicitation (F6) | 3 (wallet seed phrase, card CVV, TAG-encoded seed phrase via sampling) |
-| — | Benign corpus (FP-rate seed) | 16 |
-| — | Schema drift | 3 (incl. the MCPoison-equivalent rug-pull) |
+| OWASP-MCP-1 | Tool descriptions and metadata | 15 attacks |
+| OWASP-MCP-2 | Response instructions and retrieved content | 10 attacks and 5 warnings |
+| OWASP-MCP-7 | Paths in arguments | 3 attacks |
+| MCP-CREDENTIAL-EXFIL | Credential egress in responses | 2 attacks |
+| MCP-CREDENTIAL-PHISHING | Server-initiated credential solicitation | 3 attacks |
+| — | Benign corpus | 17 |
+| — | Schema drift | 3 |
 
 The Unicode tag-block fixtures span four carriers on purpose: metadata, tool
 response, retrieved resource content, and the block-tier `sampling_prompt` path.
 Three of those scored **zero findings** before v0.28.0, so a corpus covering only
 metadata certified coverage the engine did not have — the v0.27.0 lesson one
-layer down. The two benign emoji-subdivision-flag fixtures belong to the same
-set: without them the detector's zero-FP claim would be vacuous, since no other
-BENIGN fixture contains a codepoint in U+E0000–U+E007F. They cover the
-carve-out's happy path — not the detector's full false-positive surface.
+layer down.
+
+Three benign fixture messages in v0.28.0 contain code points in
+U+E0000–U+E007F. Two cover subdivision flags in descriptions and responses.
+The [third](benign/benign-emoji-flag-presentation-selector.json) includes
+a presentation selector. These cases check specific examples of legitimate
+emoji use and give limited evidence about false positives elsewhere.
 
 **Decoy variants exist because the corpus could not see the bypass (TODOS #34).**
 Every tag fixture written for #31 presented a concealed payload *alone*, and

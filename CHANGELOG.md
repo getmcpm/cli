@@ -10,6 +10,8 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Explain relay exit codes when a child terminates by signal and correct
+  the historical v0.28.0 fixture counts.
 - Document how a broken pipe can mask the relay child's exit in v0.54.10
   and why a rejected confinement store can abort enrollment with exit 0.
 - Distinguish the `guard unmute` message in v0.54.10 from the new
