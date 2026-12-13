@@ -10,6 +10,8 @@ published section (it happened to #170).
 
 ### Documentation
 
+- Explain why a PyPI version can go unchecked in `mcpm diff` and identify
+  `verify --json` entries in `unenforceable` as locked server names.
 - Describe both Guard launcher forms and their startup requirements.
   Clarify confinement options and how the verification Action uses npx.
 - Explain why a new lock can lack npm integrity baselines and when
