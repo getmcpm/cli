@@ -118,6 +118,9 @@ published section (it happened to #170).
 
 ### Security
 
+- Make `mcpm update` fail closed before carrying environment values or remote
+  headers to a changed package identity or URL origin. Same-package version
+  updates and same-origin URL path changes continue to preserve user settings.
 - Reject non-portable registry environment variable names, encode new Guard
   declared-environment allowlists as structured arrays and refuse child startup
   when reconstructed wrapper material does not match its original-entry hash.

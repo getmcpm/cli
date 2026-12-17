@@ -162,6 +162,35 @@ async function readExistingEntry(
   return servers[name] ?? recovered;
 }
 
+/** Identify the credential recipient selected by a validated registry launch. */
+function resolvedUpdateIdentity(entry: McpServerEntry): string {
+  if (entry.url !== undefined) return `url:${new URL(entry.url).origin}`;
+
+  const args = entry.args ?? [];
+  if (entry.command === "npx" && args[0] === "-y" && args[1] !== undefined) {
+    const boundary = args[1].lastIndexOf("@");
+    return `npm:${boundary > 0 ? args[1].slice(0, boundary) : args[1]}`;
+  }
+  if (entry.command === "uvx" && args[0] !== undefined) {
+    const boundary = args[0].indexOf("==");
+    return `pypi:${boundary > 0 ? args[0].slice(0, boundary) : args[0]}`;
+  }
+  if (entry.command === "docker" && args[0] === "run" && args[1] === "--rm" &&
+      args[2] === "-i" && args[3] !== undefined) {
+    const withoutDigest = args[3].replace(/@sha256:[a-f0-9]{64}$/, "");
+    const tag = withoutDigest.lastIndexOf(":");
+    const slash = withoutDigest.lastIndexOf("/");
+    return `oci:${tag > slash ? withoutDigest.slice(0, tag) : withoutDigest}`;
+  }
+  throw new Error("Registry launch identity could not be verified; update this client's launch configuration by hand");
+}
+
+function assertStableUpdateIdentity(previous: McpServerEntry, next: McpServerEntry): void {
+  if (resolvedUpdateIdentity(previous) !== resolvedUpdateIdentity(next)) {
+    throw new Error("Registry launch identity changed; update this client's launch configuration by hand and reauthorize its credentials");
+  }
+}
+
 /** Replace only registry-generated launch args; retain a user's appended args. */
 export function mergeUpdateEntry(existing: McpServerEntry, next: McpServerEntry, previous: McpServerEntry): McpServerEntry {
   if ((existing.command !== undefined) !== (next.command !== undefined)) {
@@ -395,7 +424,8 @@ export async function handleUpdate(
         const existing = wrapped ? unwrapEntry(configured) : configured;
         if (!existing) throw new Error("Guard wrap is malformed or has an integrity mismatch; refusing to update it");
         // An unchanged launch needs no historical registry request. A malformed
-        // unguarded entry with no recoverable launch is repaired fresh (#59).
+        // unguarded entry with no recoverable launch is repaired fresh only when
+        // it has no credentials that could cross an unverifiable identity (#59).
         let previous = rawEntry;
         if ((existing.command !== undefined || existing.url !== undefined) &&
             (existing.command !== rawEntry.command || existing.url !== rawEntry.url ||
@@ -414,9 +444,16 @@ export async function handleUpdate(
               (legacy.args ?? []).every((arg, i) => existing.args?.[i] === arg)
             ? legacy : resolveInstallEntry(old, clientId);
         }
-        const merged = existing.command === undefined && existing.url === undefined
-          ? { ...rawEntry, ...existing }
-          : mergeUpdateEntry(existing, rawEntry, previous);
+        let merged: McpServerEntry;
+        if (existing.command === undefined && existing.url === undefined) {
+          if (existing.env !== undefined || existing.headers !== undefined || "envFile" in existing) {
+            throw new Error("Existing credentials have no verifiable launch identity; repair this client's launch configuration by hand before updating");
+          }
+          merged = { ...rawEntry, ...existing };
+        } else {
+          assertStableUpdateIdentity(previous, rawEntry);
+          merged = mergeUpdateEntry(existing, rawEntry, previous);
+        }
         const newEntry = wrapped ? rewrapEntry(configured, merged) : merged;
         const adapter = getAdapter(clientId);
         const configPath = getConfigPath(clientId);
