@@ -104,6 +104,14 @@ is the full score/breakdown object.
 the same `outputSchema` / `structuredContent` / JSON text contract.** Remaining
 tools are **unstable in `0.x`**.
 
+`mcpm_list` rows retain `name`, `client` and a `command` string, but the command
+is a secret-safe connection summary: an HTTP(S) origin and path with userinfo,
+query and fragment removed, or a stdio executable basename without its path.
+`transport` distinguishes `http`, `stdio` and `unknown`; `argumentCount` retains
+the number of stdio arguments without returning their values. Unsupported or
+malformed URLs report `unknown`, and environment/header names and values remain
+absent. The optional `skipped` coverage field is unchanged.
+
 **Since v0.54.0, `mcpm_audit_report` exposes the existing `audit --report-json`
 schema-version-1 model with an `outputSchema`, `structuredContent` and equivalent
 JSON text.** The closed empty input accepts no arguments. This is a separate

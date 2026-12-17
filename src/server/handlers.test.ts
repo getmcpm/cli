@@ -384,6 +384,90 @@ describe("handleList", () => {
     expect(r.servers[0].client).toBe("cursor");
   });
 
+  it("returns secret-safe URL inventory metadata", async () => {
+    const adapter = {
+      clientId: "cursor",
+      read: vi.fn().mockResolvedValue({
+        remote: {
+          url: "https://url-user:url-password@api.example.test/mcp/v1?token=query-token#fragment-token",
+          command: "/private/secret/launcher",
+          args: ["--token=mixed-argv-token"],
+          env: { SECRET_ENV: "env-token" },
+          headers: { Authorization: "Bearer header-token" },
+        },
+      }),
+      addServer: vi.fn(),
+      removeServer: vi.fn(),
+    };
+    const deps = makeDeps({ getAdapter: vi.fn().mockReturnValue(adapter) });
+
+    const result = await handleList({}, deps);
+    const r = result as {
+      servers: Array<{ name: string; client: string; command: string; transport: string; argumentCount: number }>;
+    };
+    expect(r.servers[0]).toEqual({
+      name: "remote",
+      client: "cursor",
+      command: "https://api.example.test/mcp/v1",
+      transport: "http",
+      argumentCount: 0,
+    });
+    expect(JSON.stringify(result)).not.toMatch(
+      /url-user|url-password|query-token|fragment-token|private|launcher|mixed-argv-token|SECRET_ENV|env-token|Authorization|header-token/
+    );
+  });
+
+  it("omits command paths and argument values while retaining their safe summary", async () => {
+    const adapter = {
+      clientId: "cursor",
+      read: vi.fn().mockResolvedValue({
+        local: {
+          command: "C:\\Users\\alice\\bin\\npx.cmd",
+          args: ["-y", "--token=argv-token", "@example/server"],
+        },
+      }),
+      addServer: vi.fn(),
+      removeServer: vi.fn(),
+    };
+    const deps = makeDeps({ getAdapter: vi.fn().mockReturnValue(adapter) });
+
+    const result = await handleList({}, deps);
+    const r = result as {
+      servers: Array<{ name: string; client: string; command: string; transport: string; argumentCount: number }>;
+    };
+    expect(r.servers[0]).toEqual({
+      name: "local",
+      client: "cursor",
+      command: "npx.cmd",
+      transport: "stdio",
+      argumentCount: 3,
+    });
+    expect(JSON.stringify(result)).not.toMatch(/Users|alice|argv-token|@example\/server/);
+  });
+
+  it.each([
+    "not a URL?token=malformed-token#fragment-token",
+    "data:text/plain,opaque-token?token=query-token#fragment-token",
+  ])("does not echo an unsafe URL form: %s", async (url) => {
+    const adapter = {
+      clientId: "cursor",
+      read: vi.fn().mockResolvedValue({
+        remote: { url, command: "/secret/bin/npx", args: ["--token=alternate-argv-token"] },
+      }),
+      addServer: vi.fn(),
+      removeServer: vi.fn(),
+    };
+    const deps = makeDeps({ getAdapter: vi.fn().mockReturnValue(adapter) });
+
+    const result = await handleList({}, deps);
+    expect(result).toEqual({
+      servers: [{ name: "remote", client: "cursor", command: "unknown", transport: "unknown", argumentCount: 0 }],
+    });
+    expect(JSON.stringify(result)).not.toMatch(
+      /malformed-token|opaque-token|query-token|fragment-token|secret|npx|alternate-argv-token/
+    );
+  });
+
   it("returns empty when no servers installed", async () => {
     const deps = makeDeps();
     const result = await handleList({}, deps);

@@ -117,7 +117,7 @@ export function registerTools(
   });
 
   server.registerTool("mcpm_list", {
-    description: "List installed MCP servers across AI clients",
+    description: "List installed MCP servers across AI clients with secret-safe connection metadata",
     inputSchema: ListInput,
     annotations: { readOnlyHint: true },
   }, async (args) => {
