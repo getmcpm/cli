@@ -1190,8 +1190,8 @@ describe("handleUpdate — malformed client entry must not silently wipe env", (
       readDropping({
         "io.github.test/server-a": {
           command: "npx",
-          args: "bad",
-          env: JSON.parse('{"__proto__":"secret-value","OK":"keep"}'),
+          args: ["-y", "@test/server"],
+          env: JSON.parse('{"__proto__":"secret-value","OK":"keep","PORT":8080}'),
         },
       })
     );
