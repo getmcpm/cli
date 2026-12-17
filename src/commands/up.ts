@@ -47,7 +47,7 @@ import { parseEnvFile } from "../stack/env.js";
 import { resolveInstallEntry, parseSecretsMode, validateRemoteUrl } from "./install.js";
 import { assertLockedPackageConsistency, bindLockedPackage, packageCoordinate } from "../registry/package-coordinate.js";
 import { mergeUpdateEntry } from "./update.js";
-import { isWrapped, unwrapEntry, rewrapEntry, assertUnambiguousWrap } from "../guard/wrap.js";
+import { assertGuardLaunchCompatible, isWrapped, unwrapEntry, rewrapEntry, assertUnambiguousWrap } from "../guard/wrap.js";
 import { assessReleaseAge, DEFAULT_MIN_RELEASE_AGE_HOURS } from "../scanner/cooldown.js";
 import { extractRegistryMeta } from "../utils/format-trust.js";
 import { assessServerStatus } from "../scanner/registry-status.js";
@@ -352,6 +352,7 @@ export async function handleUp(
       }
       const merged = mergeUpdateEntry(existing, next, baseline);
       if (isWrapped(configured)) {
+        assertGuardLaunchCompatible(client, merged);
         // Check newly declared keys too, before resolving/persisting secret values.
         const declared = Object.fromEntries(Object.keys(server.env ?? {}).map((key) => [key, ""]));
         rewrapEntry(configured, { ...merged, env: { ...merged.env, ...declared } });

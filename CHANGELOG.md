@@ -133,6 +133,9 @@ published section (it happened to #170).
 
 ### Fixed
 
+- Refuse new or rebuilt VS Code Guard wrappers with known launch variables
+  in the command or arguments. Explain how to recover existing wrappers when
+  host substitution changes the exact launch hash.
 - Report failed registry lookups as unassessed in audit summaries and set
   `healthCheckRun` to false on those legacy JSON rows. Warn that `--fix`
   can remove duplicate store records by name and mask lookup failures in

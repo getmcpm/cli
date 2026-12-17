@@ -28,7 +28,7 @@ import { stdoutOutput } from "../utils/output.js";
 import { sanitizeForTerminal } from "../guard/sanitize.js";
 import { describeRegistryError } from "../registry/errors.js";
 import { checkUpdate, fetchUpdateEntries, hasOpaqueVersion, STORE_UP_TO_DATE, type UpdateCheck } from "./update-check.js";
-import { isWrapped, unwrapEntry, rewrapEntry, assertUnambiguousWrap, classifyWrap } from "../guard/wrap.js";
+import { assertGuardLaunchCompatible, isWrapped, unwrapEntry, rewrapEntry, assertUnambiguousWrap, classifyWrap } from "../guard/wrap.js";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -454,6 +454,7 @@ export async function handleUpdate(
           assertStableUpdateIdentity(previous, rawEntry);
           merged = mergeUpdateEntry(existing, rawEntry, previous);
         }
+        if (wrapped) assertGuardLaunchCompatible(clientId, merged);
         const newEntry = wrapped ? rewrapEntry(configured, merged) : merged;
         const adapter = getAdapter(clientId);
         const configPath = getConfigPath(clientId);
