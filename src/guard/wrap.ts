@@ -16,12 +16,13 @@
  * it, allowing disable to reconstruct a recognized wrapper without a backup.
  *
  * Two fields describe the original entry:
- *   - `--declared-env` (issue #20): the KEY names of the original entry's
- *     declared `env`. run-inner uses these to forward ONLY a safe baseline
- *     (buildSafeEnv) + the server's own declared vars to the wrapped child,
- *     instead of the relay's entire process.env (which also holds the user's
- *     ambient shell secrets). Without the key list, run-inner cannot tell a
- *     declared var from an ambient one.
+ *   - `--declared-env-json` (issue #20): a JSON array containing the KEY names
+ *     of the original entry's declared `env`. run-inner uses these to forward
+ *     ONLY a safe baseline (buildSafeEnv) + the server's own declared vars to
+ *     the wrapped child, instead of the relay's entire process.env (which also
+ *     holds the user's ambient shell secrets). The structured encoding keeps
+ *     delimiter-like characters inside one exact key. `--declared-env` remains
+ *     readable for wrappers created before the structured encoding.
  *   - `--orig-hash` (issue #29): a SHA-256 over the canonical original entry
  *     (command + args + sorted declared env keys). `unwrapEntry` recomputes
  *     it from the reconstructed entry and REFUSES to unwrap on mismatch, so a
@@ -38,7 +39,9 @@ import type { McpServerEntry } from "../config/adapters/index.js";
 export const WRAP_MARKER_ARGS = ["guard", "run", "--inner"] as const;
 export const WRAP_ARG_SEPARATOR = "--";
 export const WRAP_SERVER_NAME_FLAG = "--server-name";
+/** Legacy comma-delimited marker, retained for existing wrappers. */
 export const WRAP_DECLARED_ENV_FLAG = "--declared-env";
+export const WRAP_DECLARED_ENV_JSON_FLAG = "--declared-env-json";
 export const WRAP_ORIG_HASH_FLAG = "--orig-hash";
 // F1 confine marker tokens. `--confine-profile-hash <hex>` binds the entry to a
 // stored ConfineProfile (spawn-time content-hash verify). `--confine-required` is
@@ -73,6 +76,20 @@ function declaredEnvKeys(env: McpServerEntry["env"]): string[] {
   return [...new Set(Object.keys(env))].sort();
 }
 
+/** Decode the structured declared-env marker without coercing any key. */
+export function parseDeclaredEnvJson(value: string): string[] | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parsed) || !parsed.every((key) => typeof key === "string")) {
+    return null;
+  }
+  return parsed;
+}
+
 /**
  * Issue #29: canonical SHA-256 over the original entry's command, args, and
  * declared env KEY names. Only fields reconstructable from the wrap marker are
@@ -99,7 +116,7 @@ export function hashOriginalEntry(
  * Build the args array for the wrapped command. The form sandwiches the
  * relay invocation between the resolved mcpm binary and the original
  * command, with `--` separating relay args from the wrapped server's
- * original argv. The `--declared-env` (issue #20) and `--orig-hash`
+ * original argv. The `--declared-env-json` (issue #20) and `--orig-hash`
  * (issue #29) flags are placed BEFORE `--` so Commander parses them as
  * options rather than treating them as part of the wrapped argv.
  */
@@ -114,7 +131,7 @@ function buildWrappedArgs(
   if (options.scriptPath) out.push(options.scriptPath);
   out.push(...WRAP_MARKER_ARGS, WRAP_SERVER_NAME_FLAG, serverName);
   if (envKeys.length > 0) {
-    out.push(WRAP_DECLARED_ENV_FLAG, envKeys.join(","));
+    out.push(WRAP_DECLARED_ENV_JSON_FLAG, JSON.stringify(envKeys));
   }
   out.push(WRAP_ORIG_HASH_FLAG, hashOriginalEntry(origCommand, origArgs, envKeys));
   // F1: confine tokens go AFTER --orig-hash and BEFORE `--`. They are NOT part of
@@ -266,7 +283,7 @@ function findMarkerIndex(args: readonly string[]): number {
 
 /**
  * Parsed view of the marker section between the WRAP_MARKER_ARGS sequence and
- * the `--` separator: `--server-name <name> [--declared-env <csv>]
+ * the `--` separator: `--server-name <name> [--declared-env-json <json>]
  * [--orig-hash <hex>]`. Returns null when the section is structurally invalid.
  */
 interface ParsedMarker {
@@ -296,6 +313,7 @@ function parseMarker(args: readonly string[]): ParsedMarker | null {
   let origHash: string | null = null;
   let confineProfileHash: string | null = null;
   let confineRequired = false;
+  let declaredEnvSeen = false;
 
   const seen = new Set<string>();
   // Optional named flags, in any order, until the `--` separator.
@@ -304,8 +322,15 @@ function parseMarker(args: readonly string[]): ParsedMarker | null {
     const value = args[i + 1];
     if (seen.has(flag!) || (flag !== WRAP_CONFINE_REQUIRED_FLAG && (value === undefined || value.startsWith("--")))) return null;
     seen.add(flag!);
-    if (flag === WRAP_DECLARED_ENV_FLAG && value !== undefined) {
+    if (flag === WRAP_DECLARED_ENV_FLAG && value !== undefined && !declaredEnvSeen) {
+      declaredEnvSeen = true;
       declaredEnvKeys = value.length > 0 ? value.split(",") : [];
+      i += 2;
+    } else if (flag === WRAP_DECLARED_ENV_JSON_FLAG && value !== undefined && !declaredEnvSeen) {
+      const parsed = parseDeclaredEnvJson(value);
+      if (parsed === null) return null;
+      declaredEnvSeen = true;
+      declaredEnvKeys = parsed;
       i += 2;
     } else if (flag === WRAP_ORIG_HASH_FLAG && value !== undefined) {
       origHash = value;

@@ -17,6 +17,7 @@ import { z } from "zod";
 const MAX_NAME = 1024; // names, identifiers, versions, types, statuses, timestamps
 const MAX_URL = 8192; // real URLs + opaque tokens (icon.src may be a large data: URI — left uncapped)
 const MAX_TEXT = 65536; // free-text: descriptions, titles, status messages, defaults
+const PORTABLE_ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 // ---------------------------------------------------------------------------
 // Sub-schemas
@@ -39,7 +40,12 @@ export const IconSchema = z.object({
 });
 
 export const EnvVarSchema = z.object({
-  name: z.string().max(MAX_NAME),
+  // Registry metadata crosses into client configuration and Guard's declared-env
+  // allowlist. Restrict it to the portable identifier grammar instead of
+  // accepting delimiters or platform-specific environment names.
+  name: z.string().max(MAX_NAME).regex(PORTABLE_ENV_NAME, {
+    error: "environment variable name must be a portable identifier",
+  }),
   description: z.string().max(MAX_TEXT).optional(),
   isRequired: z.boolean().optional(),
   isSecret: z.boolean().optional(),

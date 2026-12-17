@@ -59,8 +59,8 @@ export interface RunInnerArgs {
   /**
    * Issue #29 — the `--orig-hash` carried in the wrap marker (a SHA-256 over the
    * original command + args + declared-env KEY names, computed at `mcpm guard
-   * enable` time). Verified at spawn (warn-once on mismatch — see runInner). Absent
-   * for pre-#29 legacy wraps, in which case the check is skipped (not failed).
+   * enable` time). Verified at spawn and fails closed on mismatch. Absent for
+   * pre-#29 legacy wraps, in which case the check is skipped.
    */
   readonly origHash?: string;
   /**
@@ -201,10 +201,10 @@ export async function runInner(parsed: RunInnerArgs): Promise<number> {
   // (wrap.ts `unwrapEntry`) — never at spawn, so a client-config edit that rewrote
   // the wrapped argv launched unchecked. Recompute and compare here.
   //
-  // Phase 1 (this release): WARN on mismatch but DO NOT fail closed — promotion to
-  // a hard refusal is gated on dogfood evidence of zero benign mismatches. An
-  // ABSENT hash is a pre-#29 legacy wrap: skip silently (failing closed there
-  // would brick servers wrapped by an older mcpm the moment the user upgrades).
+  // A mismatch means the command, arguments, or reconstructed declared-env keys
+  // differ from the wrapper material recorded at enable time. Fail closed before
+  // any environment values are selected or a child is spawned. An ABSENT hash is
+  // a pre-#29 legacy wrap and retains its existing compatibility behavior.
   if (typeof parsed.origHash === "string" && parsed.origHash.length > 0) {
     const recomputed = hashOriginalEntry(parsed.command, parsed.args, parsed.declaredEnvKeys);
     if (recomputed !== parsed.origHash) {
@@ -212,8 +212,8 @@ export async function runInner(parsed: RunInnerArgs): Promise<number> {
       process.stderr.write(
         `[mcpm-guard] ORIG-HASH-MISMATCH ${safeName}: the wrapped command/args/declared-env ` +
           `no longer match the integrity hash embedded at \`mcpm guard enable\` time — the ` +
-          `client config entry may have been edited or tampered with. Starting anyway ` +
-          `(advisory). ${remediation}\n`,
+          `client config entry may have been edited or tampered with. Refusing to start. ` +
+          `${remediation}\n`,
       );
       // Persist to the audit log so the mismatch is reviewable (mirrors the H9
       // spawn-failure synthetic-finding precedent in relay.ts — RELAY category,
@@ -221,7 +221,7 @@ export async function runInner(parsed: RunInnerArgs): Promise<number> {
       persist({
         ts: new Date().toISOString(),
         direction: "parent->child",
-        action: "warn",
+        action: "block",
         findings: [
           {
             signature_id: "orig-hash-mismatch",
@@ -233,6 +233,8 @@ export async function runInner(parsed: RunInnerArgs): Promise<number> {
           },
         ],
       });
+      await eventsPersisted;
+      return 1;
     }
   }
 
@@ -261,7 +263,7 @@ export async function runInner(parsed: RunInnerArgs): Promise<number> {
         `~/.mcpm/guard-events.jsonl for unauthorized activity. Only for a reviewed, intentional ` +
         `change to valid pins.json, confirm the sidecar reset with \`mcpm guard reset-integrity --yes\`.\n`,
     );
-    await eventsPersisted; // an orig-hash-mismatch warn above may still be writing
+    await eventsPersisted; // preserve any earlier pre-relay event before exiting
     process.exit(1);
   }
 

@@ -118,6 +118,9 @@ published section (it happened to #170).
 
 ### Security
 
+- Reject non-portable registry environment variable names, encode new Guard
+  declared-environment allowlists as structured arrays and refuse child startup
+  when reconstructed wrapper material does not match its original-entry hash.
 - Refuse symlinked, non-regular, replaced or oversized working-directory
   `.env` inputs before `mcpm up` resolves and persists declared server values.
 - Prevent MCP `mcpm_list` from returning URL credentials, query/fragment data,

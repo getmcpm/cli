@@ -158,8 +158,10 @@ uses the script path that Node reports in `process.argv[1]`.
 | Absolute script path ending in `dist/index.js` | Node executable followed by the absolute script path and `guard run --inner` | Both the executable and the installed script at the recorded paths |
 | Other script paths, including a symlink named `mcpm` | `mcpm` followed by `guard run --inner` | The intended `mcpm` executable on the client's `PATH` |
 
-Both forms include `--server-name`, the optional `--declared-env` key list
+Both forms include `--server-name`, the optional `--declared-env-json` key array
 and `--orig-hash` before `--`. The original command and arguments follow it.
+A legacy `--declared-env` comma list remains readable when its reconstructed
+keys match the original-entry hash.
 A wrapped status describes the configuration. It cannot confirm that the
 client can start the relay. Check the saved command and paths after a Node
 version switch, cache cleanup or uninstall. The client's `PATH` can differ
@@ -173,10 +175,11 @@ succeed even if the snapshot is missing or stale. The separate
 If you need a reliable recovery point, save a trusted copy before the batch.
 
 At startup the relay checks `--orig-hash` when present. A mismatch produces a
-warning and an event but does not itself stop the launch. The configuration
-commands treat the mismatched wrapper as ambiguous. Stop the affected server,
-review the event and follow the [recovery steps](#recovering-an-ambiguous-wrapper).
-Repeating `guard enable` alone cannot repair the wrapper.
+blocking event and refuses the child launch before declared environment values
+are selected. The configuration commands also treat the mismatched wrapper as
+ambiguous. Stop the affected server, review the event and follow the
+[recovery steps](#recovering-an-ambiguous-wrapper). Repeating `guard enable`
+alone cannot repair the wrapper.
 
 Declared startup settings (`NODE_OPTIONS`, `NODE_PATH`, `NODE_EXTRA_CA_CERTS`,
 `NODE_ICU_DATA`, `NODE_V8_COVERAGE`, `NODE_COMPILE_CACHE`, `NODE_REDIRECT_WARNINGS`,

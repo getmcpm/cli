@@ -65,7 +65,7 @@ describe("declared child-only environment", () => {
     expect(wrapped.env?.[CHILD_ENV_FIELD]).toContain(toPlaceholder("synthetic", "OPTIONS"));
     expect(unwrapEntry(wrapped)).toEqual(original);
     expect(unwrapEntry({ ...wrapped, env: original.env })).toEqual(original);
-    expect(wrapped.args).toContain("FOO,LD_PRELOAD,NODE_OPTIONS");
+    expect(wrapped.args).toContain('["FOO","LD_PRELOAD","NODE_OPTIONS"]');
     expect(unwrapEntry({ ...wrapped, env: { FOO: "bar" } })).toBeNull();
     expect(unwrapEntry({ ...wrapped, env: undefined })).toBeNull();
   });

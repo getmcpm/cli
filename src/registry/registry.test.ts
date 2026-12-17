@@ -13,7 +13,7 @@
 import { readFileSync } from "node:fs";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { RegistryClient } from "./client.js";
-import { SearchResponseSchema, ServerSchema } from "./schemas.js";
+import { EnvVarSchema, SearchResponseSchema, ServerSchema } from "./schemas.js";
 import {
   RegistryError,
   NetworkError,
@@ -120,6 +120,19 @@ function mockFetch(body: unknown, status = 200) {
 function mockFetchReject(error: Error) {
   return vi.fn().mockRejectedValue(error);
 }
+
+describe("EnvVarSchema", () => {
+  it("accepts portable environment identifiers", () => {
+    expect(EnvVarSchema.safeParse({ name: "_API_KEY_2" }).success).toBe(true);
+  });
+
+  it.each(["FOO,GITHUB_TOKEN", "9TOKEN", "API-KEY", "API.KEY", ""])(
+    "rejects non-portable environment identifier %j",
+    (name) => {
+      expect(EnvVarSchema.safeParse({ name }).success).toBe(false);
+    },
+  );
+});
 
 // ---------------------------------------------------------------------------
 // RegistryClient — construction
