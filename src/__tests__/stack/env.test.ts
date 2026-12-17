@@ -1,4 +1,7 @@
 import { describe, it, expect } from "vitest";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { parseEnvString, parseEnvFile } from "../../stack/env.js";
 
 describe("parseEnvString", () => {
@@ -97,5 +100,55 @@ describe("parseEnvFile", () => {
     const result = await parseEnvFile("/nonexistent/.env");
     expect(result.vars).toEqual({});
     expect(result.warnings).toHaveLength(0);
+  });
+
+  it("reads an ordinary bounded regular file", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "mcpm-env-test-"));
+    const file = path.join(dir, ".env");
+    try {
+      await writeFile(file, "API_KEY=project-value\n", "utf-8");
+      await expect(parseEnvFile(file)).resolves.toEqual({
+        vars: { API_KEY: "project-value" },
+        warnings: [],
+      });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects a project .env symlink before reading its target", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "mcpm-env-test-"));
+    const project = path.join(dir, "project");
+    const outside = path.join(dir, "host.env");
+    try {
+      await mkdir(project);
+      await writeFile(outside, "API_KEY=host-secret\n", "utf-8");
+      await symlink(outside, path.join(project, ".env"));
+      await expect(parseEnvFile(path.join(project, ".env"))).rejects.toThrow(/symlink/i);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects non-regular .env entries", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "mcpm-env-test-"));
+    const file = path.join(dir, ".env");
+    try {
+      await mkdir(file);
+      await expect(parseEnvFile(file)).rejects.toThrow(/regular file/i);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects .env files over one MiB", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "mcpm-env-test-"));
+    const file = path.join(dir, ".env");
+    try {
+      await writeFile(file, Buffer.alloc(1024 * 1024 + 1, 0x41));
+      await expect(parseEnvFile(file)).rejects.toThrow(/byte limit/i);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -14,8 +14,7 @@
  * - Export prefix (export KEY=VALUE)
  */
 
-import { readFile } from "fs/promises";
-import { isEnoent } from "../utils/fs.js";
+import { readBoundedBytes, type FileState } from "../config/read-bounded-json.js";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -23,6 +22,9 @@ import { isEnoent } from "../utils/fs.js";
 
 /** Valid env var key: starts with letter or underscore, alphanumeric + underscore only. */
 const ENV_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/** Keep dotenv parsing and memory use bounded like other local configuration reads. */
+const MAX_ENV_FILE_BYTES = 1024 * 1024;
 
 /** Keys that would pollute Object.prototype if assigned as own properties. */
 const UNSAFE_KEYS = new Set(["__proto__", "constructor", "__defineGetter__", "__defineSetter__"]);
@@ -47,17 +49,21 @@ export interface EnvParseResult {
  * Malformed lines are skipped with warnings, never crash.
  */
 export async function parseEnvFile(filePath: string): Promise<EnvParseResult> {
-  let raw: string;
-  try {
-    raw = await readFile(filePath, "utf-8");
-  } catch (err) {
-    if (isEnoent(err)) {
-      return { vars: {}, warnings: [] };
-    }
-    throw err;
+  const snapshot = await readBoundedBytes(filePath, MAX_ENV_FILE_BYTES);
+  if (snapshot.state === "missing") {
+    return { vars: {}, warnings: [] };
+  }
+  if (snapshot.state !== "present" || snapshot.bytes === undefined) {
+    const reason: Partial<Record<FileState, string>> = {
+      "symlink-skipped": "the path contains a symlink",
+      "not-file": "the path is not a regular file",
+      "too-large": `the file exceeds the ${MAX_ENV_FILE_BYTES}-byte limit`,
+      unreadable: "a stable regular-file snapshot could not be established",
+    };
+    throw new Error(`Refusing to read .env input: ${reason[snapshot.state] ?? snapshot.state}`);
   }
 
-  return parseEnvString(raw);
+  return parseEnvString(snapshot.bytes.toString("utf-8"));
 }
 
 /**

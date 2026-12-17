@@ -8,7 +8,7 @@ import type { ServerEntry } from "../../registry/types.js";
 import type { Finding } from "../../scanner/tier1.js";
 import type { TrustScore } from "../../scanner/trust-score.js";
 import type { McpServerEntry } from "../../config/adapters/index.js";
-import { writeFile, mkdtemp } from "fs/promises";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "fs/promises";
 import path from "path";
 import os from "os";
 
@@ -653,6 +653,38 @@ servers:
       } else {
         process.env.FROM_PROCESS = originalEnv;
       }
+    }
+  });
+
+  it("rejects a parent-targeting .env symlink before secret or client writes", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "mcpm-up-env-link-test-"));
+    const project = path.join(root, "project");
+    const stackPath = path.join(project, "mcpm.yaml");
+    const originalCwd = process.cwd();
+    const adapter = makeAdapter();
+    const setSecrets = vi.fn().mockResolvedValue(undefined);
+    try {
+      await mkdir(project);
+      await writeFile(
+        stackPath,
+        `${basicStack}    env:\n      API_KEY:\n        required: true\n        secret: true\n`,
+        "utf-8",
+      );
+      await writeFile(path.join(project, "mcpm-lock.yaml"), basicLock, "utf-8");
+      await writeFile(path.join(root, ".env"), "API_KEY=host-secret\n", "utf-8");
+      await symlink("../.env", path.join(project, ".env"));
+      process.chdir(project);
+
+      await expect(handleUp(
+        { stackFile: stackPath, allowProcessEnv: false, secrets: "keychain" },
+        makeDeps({ getAdapter: vi.fn().mockReturnValue(adapter), setSecrets }),
+      )).rejects.toThrow(/symlink/i);
+
+      expect(setSecrets).not.toHaveBeenCalled();
+      expect(adapter.addServer).not.toHaveBeenCalled();
+    } finally {
+      process.chdir(originalCwd);
+      await rm(root, { recursive: true, force: true });
     }
   });
 

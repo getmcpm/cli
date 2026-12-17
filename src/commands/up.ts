@@ -61,6 +61,7 @@ import {
 } from "../stack/frozen-provenance.js";
 import type { PinsFile } from "../guard/pins.js";
 import { readPins as _readPins } from "../guard/pins.js";
+import { resolve } from "node:path";
 import {
   detectNameCollisions,
   buildInventoryFromPins,
@@ -370,7 +371,7 @@ export async function handleUp(
   const envFileVars =
     options.allowEnvFile === false
       ? ({ vars: {}, warnings: [] } as Awaited<ReturnType<typeof parseEnvFile>>)
-      : await parseEnvFile(".env");
+      : await parseEnvFile(resolve(process.cwd(), ".env"));
 
   // The same adapter projection runs in dry-run and before snapshots/secret writes.
   for (const [name, plan] of plans) {

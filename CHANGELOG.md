@@ -118,6 +118,8 @@ published section (it happened to #170).
 
 ### Security
 
+- Refuse symlinked, non-regular, replaced or oversized working-directory
+  `.env` inputs before `mcpm up` resolves and persists declared server values.
 - Prevent MCP `mcpm_list` from returning URL credentials, query/fragment data,
   command paths or argument values. Its inventory keeps server/client identity,
   a secret-safe endpoint or executable basename, transport and argument count.
