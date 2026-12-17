@@ -369,11 +369,12 @@ describe("runInner fail-safe loading", () => {
   });
 });
 
-// ─────────── PR1: orig-hash spawn-verify (warn-once, Phase 1) ───────────
+// ─────────── Orig-hash spawn verification ───────────
 
-describe("runInner orig-hash spawn-verify (warn-once, Phase 1)", () => {
+describe("runInner orig-hash spawn verification", () => {
   let exitSpy: ReturnType<typeof vi.spyOn>;
   let stderrSpy: ReturnType<typeof vi.spyOn>;
+  let startRelaySpy: ReturnType<typeof vi.fn> = vi.fn();
 
   beforeEach(() => {
     // resetModules BEFORE doMock so the mocks apply to the dynamically-imported
@@ -396,7 +397,8 @@ describe("runInner orig-hash spawn-verify (warn-once, Phase 1)", () => {
     });
     vi.doMock("../relay.js", async () => {
       const actual = await vi.importActual<typeof import("../relay.js")>("../relay.js");
-      return { ...actual, startRelay: () => ({ child: {} as never, exit: Promise.resolve(0) }) };
+      startRelaySpy = vi.fn(() => ({ child: {} as never, exit: Promise.resolve(0) }));
+      return { ...actual, startRelay: startRelaySpy };
     });
   });
 
@@ -422,24 +424,27 @@ describe("runInner orig-hash spawn-verify (warn-once, Phase 1)", () => {
     const { runInner } = await import("../run-inner.js");
     const code = await runInner({ ...base, origHash });
     expect(code).toBe(0);
+    expect(startRelaySpy).toHaveBeenCalledOnce();
     const stderr = stderrSpy.mock.calls.flat().join("");
     expect(stderr).not.toContain("ORIG-HASH-MISMATCH");
     expect(exitSpy).not.toHaveBeenCalled();
   });
 
-  test("mismatched orig-hash → warns but does NOT fail closed (Phase 1)", async () => {
+  test("mismatched orig-hash → fails closed before relay startup", async () => {
     const wrongHash = "a".repeat(64);
     const { runInner } = await import("../run-inner.js");
     const code = await runInner({ ...base, origHash: wrongHash });
-    expect(code).toBe(0); // warn-once Phase 1: still starts the relay
+    expect(code).toBe(1);
+    expect(startRelaySpy).not.toHaveBeenCalled();
     const stderr = stderrSpy.mock.calls.flat().join("");
     expect(stderr).toContain("[mcpm-guard] ORIG-HASH-MISMATCH");
+    expect(stderr).toContain("Refusing to start");
     expect(stderr).toContain("trusted client-config backup");
     expect(stderr).toContain("--client <id> --server <name>");
     expect(stderr).toContain("--confine");
     expect(stderr).not.toContain("re-pin");
     expect(stderr).toContain("victim");
-    expect(exitSpy).not.toHaveBeenCalled(); // NOT fail-closed in Phase 1
+    expect(exitSpy).not.toHaveBeenCalled();
   });
 
   test("absent orig-hash (pre-#29 legacy wrap) → skipped silently, relay starts", async () => {
@@ -1619,8 +1624,6 @@ describe("runInner — pre-relay refusals wait for their event append (backlog #
   let mockProfile: ConfineProfile | null;
   let mockBackendAvailable: boolean;
   let mockWrapNull: boolean;
-  let mockPinsError: Error | null;
-  let mockSecretError: Error | null;
 
   const P: ConfineProfile = {
     tier: "standard",
@@ -1638,8 +1641,6 @@ describe("runInner — pre-relay refusals wait for their event append (backlog #
     mockProfile = null;
     mockBackendAvailable = true;
     mockWrapNull = false;
-    mockPinsError = null;
-    mockSecretError = null;
     const appendGate = new Promise<void>((resolve) => {
       releaseAppend = resolve;
     });
@@ -1664,21 +1665,7 @@ describe("runInner — pre-relay refusals wait for their event append (backlog #
       const actual = await vi.importActual<typeof import("../pins.js")>("../pins.js");
       return {
         ...actual,
-        readPins: async (): Promise<PinsFile> => {
-          if (mockPinsError !== null) throw mockPinsError;
-          return actual.emptyPinsFile();
-        },
-      };
-    });
-    vi.doMock("../../store/keychain.js", async () => {
-      const actual =
-        await vi.importActual<typeof import("../../store/keychain.js")>("../../store/keychain.js");
-      return {
-        ...actual,
-        resolveEnvPlaceholders: async (env: NodeJS.ProcessEnv) => {
-          if (mockSecretError !== null) throw mockSecretError;
-          return actual.resolveEnvPlaceholders(env);
-        },
+        readPins: async (): Promise<PinsFile> => actual.emptyPinsFile(),
       };
     });
     vi.doMock("../policy.js", async () => {
@@ -1712,7 +1699,6 @@ describe("runInner — pre-relay refusals wait for their event append (backlog #
     vi.resetModules();
     vi.doUnmock("../event-log.js");
     vi.doUnmock("../pins.js");
-    vi.doUnmock("../../store/keychain.js");
     vi.doUnmock("../policy.js");
     vi.doUnmock("../relay.js");
     vi.doUnmock("../confine/store.js");
@@ -1797,11 +1783,9 @@ describe("runInner — pre-relay refusals wait for their event append (backlog #
     expect(exitSpy).toHaveBeenCalledWith(1);
   });
 
-  // Non-exit site (backlog #107 also covers this): the orig-hash-mismatch warn
-  // does not process.exit, but its append must still be durable before runInner
-  // itself resolves — otherwise `mcpm guard run`'s immediate process.exit(code)
-  // can still outrun it.
-  test("non-exit site (orig-hash-mismatch): runInner does not resolve before the append settles", async () => {
+  // The orig-hash refusal returns a nonzero code rather than calling
+  // process.exit, but its append must still be durable before runInner resolves.
+  test("orig-hash refusal waits for its event append", async () => {
     const wrongHash = "a".repeat(64);
     const { runInner } = await import("../run-inner.js");
     let resolved = false;
@@ -1814,9 +1798,10 @@ describe("runInner — pre-relay refusals wait for their event append (backlog #
     expect(resolved).toBe(false);
     expect(appendCalls).toHaveLength(1);
     expect(appendCalls[0]!.event.findings[0]!.signature_id).toBe("orig-hash-mismatch");
+    expect(appendCalls[0]!.event.action).toBe("block");
 
     releaseAppend();
-    expect(await done).toBe(0);
+    expect(await done).toBe(1);
     expect(resolved).toBe(true);
   });
 
@@ -1859,43 +1844,4 @@ describe("runInner — pre-relay refusals wait for their event append (backlog #
     expect(await done).toBe(0);
   });
 
-  // The two other early exits in runInner. Neither logs an event of its own, but
-  // an orig-hash-mismatch warn queued just before either one was still in flight
-  // (measured on the built binary: lost 3/60 runs ahead of PINS-READ-ERROR).
-  test("PINS-READ-ERROR exit(1) waits for an earlier orig-hash-mismatch append", async () => {
-    mockPinsError = new Error("pins.json is not valid JSON");
-    const { runInner } = await import("../run-inner.js");
-    let settled = false;
-    const done = runInner(argsFor({ origHash: "a".repeat(64) }))
-      .catch((e: unknown) => e)
-      .finally(() => {
-        settled = true;
-      });
-
-    await new Promise((r) => setTimeout(r, 20));
-    expect(settled).toBe(false);
-    expect(exitSpy).not.toHaveBeenCalled();
-    expect(appendCalls.map((c) => c.event.findings[0]!.signature_id)).toEqual(["orig-hash-mismatch"]);
-
-    releaseAppend();
-    await done;
-    expect(exitSpy).toHaveBeenCalledWith(1);
-  });
-
-  test("SECRET-MISSING return 1 waits for an earlier orig-hash-mismatch append", async () => {
-    mockSecretError = new Error('Secret "victim/KEY" not found.');
-    const { runInner } = await import("../run-inner.js");
-    let resolved = false;
-    const done = runInner(argsFor({ origHash: "a".repeat(64) })).then((code) => {
-      resolved = true;
-      return code;
-    });
-
-    await new Promise((r) => setTimeout(r, 20));
-    expect(resolved).toBe(false);
-    expect(appendCalls.map((c) => c.event.findings[0]!.signature_id)).toEqual(["orig-hash-mismatch"]);
-
-    releaseAppend();
-    expect(await done).toBe(1);
-  });
 });

@@ -394,7 +394,8 @@ export function registerGuardCommand(program: Command, disconnect?: AbortSignal)
     .description("Internal: relay entry point invoked by wrapped configs (semver-exempt)")
     .option("--inner", "required marker; this command is not for direct user use")
     .option("--server-name <name>", "server name (set by enable)")
-    .option("--declared-env <csv>", "comma-separated declared env key names (set by enable)")
+    .option("--declared-env-json <json>", "JSON array of declared env key names (set by enable)")
+    .option("--declared-env <csv>", "legacy comma-separated declared env key names")
     .option("--orig-hash <hex>", "integrity hash of the original entry (set by enable)")
     .option("--confine-profile-hash <hex>", "F1: content hash of the confine profile (set by enable)")
     .option("--confine-required", "F1: fail closed if this server cannot be confined (set by enable)")
@@ -405,6 +406,7 @@ export function registerGuardCommand(program: Command, disconnect?: AbortSignal)
         opts: {
           inner?: boolean;
           serverName?: string;
+          declaredEnvJson?: string;
           declaredEnv?: string;
           origHash?: string;
           confineProfileHash?: string;
@@ -433,10 +435,31 @@ export function registerGuardCommand(program: Command, disconnect?: AbortSignal)
         // Issue #20: declared env key names are embedded in the wrap marker by
         // `enable`; run-inner uses them to forward ONLY a safe baseline + the
         // server's declared vars to the wrapped child (not the relay's full env).
-        const declaredEnvKeys =
-          typeof opts.declaredEnv === "string" && opts.declaredEnv.length > 0
-            ? opts.declaredEnv.split(",")
-            : [];
+        // New wrappers use JSON so a key containing a comma remains one key.
+        // Legacy CSV is accepted separately and remains bound by --orig-hash.
+        if (opts.declaredEnvJson !== undefined && opts.declaredEnv !== undefined) {
+          process.stderr.write(
+            "mcpm guard run --inner: conflicting declared environment markers.\n",
+          );
+          process.exit(1);
+        }
+        let declaredEnvKeys: string[];
+        if (opts.declaredEnvJson !== undefined) {
+          const { parseDeclaredEnvJson } = await import("../guard/wrap.js");
+          const parsed = parseDeclaredEnvJson(opts.declaredEnvJson);
+          if (parsed === null) {
+            process.stderr.write(
+              "mcpm guard run --inner: malformed --declared-env-json marker.\n",
+            );
+            process.exit(1);
+          }
+          declaredEnvKeys = parsed;
+        } else {
+          declaredEnvKeys =
+            typeof opts.declaredEnv === "string" && opts.declaredEnv.length > 0
+              ? opts.declaredEnv.split(",")
+              : [];
+        }
         const { runInner } = await import("../guard/run-inner.js");
         const code = await runInner({
           disconnect,

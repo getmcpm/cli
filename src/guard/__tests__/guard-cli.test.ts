@@ -122,6 +122,50 @@ describe("mcpm guard run --inner argv parsing through Commander", () => {
     });
   });
 
+  test("parses structured declared env without expanding commas", async () => {
+    await runArgv([
+      "guard", "run", "--inner",
+      "--server-name", "fs-mcp",
+      "--declared-env-json", '["FOO,GITHUB_TOKEN","BAR"]',
+      "--orig-hash", "deadbeef",
+      "--",
+      "npx", "-y", "server",
+    ]);
+    expect(runInnerCalls).toHaveLength(1);
+    expect(runInnerCalls[0]?.declaredEnvKeys).toEqual(["FOO,GITHUB_TOKEN", "BAR"]);
+  });
+
+  test("refuses malformed structured declared env", async () => {
+    await runArgv([
+      "guard", "run", "--inner",
+      "--server-name", "fs-mcp",
+      "--declared-env-json", '["FOO",7]',
+      "--orig-hash", "deadbeef",
+      "--",
+      "npx", "-y", "server",
+    ]);
+    expect(runInnerCalls).toHaveLength(0);
+    expect(exitSpy).toHaveBeenCalledWith(1);
+    expect(stderrSpy.mock.calls.flat().join("")).toContain("malformed --declared-env-json");
+  });
+
+  test("refuses conflicting declared env encodings", async () => {
+    await runArgv([
+      "guard", "run", "--inner",
+      "--server-name", "fs-mcp",
+      "--declared-env", "FOO,BAR",
+      "--declared-env-json", '["FOO","BAR"]',
+      "--orig-hash", "deadbeef",
+      "--",
+      "npx", "-y", "server",
+    ]);
+    expect(runInnerCalls).toHaveLength(0);
+    expect(exitSpy).toHaveBeenCalledWith(1);
+    expect(stderrSpy.mock.calls.flat().join("")).toContain(
+      "conflicting declared environment markers",
+    );
+  });
+
   test("refuses run --inner without the --inner marker (security F6)", async () => {
     await runArgv([
       "guard", "run",

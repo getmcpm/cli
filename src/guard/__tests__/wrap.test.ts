@@ -17,6 +17,7 @@ import {
   defaultWrapContext,
   WRAP_ORIG_HASH_FLAG,
   WRAP_DECLARED_ENV_FLAG,
+  WRAP_DECLARED_ENV_JSON_FLAG,
   WRAP_CONFINE_HASH_FLAG,
   WRAP_CONFINE_REQUIRED_FLAG,
   WRAP_ARG_SEPARATOR,
@@ -43,7 +44,7 @@ describe("wrapEntry", () => {
       ctx.scriptPath!,
       "guard", "run", "--inner",
       "--server-name", "fs-mcp",
-      "--declared-env", "FOO",
+      "--declared-env-json", '["FOO"]',
       "--orig-hash", hashOriginalEntry("npx", ["-y", "@modelcontextprotocol/server-filesystem", "/data"], ["FOO"]),
       "--",
       "npx", "-y", "@modelcontextprotocol/server-filesystem", "/data",
@@ -63,9 +64,10 @@ describe("wrapEntry", () => {
     ]);
   });
 
-  test("omits --declared-env when the original entry has no env (issue #20)", () => {
+  test("omits declared-env markers when the original entry has no env (issue #20)", () => {
     const wrapped = wrapEntry("bare", { command: "my-server" }, ctx);
     expect(wrapped.args).not.toContain(WRAP_DECLARED_ENV_FLAG);
+    expect(wrapped.args).not.toContain(WRAP_DECLARED_ENV_JSON_FLAG);
   });
 
   test("embeds sorted declared env key names (issue #20)", () => {
@@ -74,9 +76,23 @@ describe("wrapEntry", () => {
       { command: "x", env: { ZED: "1", ALPHA: "2", MID: "3" } },
       ctx,
     );
-    const idx = wrapped.args!.indexOf(WRAP_DECLARED_ENV_FLAG);
+    const idx = wrapped.args!.indexOf(WRAP_DECLARED_ENV_JSON_FLAG);
     expect(idx).toBeGreaterThan(-1);
-    expect(wrapped.args![idx + 1]).toBe("ALPHA,MID,ZED");
+    expect(wrapped.args![idx + 1]).toBe('["ALPHA","MID","ZED"]');
+  });
+
+  test("encodes delimiter-like env names as exact JSON array members", () => {
+    const original = {
+      command: "x",
+      env: { "FOO,GITHUB_TOKEN": "scoped", 'QUOTE"KEY': "quoted" },
+    };
+    const wrapped = wrapEntry("structured", original, ctx);
+    const idx = wrapped.args!.indexOf(WRAP_DECLARED_ENV_JSON_FLAG);
+    expect(JSON.parse(wrapped.args![idx + 1]!)).toEqual([
+      "FOO,GITHUB_TOKEN",
+      'QUOTE"KEY',
+    ]);
+    expect(unwrapEntry(wrapped)).toEqual(original);
   });
 
   test("embeds an --orig-hash integrity marker (issue #29)", () => {
@@ -166,6 +182,36 @@ describe("isWrapped + unwrapEntry round-trip", () => {
 });
 
 describe("unwrapEntry integrity verification (issue #29)", () => {
+  test("accepts a legitimate legacy multi-key declared-env marker", () => {
+    const original = { command: "node", args: ["server.js"], env: { FOO: "1", BAR: "2" } };
+    const wrapped = wrapEntry("legacy", original, { mcpmBinary: "mcpm" });
+    const markerIdx = wrapped.args!.indexOf(WRAP_DECLARED_ENV_JSON_FLAG);
+    const legacy = {
+      ...wrapped,
+      args: [
+        ...wrapped.args!.slice(0, markerIdx),
+        WRAP_DECLARED_ENV_FLAG,
+        "BAR,FOO",
+        ...wrapped.args!.slice(markerIdx + 2),
+      ],
+    };
+    expect(unwrapEntry(legacy)).toEqual(original);
+  });
+
+  test("refuses a legacy comma expansion that differs from the hashed key", () => {
+    const args = [
+      "guard", "run", "--inner",
+      "--server-name", "victim",
+      WRAP_DECLARED_ENV_FLAG, "FOO,GITHUB_TOKEN",
+      WRAP_ORIG_HASH_FLAG,
+      hashOriginalEntry("node", ["server.js"], ["FOO,GITHUB_TOKEN"]),
+      "--", "node", "server.js",
+    ];
+    const tampered = { command: "mcpm", args, env: { "FOO,GITHUB_TOKEN": "scoped" } };
+    expect(classifyWrap(tampered)).toBe("ambiguous");
+    expect(unwrapEntry(tampered)).toBeNull();
+  });
+
   test("refuses to unwrap when the wrapped command is tampered", () => {
     const wrapped = wrapEntry(
       "victim",
