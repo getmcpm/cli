@@ -18,7 +18,7 @@ import type { Finding } from "../scanner/tier1.js";
 import type { TrustScore, TrustScoreInput } from "../scanner/trust-score.js";
 import { maxAchievableBeforeHealthCheck, nativeTrustScore } from "../scanner/trust-score.js";
 import { extractRegistryMeta } from "../utils/format-trust.js";
-import { formatMcpEntryCommand } from "../utils/format-entry.js";
+import { projectMcpEntryForInventory, type McpEntryInventoryProjection } from "../utils/format-entry.js";
 import { resolveInstallEntry } from "../commands/install.js";
 import { assertPublication } from "../registry/package-coordinate.js";
 import { buildDoctorModel, makeCheckConfigExists, execCheckDefault, type DoctorModel } from "../commands/doctor.js";
@@ -400,7 +400,7 @@ export async function handleList(
   deps: ServerDeps
 ): Promise<object> {
   const clients = await resolveClients(args.client, deps);
-  const servers: Array<{ name: string; client: string; command: string }> = [];
+  const servers: Array<{ name: string; client: string } & McpEntryInventoryProjection> = [];
   // #23 follow-up (adversarial review): the default onSkip writes to stderr,
   // which is invisible to the calling agent on this stdio MCP surface — there
   // is no other channel. Surface it in the result instead.
@@ -414,8 +414,8 @@ export async function handleList(
     });
 
     for (const [name, entry] of Object.entries(installed)) {
-      const command = formatMcpEntryCommand(entry, "unknown");
-      servers.push({ name, client: clientId, command });
+      const projection = projectMcpEntryForInventory(entry);
+      servers.push({ name, client: clientId, ...projection });
     }
   }
 

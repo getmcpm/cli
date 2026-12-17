@@ -118,6 +118,9 @@ published section (it happened to #170).
 
 ### Security
 
+- Prevent MCP `mcpm_list` from returning URL credentials, query/fragment data,
+  command paths or argument values. Its inventory keeps server/client identity,
+  a secret-safe endpoint or executable basename, transport and argument count.
 - Harden `mcpm up`, `mcpm lock`, `mcpm guard enable`/`disable`, and MCP `mcpm_up` with verified regular-file reads for snapshots and MCP lockfiles, and private staging files for atomic writes. `mcpm up` publishes its first complete `.bak` snapshot without replacing an existing backup and stops before client writes when snapshot I/O fails. Guard recovery snapshots preserve the original bytes. MCP `mcpm_up` binds stack and lockfile access to a verified directory and uses the same parsed stack for auto-lock. MCP `mcpm_up` refuses symlinked workspace path components and reports an error on Windows, where this directory binding is unavailable.
 
 ### Fixed

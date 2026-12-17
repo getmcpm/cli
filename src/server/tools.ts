@@ -55,7 +55,7 @@ export const TOOL_DEFINITIONS = [
   },
   {
     name: "mcpm_list",
-    description: "List all installed MCP servers across detected AI clients.",
+    description: "List installed MCP servers across detected AI clients with secret-safe connection metadata.",
     inputSchema: {
       type: "object" as const,
       properties: {
