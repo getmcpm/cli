@@ -8,7 +8,7 @@ import type { ServerEntry } from "../../registry/types.js";
 import type { Finding } from "../../scanner/tier1.js";
 import type { TrustScore } from "../../scanner/trust-score.js";
 import type { McpServerEntry } from "../../config/adapters/index.js";
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "fs/promises";
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "fs/promises";
 import path from "path";
 import os from "os";
 
@@ -86,7 +86,7 @@ async function writeStackAndLock(
   stackYaml: string,
   lockYaml: string
 ): Promise<string> {
-  const dir = await mkdtemp(path.join(os.tmpdir(), "mcpm-up-test-"));
+  const dir = await mkdtemp(path.join(await realpath(os.tmpdir()), "mcpm-up-test-"));
   await writeFile(path.join(dir, "mcpm.yaml"), stackYaml, "utf-8");
   await writeFile(path.join(dir, "mcpm-lock.yaml"), lockYaml, "utf-8");
   return path.join(dir, "mcpm.yaml");
@@ -628,17 +628,22 @@ servers:
     env:
       FROM_PROCESS:
         required: true
+      FROM_FILE:
+        required: true
       FROM_DEFAULT:
         required: true
         default: "default_val"
 `;
     const stackPath = await writeStackAndLock(stackWithEnv, basicLock);
-
-    // Set a process.env var for the test
-    const originalEnv = process.env.FROM_PROCESS;
-    process.env.FROM_PROCESS = "process_val";
+    const project = path.dirname(stackPath);
+    const originalCwd = process.cwd();
 
     try {
+      vi.stubEnv("FROM_PROCESS", "process_val");
+      vi.stubEnv("FROM_FILE", undefined);
+      vi.stubEnv("FROM_DEFAULT", undefined);
+      await writeFile(path.join(project, ".env"), "FROM_PROCESS=shadowed\nFROM_FILE=file_val\n");
+      process.chdir(project);
       const deps = makeDeps();
       await handleUp({ stackFile: stackPath }, deps);
 
@@ -646,18 +651,17 @@ servers:
       const addCall = adapter.addServer.mock.calls[0];
       const entry = addCall[2] as McpServerEntry;
       expect(entry.env?.FROM_PROCESS).toBe("process_val");
+      expect(entry.env?.FROM_FILE).toBe("file_val");
       expect(entry.env?.FROM_DEFAULT).toBe("default_val");
     } finally {
-      if (originalEnv === undefined) {
-        delete process.env.FROM_PROCESS;
-      } else {
-        process.env.FROM_PROCESS = originalEnv;
-      }
+      vi.unstubAllEnvs();
+      process.chdir(originalCwd);
+      await rm(project, { recursive: true, force: true });
     }
   });
 
   it("rejects a parent-targeting .env symlink before secret or client writes", async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), "mcpm-up-env-link-test-"));
+    const root = await mkdtemp(path.join(await realpath(os.tmpdir()), "mcpm-up-env-link-test-"));
     const project = path.join(root, "project");
     const stackPath = path.join(project, "mcpm.yaml");
     const originalCwd = process.cwd();

@@ -237,7 +237,10 @@ describe("handleUpdate — preserves launch protections and client settings (#11
     expect(deps.addInstalledServer).not.toHaveBeenCalled();
   });
 
-  it("refuses to send remote credentials to a registry-selected origin", async () => {
+  it.each([
+    "https://new.example/mcp",
+    "https://old.example:8443/mcp",
+  ])("refuses to send remote credentials to a registry-selected origin %s", async (url) => {
     const name = "io.github.test/server-a";
     const adapter = makeAdapter("cursor");
     (adapter.read as ReturnType<typeof vi.fn>).mockResolvedValue({ [name]: {
@@ -245,7 +248,7 @@ describe("handleUpdate — preserves launch protections and client settings (#11
     } });
     const getServer = vi.fn(async (_name: string, version?: string) => {
       const entry = makeServerEntry(name, version ?? "2.0.0");
-      entry.server.remotes = [{ type: "streamable-http", url: version ? "https://old.example/mcp" : "https://new.example/mcp", headers: [{ name: "Authorization" }] }];
+      entry.server.remotes = [{ type: "streamable-http", url: version ? "https://old.example/mcp" : url, headers: [{ name: "Authorization" }] }];
       return entry;
     });
     const deps = makeDeps({ getServer, getAdapter: () => adapter,
@@ -253,6 +256,7 @@ describe("handleUpdate — preserves launch protections and client settings (#11
     });
     await handleUpdate({ yes: true, json: true }, deps);
     expect(adapter.addServer).not.toHaveBeenCalled();
+    expect(adapter.removeServer).not.toHaveBeenCalled();
     expect(deps.removeInstalledServer).not.toHaveBeenCalled();
     expect(deps.addInstalledServer).not.toHaveBeenCalled();
     expect(JSON.parse((deps.output as ReturnType<typeof vi.fn>).mock.calls[0][0])[0]).toMatchObject({
@@ -293,6 +297,7 @@ describe("handleUpdate — preserves launch protections and client settings (#11
     const deps = makeDeps({ getServer, getAdapter: () => adapter });
     await handleUpdate({ yes: true, json: true }, deps);
     expect(adapter.addServer).not.toHaveBeenCalled();
+    expect(adapter.removeServer).not.toHaveBeenCalled();
     expect(deps.removeInstalledServer).not.toHaveBeenCalled();
     expect(deps.addInstalledServer).not.toHaveBeenCalled();
     expect(JSON.parse((deps.output as ReturnType<typeof vi.fn>).mock.calls[0][0])[0]).toMatchObject({

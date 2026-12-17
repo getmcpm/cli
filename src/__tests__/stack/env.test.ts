@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { parseEnvString, parseEnvFile } from "../../stack/env.js";
@@ -103,7 +103,7 @@ describe("parseEnvFile", () => {
   });
 
   it("reads an ordinary bounded regular file", async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), "mcpm-env-test-"));
+    const dir = await mkdtemp(path.join(await realpath(os.tmpdir()), "mcpm-env-test-"));
     const file = path.join(dir, ".env");
     try {
       await writeFile(file, "API_KEY=project-value\n", "utf-8");
@@ -117,7 +117,7 @@ describe("parseEnvFile", () => {
   });
 
   it("rejects a project .env symlink before reading its target", async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), "mcpm-env-test-"));
+    const dir = await mkdtemp(path.join(await realpath(os.tmpdir()), "mcpm-env-test-"));
     const project = path.join(dir, "project");
     const outside = path.join(dir, "host.env");
     try {
@@ -131,7 +131,7 @@ describe("parseEnvFile", () => {
   });
 
   it("rejects non-regular .env entries", async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), "mcpm-env-test-"));
+    const dir = await mkdtemp(path.join(await realpath(os.tmpdir()), "mcpm-env-test-"));
     const file = path.join(dir, ".env");
     try {
       await mkdir(file);
@@ -142,7 +142,7 @@ describe("parseEnvFile", () => {
   });
 
   it("rejects .env files over one MiB", async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), "mcpm-env-test-"));
+    const dir = await mkdtemp(path.join(await realpath(os.tmpdir()), "mcpm-env-test-"));
     const file = path.join(dir, ".env");
     try {
       await writeFile(file, Buffer.alloc(1024 * 1024 + 1, 0x41));

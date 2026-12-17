@@ -376,7 +376,13 @@ describe("runInner orig-hash spawn verification", () => {
   let stderrSpy: ReturnType<typeof vi.spyOn>;
   let startRelaySpy: ReturnType<typeof vi.fn> = vi.fn();
 
+  const buildSafeEnv = vi.fn(() => ({}));
+  const resolveEnvPlaceholders = vi.fn(async (env: Record<string, string>) => env);
+
   beforeEach(() => {
+    buildSafeEnv.mockClear();
+    resolveEnvPlaceholders.mockClear();
+    vi.stubEnv("API_KEY", "synthetic-value");
     // resetModules BEFORE doMock so the mocks apply to the dynamically-imported
     // run-inner graph (matches the fail-safe tests above); otherwise the REAL
     // startRelay spawns `node server.js` and the exit code leaks into the assert.
@@ -395,10 +401,11 @@ describe("runInner orig-hash spawn verification", () => {
       const actual = await vi.importActual<typeof import("../policy.js")>("../policy.js");
       return { ...actual, readPolicy: async () => ({}) };
     });
+    vi.doMock("../../store/keychain.js", () => ({ resolveEnvPlaceholders }));
     vi.doMock("../relay.js", async () => {
       const actual = await vi.importActual<typeof import("../relay.js")>("../relay.js");
       startRelaySpy = vi.fn(() => ({ child: {} as never, exit: Promise.resolve(0) }));
-      return { ...actual, startRelay: startRelaySpy };
+      return { ...actual, buildSafeEnv, startRelay: startRelaySpy };
     });
   });
 
@@ -409,6 +416,8 @@ describe("runInner orig-hash spawn verification", () => {
     vi.doUnmock("../pins.js");
     vi.doUnmock("../policy.js");
     vi.doUnmock("../relay.js");
+    vi.doUnmock("../../store/keychain.js");
+    vi.unstubAllEnvs();
   });
 
   const base = {
@@ -424,17 +433,22 @@ describe("runInner orig-hash spawn verification", () => {
     const { runInner } = await import("../run-inner.js");
     const code = await runInner({ ...base, origHash });
     expect(code).toBe(0);
+    expect(buildSafeEnv).toHaveBeenCalledOnce();
+    expect(resolveEnvPlaceholders).toHaveBeenCalledWith({ API_KEY: "synthetic-value" });
     expect(startRelaySpy).toHaveBeenCalledOnce();
     const stderr = stderrSpy.mock.calls.flat().join("");
     expect(stderr).not.toContain("ORIG-HASH-MISMATCH");
     expect(exitSpy).not.toHaveBeenCalled();
   });
 
-  test("mismatched orig-hash → fails closed before relay startup", async () => {
-    const wrongHash = "a".repeat(64);
+  test("mismatched orig-hash from changed declared keys fails closed before relay startup", async () => {
+    const { hashOriginalEntry } = await import("../wrap.js");
+    const wrongHash = hashOriginalEntry(base.command, base.args, ["OTHER_KEY"]);
     const { runInner } = await import("../run-inner.js");
     const code = await runInner({ ...base, origHash: wrongHash });
     expect(code).toBe(1);
+    expect(buildSafeEnv).not.toHaveBeenCalled();
+    expect(resolveEnvPlaceholders).not.toHaveBeenCalled();
     expect(startRelaySpy).not.toHaveBeenCalled();
     const stderr = stderrSpy.mock.calls.flat().join("");
     expect(stderr).toContain("[mcpm-guard] ORIG-HASH-MISMATCH");

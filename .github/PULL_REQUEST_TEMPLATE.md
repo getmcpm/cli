@@ -5,6 +5,9 @@
 ## How to test
 
 <!-- Steps to verify the change works -->
+<!-- If changing inventory, project file reads, Guard launch/env or credential
+destinations, cite the allowed and refused cases, side effects checked and
+compatibility limits. Omit secrets and private configuration. -->
 
 - [ ] `pnpm test` passes
 - [ ] `pnpm typecheck` passes

@@ -26,6 +26,10 @@ does not grant merge, tag, publication, deployment or unrelated changes.
 
 ## Select checks for the surface
 
+For changes to public inventory, project file reads, Guard launch or declared
+environment handling, or credential destinations, use the affected
+[security invariants and test anchors](references/security-invariants.md).
+
 | Changed surface | Appropriate verification |
 | --- | --- |
 | Docs/instructions/skills only | Check current commands/claims, links/import targets, skill frontmatter and distribution boundaries. For loading claims, use an isolated read-only host smoke and name its limits. |
