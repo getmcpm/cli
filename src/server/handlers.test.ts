@@ -424,6 +424,7 @@ describe("handleList", () => {
         local: {
           command: "C:\\Users\\alice\\bin\\npx.cmd",
           args: ["-y", "--token=argv-token", "@example/server"],
+          env: { SECRET_ENV: "env-token" },
         },
       }),
       addServer: vi.fn(),
@@ -432,17 +433,10 @@ describe("handleList", () => {
     const deps = makeDeps({ getAdapter: vi.fn().mockReturnValue(adapter) });
 
     const result = await handleList({}, deps);
-    const r = result as {
-      servers: Array<{ name: string; client: string; command: string; transport: string; argumentCount: number }>;
-    };
-    expect(r.servers[0]).toEqual({
-      name: "local",
-      client: "cursor",
-      command: "npx.cmd",
-      transport: "stdio",
-      argumentCount: 3,
+    expect(result).toEqual({
+      servers: [{ name: "local", client: "cursor", command: "npx.cmd", transport: "stdio", argumentCount: 3 }],
     });
-    expect(JSON.stringify(result)).not.toMatch(/Users|alice|argv-token|@example\/server/);
+    expect(JSON.stringify(result)).not.toMatch(/Users|alice|argv-token|@example\/server|SECRET_ENV|env-token/);
   });
 
   it.each([

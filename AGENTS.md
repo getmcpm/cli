@@ -56,6 +56,9 @@ runtime protection are the product. Keep changes small, deterministic and scoped
 
 ## Evidence and verification
 
+- When changing public inventory, project file reads, Guard launch or declared
+  environment handling, or credential destinations, follow the relevant
+  [security invariants](.agents/skills/mcpm-development/references/security-invariants.md).
 - Read [docs/CONTRACTS.md](docs/CONTRACTS.md) before changing CLI exit codes,
   config/lock formats or MCP/JSON results. Preserve schema/version semantics;
   unavailable, skipped, unknown and `not_run` never mean passed.
