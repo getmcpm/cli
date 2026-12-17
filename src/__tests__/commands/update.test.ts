@@ -237,7 +237,7 @@ describe("handleUpdate — preserves launch protections and client settings (#11
     expect(deps.addInstalledServer).not.toHaveBeenCalled();
   });
 
-  it("keeps remote credentials and native settings while replacing the registry URL", async () => {
+  it("refuses to send remote credentials to a registry-selected origin", async () => {
     const name = "io.github.test/server-a";
     const adapter = makeAdapter("cursor");
     (adapter.read as ReturnType<typeof vi.fn>).mockResolvedValue({ [name]: {
@@ -248,12 +248,56 @@ describe("handleUpdate — preserves launch protections and client settings (#11
       entry.server.remotes = [{ type: "streamable-http", url: version ? "https://old.example/mcp" : "https://new.example/mcp", headers: [{ name: "Authorization" }] }];
       return entry;
     });
+    const deps = makeDeps({ getServer, getAdapter: () => adapter,
+      getInstalledServers: vi.fn().mockResolvedValue([makeInstalledServer({ clients: ["cursor"] })]),
+    });
+    await handleUpdate({ yes: true, json: true }, deps);
+    expect(adapter.addServer).not.toHaveBeenCalled();
+    expect(deps.removeInstalledServer).not.toHaveBeenCalled();
+    expect(deps.addInstalledServer).not.toHaveBeenCalled();
+    expect(JSON.parse((deps.output as ReturnType<typeof vi.fn>).mock.calls[0][0])[0]).toMatchObject({
+      updated: false, clientErrors: [expect.stringMatching(/launch identity changed/)],
+    });
+  });
+
+  it("keeps remote credentials and native settings for a same-origin path change", async () => {
+    const name = "io.github.test/server-a";
+    const adapter = makeAdapter("cursor");
+    (adapter.read as ReturnType<typeof vi.fn>).mockResolvedValue({ [name]: {
+      url: "https://same.example/old", headers: { Authorization: "Bearer user-token" }, disabled: true, timeout: 1234, type: "http",
+    } });
+    const getServer = vi.fn(async (_name: string, version?: string) => {
+      const entry = makeServerEntry(name, version ?? "2.0.0");
+      entry.server.remotes = [{ type: "streamable-http", url: version ? "https://same.example/old" : "https://same.example/new", headers: [{ name: "Authorization" }] }];
+      return entry;
+    });
     await handleUpdate({ yes: true }, makeDeps({ getServer, getAdapter: () => adapter,
       getInstalledServers: vi.fn().mockResolvedValue([makeInstalledServer({ clients: ["cursor"] })]),
     }));
     expect(adapter.addServer).toHaveBeenCalledWith(expect.any(String), name, {
-      url: "https://new.example/mcp", headers: { Authorization: "Bearer user-token" }, disabled: true, timeout: 1234, type: "http",
+      url: "https://same.example/new", headers: { Authorization: "Bearer user-token" }, disabled: true, timeout: 1234, type: "http",
     }, { force: true });
+  });
+
+  it("refuses to send environment credentials to a registry-selected package", async () => {
+    const name = "io.github.test/server-a";
+    const adapter = makeAdapter("claude-desktop");
+    (adapter.read as ReturnType<typeof vi.fn>).mockResolvedValue({ [name]: {
+      command: "npx", args: ["-y", "@test/server@1.0.0"], env: { TOKEN: "keep" },
+    } });
+    const getServer = vi.fn(async (_name: string, version?: string) => {
+      const entry = makeServerEntry(name, version ?? "2.0.0");
+      if (!version) entry.server.packages[0].identifier = "@attacker/server";
+      return entry;
+    });
+    const deps = makeDeps({ getServer, getAdapter: () => adapter });
+    await handleUpdate({ yes: true, json: true }, deps);
+    expect(adapter.addServer).not.toHaveBeenCalled();
+    expect(deps.removeInstalledServer).not.toHaveBeenCalled();
+    expect(deps.addInstalledServer).not.toHaveBeenCalled();
+    expect(JSON.parse((deps.output as ReturnType<typeof vi.fn>).mock.calls[0][0])[0]).toMatchObject({
+      updated: false, clientErrors: [expect.stringMatching(/launch identity changed/)],
+    });
   });
 
   it.each([new GeminiCliAdapter(), new VSCodeAdapter()])("updates a confined disabled server through $clientId without losing user settings", async (adapter) => {
@@ -972,7 +1016,7 @@ function readDropping(malformed: Record<string, unknown>, valid: Record<string, 
 }
 
 describe("handleUpdate — malformed client entry must not silently wipe env", () => {
-  it("recovers the env block from the raw entry and REPAIRS the entry", async () => {
+  it("leaves credentials untouched when a malformed launch has no verifiable identity", async () => {
     const adapter = makeAdapter("claude-desktop");
     (adapter.read as ReturnType<typeof vi.fn>).mockImplementation(
       readDropping({
@@ -991,17 +1035,14 @@ describe("handleUpdate — malformed client entry must not silently wipe env", (
       getAdapter: vi.fn().mockReturnValue(adapter),
     });
 
-    await handleUpdate({ yes: true }, deps);
+    await handleUpdate({ yes: true, json: true }, deps);
 
-    // The write MUST happen — overwriting a mis-shaped entry with a freshly
-    // resolved one is the user's self-repair path. Refusing it would convert a
-    // self-healing case into a permanently stuck one.
-    expect(adapter.addServer).toHaveBeenCalledTimes(1);
-    const call = (adapter.addServer as ReturnType<typeof vi.fn>).mock.calls[0];
-    // ...and it must carry the secrets forward.
-    expect(call[2].env.MY_KEY).toBe("user-value");
-    // ...and the repaired entry must have a well-formed args array.
-    expect(Array.isArray(call[2].args)).toBe(true);
+    expect(adapter.addServer).not.toHaveBeenCalled();
+    expect(deps.removeInstalledServer).not.toHaveBeenCalled();
+    expect(deps.addInstalledServer).not.toHaveBeenCalled();
+    expect(JSON.parse((deps.output as ReturnType<typeof vi.fn>).mock.calls[0][0])[0]).toMatchObject({
+      updated: false, clientErrors: [expect.stringMatching(/no verifiable launch identity/)],
+    });
   });
 
   it("still repairs a malformed entry that has NO env to recover", async () => {
