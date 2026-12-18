@@ -402,8 +402,9 @@ async function restoreConfigDefault(
 ): Promise<void> {
   const current = await snapshotConfigDefault(configPath);
   if (sameSnapshot(current, before)) return;
-  if (written !== undefined && !sameSnapshot(current, written)) {
-    throw new Error(`Client config changed after the install write: ${configPath}`);
+  // A rejected write may have left another editor's changes in place.
+  if (written == null || !sameSnapshot(current, written)) {
+    throw new Error(`Cannot confirm the current config matches the install write: ${configPath}`);
   }
   if (before === null) {
     try {

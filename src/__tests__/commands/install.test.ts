@@ -1433,7 +1433,7 @@ describe("handleInstall — transactional client writes", () => {
     expect(later.addServer).not.toHaveBeenCalled();
   });
 
-  it("restores the first client bytes when a later client write fails", async () => {
+  it.each([false, true])("restores the first client when a later write fails (concurrent edit: %s)", async (edited) => {
     const dir = await mkdtemp(path.join(os.tmpdir(), "mcpm-install-rollback-"));
     const firstPath = path.join(dir, "first.json");
     const secondPath = path.join(dir, "second.json");
@@ -1441,7 +1441,11 @@ describe("handleInstall — transactional client writes", () => {
     await writeFile(firstPath, original, "utf-8");
     const first = new ClaudeDesktopAdapter();
     const later = makeAdapter("cursor");
-    vi.mocked(later.addServer).mockRejectedValue(new Error("later client rejected entry"));
+    const external = '{"mcpServers": {}, "theme": "dark"}';
+    vi.mocked(later.addServer).mockImplementation(async () => {
+      if (edited) await writeFile(secondPath, external);
+      throw new Error("later client rejected entry");
+    });
     const deps = makeDeps({
       detectClients: vi.fn().mockResolvedValue(["claude-desktop", "cursor"] as ClientId[]),
       getAdapter: vi.fn().mockImplementation((id: ClientId) =>
@@ -1451,10 +1455,15 @@ describe("handleInstall — transactional client writes", () => {
     });
 
     try {
-      await expect(handleInstall("io.github.test/my-server", {}, deps)).rejects.toThrow(
-        "later client rejected entry",
-      );
+      const install = handleInstall("io.github.test/my-server", {}, deps);
+      await expect(install).rejects.toThrow("later client rejected entry");
       expect(await readFile(firstPath, "utf-8")).toBe(original);
+      if (edited) {
+        expect(await readFile(secondPath, "utf-8")).toBe(external);
+        await expect(install).rejects.toThrow(/Rollback incomplete.*cursor.*remain tracked/s);
+        expect(deps.removeFromStore).not.toHaveBeenCalled();
+        return;
+      }
       expect(deps.removeFromStore).toHaveBeenCalledWith(
         expect.objectContaining({
           name: "io.github.test/my-server",
