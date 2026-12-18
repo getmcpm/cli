@@ -73,7 +73,8 @@ export interface ConfigAdapter {
    * Replace a server's entry with a transformed version (e.g., wrapped by
    * `mcpm guard enable`). Throws if the server name is not found. The
    * caller supplies the new entry; the adapter handles atomic write +
-   * `.bak` backup with the same discipline as addServer.
+   * `.bak` backup with the same discipline as addServer. Guard supplies the
+   * original entry as expected so a concurrent change cancels the replacement.
    */
-  replaceServer(configPath: string, name: string, entry: McpServerEntry): Promise<void>;
+  replaceServer(configPath: string, name: string, entry: McpServerEntry, expected?: McpServerEntry): Promise<void>;
 }

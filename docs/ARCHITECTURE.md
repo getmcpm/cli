@@ -145,8 +145,9 @@ the sanitized server name and the first eight hexadecimal digits of the
 original name's SHA-256 hash.
 
 Adapter mutations lock the complete read-modify-write transaction for each
-configuration path. `update` and `up` compare the planned server entry under
-that lock before overwriting it. Changes to other servers are preserved.
+configuration path. `update`, `up`, `guard enable` and `guard disable` compare
+the planned server entry under that lock before overwriting it. Changes to
+other servers are preserved.
 A lock release failure warns without changing the write result.
 `BaseAdapter.writeAtomic` rejects a changed file identity
 before commit, stages each write at a writer-owned sibling path and saves

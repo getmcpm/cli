@@ -107,6 +107,15 @@ export abstract class BaseAdapter implements ConfigAdapter {
     }
   }
 
+  private assertExpectedEntry(servers: Record<string, unknown>, name: string, expected: unknown): void {
+    // Match read()'s logical view, including JSONC, or the raw entry from onSkip.
+    const current = Object.hasOwn(servers, name) ? servers[name] : undefined;
+    const parsed = McpServerEntrySchema.safeParse(current);
+    if (!isDeepStrictEqual(parsed.success ? parsed.data : current, expected)) {
+      throw concurrentConfigChange(this.clientId);
+    }
+  }
+
   protected prepareAddEntry(
     _raw: Record<string, unknown>,
     _name: string,
@@ -360,12 +369,7 @@ export abstract class BaseAdapter implements ConfigAdapter {
       const existing = (raw[this.rootKey] ?? {}) as Record<string, McpServerEntry>;
 
       if (options && Object.hasOwn(options, "expected")) {
-        // Match read()'s logical view, including JSONC, or the raw entry from onSkip.
-        const current = Object.hasOwn(existing, name) ? existing[name] : undefined;
-        const parsed = McpServerEntrySchema.safeParse(current);
-        if (!isDeepStrictEqual(parsed.success ? parsed.data : current, options.expected)) {
-          throw concurrentConfigChange(this.clientId);
-        }
+        this.assertExpectedEntry(existing, name, options.expected);
       }
 
       if (Object.prototype.hasOwnProperty.call(existing, name) && !options?.force) {
@@ -465,7 +469,7 @@ export abstract class BaseAdapter implements ConfigAdapter {
     });
   }
 
-  async replaceServer(configPath: string, name: string, entry: McpServerEntry): Promise<void> {
+  async replaceServer(configPath: string, name: string, entry: McpServerEntry, expected?: McpServerEntry): Promise<void> {
     await this.withConfigLock(configPath, async () => {
       const { raw, version } = await this.readForUpdate(configPath);
       const existing = (raw[this.rootKey] ?? {}) as Record<string, McpServerEntry>;
@@ -474,6 +478,7 @@ export abstract class BaseAdapter implements ConfigAdapter {
         throw new Error(`Server "${name}" not found in ${this.clientId} config.`);
       }
 
+      if (expected !== undefined) this.assertExpectedEntry(existing, name, expected);
       const prepared = this.prepareReplacementEntry(raw, name, entry);
       const updatedServers: Record<string, McpServerEntry> = {
         ...existing,
