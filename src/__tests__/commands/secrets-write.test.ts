@@ -175,6 +175,23 @@ describe("install --secrets keychain", () => {
     ).rejects.toThrow(/keychain/i);
   });
 
+  it.each([false, true])("reports incomplete secret recovery without values (store cleanup failed: %s)", async (failed) => {
+    const name = "io.github.test/my-server";
+    const deps = installDeps(installAdapter(), {
+      setSecrets: vi.fn().mockResolvedValue(undefined),
+      addToStore: vi.fn().mockRejectedValue(new Error("private write detail")),
+      removeFromStore: failed ? vi.fn().mockRejectedValue(new Error("private store detail")) : async () => false,
+      restoreSecrets: vi.fn().mockRejectedValue(new Error("private secret detail sk-xyz")),
+    });
+    await expect(handleInstall(name, { yes: true, json: true, secrets: "keychain" }, deps))
+      .rejects.toThrow(/Rollback incomplete/);
+    expect(deps.output).toHaveBeenCalledOnce();
+    expect(JSON.parse(vi.mocked(deps.output).mock.calls[0][0])).toEqual({
+      name, error: "rollback_incomplete", affectedClients: [],
+      tracking: failed ? "unknown" : "absent", secretRollbackFailed: true,
+    });
+  });
+
   it("restores the prior encrypted secret when the store write fails", async () => {
     const adapter = installAdapter();
     const before = {

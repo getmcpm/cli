@@ -865,8 +865,7 @@ export async function handleInstall(
   const attemptedClients: AttemptedClientInstall[] = [];
   let secretBefore: SecretSnapshot | undefined;
   let secretWritten: SecretSnapshot | undefined;
-  let storeAttempted = false;
-  let storeRecorded = false;
+  let tracking: "absent" | "unknown" | "retained" = "absent";
 
   try {
     if (secretPlan.storage) {
@@ -887,9 +886,9 @@ export async function handleInstall(
     // Record the intended client set before activating any entry. If a later
     // rollback cannot restore a config, retaining this record keeps the live
     // definition visible to store-based audit/update inventory.
-    storeAttempted = true;
+    tracking = "unknown";
     await addToStore(storeEntry);
-    storeRecorded = true;
+    tracking = "retained";
 
     for (const planned of plannedClients) {
       const attempted: AttemptedClientInstall = { ...planned };
@@ -903,6 +902,7 @@ export async function handleInstall(
   } catch (err) {
     const rollbackFailures: string[] = [];
     const strandedClients: ClientId[] = [];
+    let secretRollbackFailed = false;
 
     for (const attempted of [...attemptedClients].reverse()) {
       try {
@@ -931,19 +931,21 @@ export async function handleInstall(
             : secretBefore);
         await deps.restoreSecrets!(secretBefore, written);
       } catch (rollbackErr) {
+        secretRollbackFailed = true;
         rollbackFailures.push(`secret store (${errorText(rollbackErr)})`);
       }
     }
 
     // Remove the early tracking record only after every attempted client is
     // confirmed restored. A stranded live entry therefore remains inventoried.
-    if (storeAttempted && strandedClients.length === 0) {
+    if (tracking !== "absent" && strandedClients.length === 0) {
+      tracking = "unknown";
       if (!deps.removeFromStore) {
         rollbackFailures.push("mcpm store (rollback dependency unavailable)");
       } else {
         try {
           await deps.removeFromStore(storeEntry);
-          storeRecorded = false;
+          tracking = "absent";
         } catch (rollbackErr) {
           rollbackFailures.push(`mcpm store (${errorText(rollbackErr)})`);
         }
@@ -951,14 +953,18 @@ export async function handleInstall(
     }
 
     if (rollbackFailures.length > 0) {
-      const tracking =
-        strandedClients.length > 0 && storeRecorded
-          ? ` The mcpm store record was retained so these clients remain tracked: ${strandedClients.join(", ")}.`
-          : storeRecorded
-            ? " The mcpm store record was retained."
-            : "";
+      if (jsonMode) {
+        // Only report known recovery state. Underlying errors can include private values.
+        output(JSON.stringify({
+          name, error: "rollback_incomplete", affectedClients: strandedClients,
+          tracking, secretRollbackFailed,
+        }, null, 2));
+      }
+      const trackingNote = tracking === "retained"
+        ? ` The mcpm store record was retained so these clients remain tracked: ${strandedClients.join(", ")}.`
+        : tracking === "unknown" ? " Could not confirm mcpm store cleanup." : "";
       throw new Error(
-        `${errorText(err)}\n\nRollback incomplete for "${name}": ${rollbackFailures.join("; ")}.${tracking}`,
+        `${errorText(err)}\n\nRollback incomplete for "${name}": ${rollbackFailures.join("; ")}.${trackingNote}`,
         { cause: err },
       );
     }

@@ -88,6 +88,11 @@ export async function withStoreLock<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } finally {
-    await release();
+    try {
+      await release();
+    } catch {
+      // Cleanup must not hide a committed rollback receipt or the original failure.
+      process.stderr.write("mcpm: could not release the store lock. Subsequent writes may be delayed.\n");
+    }
   }
 }

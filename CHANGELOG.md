@@ -13,6 +13,8 @@ published section (it happened to #170).
 - Make multi-client `mcpm install` preflight every client policy and restore
   client bytes and encrypted secrets on failure. Store tracking now precedes
   client activation and is retained when a config rollback cannot be confirmed.
+  Preserve rollback receipts if releasing the store lock fails. Report incomplete
+  recovery in `--json` without including underlying error messages.
 
 ## [0.54.11] - 2026-12-18
 

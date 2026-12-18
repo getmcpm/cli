@@ -1493,7 +1493,7 @@ describe("handleInstall — transactional client writes", () => {
     expect(later.addServer).not.toHaveBeenCalled();
   });
 
-  it("retains store tracking and reports a client rollback failure", async () => {
+  it.each([false, true])("retains tracking and reports a client rollback failure (json=%s)", async (json) => {
     const first = makeAdapter("claude-desktop");
     const later = makeAdapter("cursor");
     vi.mocked(later.addServer).mockRejectedValue(new Error("later client rejected entry"));
@@ -1508,11 +1508,19 @@ describe("handleInstall — transactional client writes", () => {
       restoreConfig,
     });
 
-    await expect(handleInstall("io.github.test/my-server", {}, deps)).rejects.toThrow(
+    const name = "io.github.test/my-server";
+    await expect(handleInstall(name, { json, yes: true }, deps)).rejects.toThrow(
       /Rollback incomplete.*claude-desktop config.*store record was retained.*remain tracked/s,
     );
 
     expect(deps.removeFromStore).not.toHaveBeenCalled();
+    if (json) {
+      expect(deps.output).toHaveBeenCalledOnce();
+      expect(JSON.parse(vi.mocked(deps.output).mock.calls[0][0])).toEqual({
+        name, error: "rollback_incomplete", affectedClients: ["claude-desktop"],
+        tracking: "retained", secretRollbackFailed: false,
+      });
+    }
   });
 
   it("records every target before activating the ordinary multi-client install", async () => {
