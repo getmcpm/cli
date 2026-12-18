@@ -26,12 +26,12 @@ class ConcurrentEditAdapter extends ClaudeDesktopAdapter {
     data: Record<string, unknown>,
     serverName: string,
     expectedVersion: ConfigVersion,
-  ): Promise<void> {
+  ) {
     await writeFile(target, JSON.stringify({
       mcpServers: { existing: { command: "externally-edited" } },
       external: true,
     }));
-    await super.writeAtomic(target, data, serverName, expectedVersion);
+    return super.writeAtomic(target, data, serverName, expectedVersion);
   }
 }
 
@@ -41,11 +41,12 @@ class PostCommitClobberAdapter extends ClaudeDesktopAdapter {
     data: Record<string, unknown>,
     serverName: string,
     expectedVersion: ConfigVersion,
-  ): Promise<void> {
-    await super.writeAtomic(target, data, serverName, expectedVersion);
+  ) {
+    const written = await super.writeAtomic(target, data, serverName, expectedVersion);
     await writeFile(target, JSON.stringify({
       mcpServers: { guarded: { command: "node", args: ["server.js"] } },
     }));
+    return written;
   }
 }
 
@@ -153,6 +154,22 @@ describe("writeAtomic — #26 symlink cannot redirect the write", () => {
 });
 
 describe("config mutation transaction", () => {
+  it.each([false, true])("removes a newly created config only at the committed version (replaced: %s)", async (replaced) => {
+    const entry = { command: "fixture" };
+    let rollback!: () => Promise<void>;
+    await adapter.addServer(configPath, "new", entry, { onCommit: undo => { rollback = undo; } });
+    if (replaced) {
+      const bytes = await readFile(configPath);
+      await new ClaudeDesktopAdapter().addServer(configPath, "new", entry, { force: true });
+      expect(await readFile(configPath)).toEqual(bytes);
+      await expect(rollback()).rejects.toThrow(/concurrent edits/);
+      expect(await readFile(configPath)).toEqual(bytes);
+    } else {
+      await rollback();
+      await expect(lstat(configPath)).rejects.toMatchObject({ code: "ENOENT" });
+    }
+  });
+
   it("allows a planned replacement after a different server changes", async () => {
     await adapter.addServer(configPath, "target", { command: "old" });
     const expected = (await adapter.read(configPath)).target;

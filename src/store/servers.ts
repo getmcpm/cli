@@ -78,3 +78,25 @@ export async function removeInstalledServer(name: string): Promise<void> {
     await writeJson(FILENAME, buildFile(current.filter((s) => s.name !== name)));
   });
 }
+
+/** Remove exactly one record previously returned to addInstalledServer. */
+export async function removeInstalledServerRecord(server: InstalledServer): Promise<boolean> {
+  return withStoreLock(async () => {
+    const current = await getInstalledServers();
+    const index = current.findIndex((candidate) =>
+      candidate.name === server.name &&
+      candidate.version === server.version &&
+      candidate.installedAt === server.installedAt &&
+      candidate.clients.length === server.clients.length &&
+      candidate.clients.every((client, clientIndex) => client === server.clients[clientIndex])
+    );
+    if (index === -1) {
+      return false;
+    }
+    await writeJson(
+      FILENAME,
+      buildFile(current.filter((_candidate, candidateIndex) => candidateIndex !== index)),
+    );
+    return true;
+  });
+}

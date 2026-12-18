@@ -9,7 +9,7 @@
  * into place.
  */
 
-import { stageFile } from "../../utils/fs.js";
+import { readRegularFileNoFollow, stageFile } from "../../utils/fs.js";
 import { readFile, writeFile, rename, mkdir, lstat, unlink } from "fs/promises";
 import path from "path";
 import { isDeepStrictEqual } from "node:util";
@@ -17,7 +17,7 @@ import lockfile from "proper-lockfile";
 import { z } from "zod";
 import { applyEdits, createScanner, findNodeAtLocation, getNodeValue, modify, parseTree, type ParseError } from "jsonc-parser";
 import type { ClientId } from "../paths.js";
-import type { ConfigAdapter, McpServerEntry } from "./index.js";
+import type { AddServerOptions, ConfigAdapter, McpServerEntry } from "./index.js";
 import { sanitizeForTerminal } from "../../guard/sanitize.js";
 
 // #23: read() used to cast `raw[rootKey]` straight to Record<string, McpServerEntry>
@@ -191,7 +191,7 @@ export abstract class BaseAdapter implements ConfigAdapter {
   }
 
   /**
-   * Write `data` to `configPath` atomically via a unique .tmp sibling.
+   * Write `data` via a unique .tmp sibling and return the staged text and file identity.
    *
    * Backup (#25): the .bak preserves valid UTF-8 text, including formatting,
    * key order and JSONC comments. Invalid byte sequences can be replaced
@@ -212,7 +212,7 @@ export abstract class BaseAdapter implements ConfigAdapter {
     data: Record<string, unknown>,
     serverName: string,
     expectedVersion: ConfigVersion,
-  ): Promise<void> {
+  ): Promise<{ content: string; staged: ConfigVersion }> {
     const dir = path.dirname(configPath);
     await mkdir(dir, { recursive: true, mode: 0o700 });
 
@@ -270,15 +270,22 @@ export abstract class BaseAdapter implements ConfigAdapter {
       }
     }
 
+    const staged = await this.commitBytes(configPath, content, expectedVersion);
+    return { content, staged };
+  }
+
+  private async commitBytes(configPath: string, content: string | Buffer, expectedVersion: ConfigVersion): Promise<ConfigVersion> {
     // #26: each writer owns an unguessable, exclusively-created staging path.
     // No writer unlinks or renames another operation's staged bytes.
     const tmpPath = await stageFile(configPath, content);
     try {
+      const staged = await configVersion(tmpPath);
       // An editor that does not participate in mcpm's lock must still not be
       // overwritten from a stale snapshot. Revalidate immediately before the
       // atomic commit and refuse the write if identity, size, or times changed.
       await this.assertConfigVersion(configPath, expectedVersion);
       await rename(tmpPath, configPath);
+      return staged;
     } catch (err) {
       await unlink(tmpPath).catch(() => undefined);
       throw err;
@@ -359,7 +366,7 @@ export abstract class BaseAdapter implements ConfigAdapter {
     configPath: string,
     name: string,
     entry: McpServerEntry,
-    options?: { force?: boolean; expected?: unknown }
+    options?: AddServerOptions
   ): Promise<void> {
     await this.withConfigLock(configPath, async () => {
       // readRaw returns {} for ENOENT and re-throws all other errors,
@@ -392,7 +399,29 @@ export abstract class BaseAdapter implements ConfigAdapter {
         [this.rootKey]: updatedServers,
       };
 
-      await this.writeAtomic(configPath, updated, name, version);
+      // The version check in writeAtomic binds these bytes to the locked read.
+      const before = options?.onCommit ? await readRegularFileNoFollow(configPath, { throwOnUnsafe: true }) : null;
+      const { content, staged } = await this.writeAtomic(configPath, updated, name, version);
+      if (options?.onCommit) {
+        const committed = await configVersion(configPath);
+        // Rename can change ctime. Keep the post-rename ctime for subsequent rollback checks.
+        if (!staged.exists || !committed.exists || staged.ino === 0n ||
+            staged.dev !== committed.dev || staged.ino !== committed.ino ||
+            staged.size !== committed.size || staged.mtimeNs !== committed.mtimeNs) {
+          throw concurrentConfigChange(this.clientId);
+        }
+        options.onCommit(() => this.withConfigLock(configPath, async () => {
+          const current = await readRegularFileNoFollow(configPath, { throwOnUnsafe: true });
+          if (isDeepStrictEqual(current, before)) return;
+          if (!current?.equals(Buffer.from(content))) throw concurrentConfigChange(this.clientId);
+          if (before === null) {
+            await this.assertConfigVersion(configPath, committed);
+            await unlink(configPath);
+          } else {
+            await this.commitBytes(configPath, before, committed);
+          }
+        }));
+      }
     });
   }
 

@@ -47,14 +47,14 @@ export class ClaudeCodeAdapter extends BaseAdapter {
     data: Record<string, unknown>,
     name: string,
     expectedVersion: ConfigVersion,
-  ): Promise<void> {
+  ) {
     const entry = (data.mcpServers as Record<string, McpServerEntry>)[name];
     if (entry?.command) {
       const plan = await this.planServerChange(configPath, name, entry);
       assertClaudePolicyPlan(plan);
       process.stderr.write(`mcpm: Claude Code file policy preserved (${plan.reason}): ${describeClaudePolicyPlan(plan)}; overall host policy UNKNOWN (server-managed/MDM/registry/session/other projects unobserved).\n`);
     }
-    await super.writeAtomic(configPath, data, name, expectedVersion);
+    return super.writeAtomic(configPath, data, name, expectedVersion);
   }
 
   readonly clientId: ClientId = "claude-code";

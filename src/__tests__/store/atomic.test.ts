@@ -24,7 +24,7 @@ import path from "path";
 import lockfile from "proper-lockfile";
 import { writeJson, readJson, _resetCachedStorePath } from "../../store/index.js";
 import { withStoreLock } from "../../store/atomic.js";
-import { setSecret, getSecret, listAll } from "../../store/keychain.js";
+import { setSecret, getSecret, listAll, setSecretsWithSnapshot, restoreSecrets } from "../../store/keychain.js";
 
 const realHomedir = os.homedir;
 let home: string;
@@ -116,6 +116,26 @@ describe("withStoreLock — locking around read-modify-write", () => {
     // The release callback returned by lock() was invoked, so the lock dir is
     // gone after the critical section.
     await expect(lstat(lockDirPath())).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("keeps the encrypted rollback receipt and original errors when release fails", async () => {
+    await setSecret("srv", "A", "before");
+    const lock = lockfile.lock;
+    vi.spyOn(lockfile, "lock").mockImplementation(async (...args) => {
+      const release = await lock(...args);
+      return async () => {
+        await release();
+        throw new Error("private cleanup detail");
+      };
+    });
+    const warn = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    const receipt = await setSecretsWithSnapshot("srv", { A: "after" });
+    expect(await getSecret("srv", "A")).toBe("after");
+    await restoreSecrets(receipt.before, receipt.written);
+    expect(await getSecret("srv", "A")).toBe("before");
+    await expect(withStoreLock(async () => { throw new Error("write failed"); })).rejects.toThrow("write failed");
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/release.*store lock/i));
+    expect(warn.mock.calls.flat().join("")).not.toContain("private cleanup detail");
   });
 
   it("releases the lock even when the callback throws", async () => {

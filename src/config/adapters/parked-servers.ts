@@ -50,7 +50,7 @@ export abstract class ParkedServersAdapter extends BaseAdapter {
     data: Record<string, unknown>,
     serverName: string,
     expectedVersion: ConfigVersion,
-  ): Promise<void> {
+  ) {
     const original = await this.readPhysical(configPath);
     // Logical reads normalize legacy flags; only the target may change on disk.
     const active = Object.assign(Object.create(null), original.mcpServers) as Record<string, unknown>;
@@ -70,7 +70,7 @@ export abstract class ParkedServersAdapter extends BaseAdapter {
     const physical: Record<string, unknown> = { ...original, mcpServers: active };
     delete physical[DISABLED_KEY];
     if (Object.keys(parked).length) physical[DISABLED_KEY] = parked;
-    await super.writeAtomic(configPath, physical, serverName, expectedVersion);
+    return super.writeAtomic(configPath, physical, serverName, expectedVersion);
   }
 
   protected override prepareAddEntry(

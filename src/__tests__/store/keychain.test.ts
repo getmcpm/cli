@@ -36,6 +36,36 @@ describe("keychain store", () => {
     expect(await getSecret("my-server", "API_KEY")).toBe("new-value");
   });
 
+  it("restores an overwritten encrypted batch from matching snapshots", async () => {
+    const { getSecret, restoreSecrets, setSecrets, setSecretsWithSnapshot } =
+      await import("../../store/keychain.js");
+    await setSecrets("rollback-server", { API_KEY: "old-value", TOKEN: "old-token" });
+    const receipt = await setSecretsWithSnapshot("rollback-server", {
+      API_KEY: "new-value",
+      TOKEN: "new-token",
+      NEW_KEY: "temporary",
+    });
+
+    await restoreSecrets(receipt.before, receipt.written);
+
+    expect(await getSecret("rollback-server", "API_KEY")).toBe("old-value");
+    expect(await getSecret("rollback-server", "TOKEN")).toBe("old-token");
+    expect(await getSecret("rollback-server", "NEW_KEY")).toBeNull();
+  });
+
+  it("refuses to overwrite a secret changed after the install write", async () => {
+    const { getSecret, restoreSecrets, setSecret, snapshotSecrets } =
+      await import("../../store/keychain.js");
+    await setSecret("rollback-race", "API_KEY", "old-value");
+    const before = await snapshotSecrets("rollback-race", ["API_KEY"]);
+    await setSecret("rollback-race", "API_KEY", "install-value");
+    const written = await snapshotSecrets("rollback-race", ["API_KEY"]);
+    await setSecret("rollback-race", "API_KEY", "later-value");
+
+    await expect(restoreSecrets(before, written)).rejects.toThrow(/changed after the install write/);
+    expect(await getSecret("rollback-race", "API_KEY")).toBe("later-value");
+  });
+
   it("deletes a secret, returns true, and reads null afterwards", async () => {
     const { setSecret, getSecret, deleteSecret } = await import("../../store/keychain.js");
     await setSecret("my-server", "API_KEY", "to-be-deleted");

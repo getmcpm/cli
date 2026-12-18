@@ -310,6 +310,21 @@ as JSON. Declining an install exits 0 without a JSON result. Declining an
 update exits 0 with JSON after the prompt. `--yes` authorizes the operation
 and skips confirmation. Installation can still prompt for environment values.
 
+When recovery from a failed install is incomplete, `install --json` exits 1
+and emits an object with `name`, `error: "rollback_incomplete"`, the client IDs
+whose restoration could not be confirmed in `affectedClients`, and a boolean
+`secretRollbackFailed`. The `tracking` field describes only this attempt's
+store record. It is `retained` when kept for affected clients, `absent` when
+never attempted or confirmed absent after cleanup, and `unknown` when cleanup
+could not be verified. Check affected clients before retrying. The diagnostic
+omits underlying error text, paths and secret values.
+
+When an affected client may still reference keychain placeholders, the result
+also includes `secretRollbackSkipped: true`. In this case `secretRollbackFailed`
+is false because mcpm deliberately left the encrypted batch untouched. Later
+changes to those keys are preserved. This does not verify that every placeholder
+still resolves. Check the affected configs before changing shared secrets.
+
 With an empty mcpm store, `mcpm update --json` and `mcpm outdated --json`
 exit 0 and write `[]` to stdout. Plain invocations on main after v0.54.10
 print `No servers recorded in the mcpm store.` The older message in v0.54.10,

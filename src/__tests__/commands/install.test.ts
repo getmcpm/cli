@@ -8,6 +8,9 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import type { ClientId } from "../../config/paths.js";
 import { CLEAN_PENDING_LABEL } from "../../utils/format-trust.js";
 import type { ConfigAdapter, McpServerEntry } from "../../config/adapters/index.js";
@@ -15,6 +18,8 @@ import type { ServerEntry } from "../../registry/types.js";
 import type { Finding } from "../../scanner/tier1.js";
 import { computeTrustScore, type TrustScore, type TrustScoreInput } from "../../scanner/trust-score.js";
 import type { InstalledServer } from "../../store/servers.js";
+import { VSCodeAdapter } from "../../config/adapters/vscode.js";
+import { ClaudeDesktopAdapter } from "../../config/adapters/claude-desktop.js";
 
 // ---------------------------------------------------------------------------
 // Import under test (will fail until implementation exists)
@@ -131,6 +136,7 @@ function makeDeps(overrides: Partial<InstallDeps> = {}): InstallDeps {
     scanTier2: vi.fn().mockResolvedValue([] as Finding[]),
     computeTrustScore: vi.fn().mockReturnValue(makeGreenTrustScore()),
     addToStore: vi.fn().mockResolvedValue(undefined),
+    removeFromStore: vi.fn().mockResolvedValue(true),
     confirm: vi.fn().mockResolvedValue(true),
     promptEnvVars: vi.fn().mockResolvedValue({} as Record<string, string>),
     output: vi.fn(),
@@ -1370,6 +1376,245 @@ describe("handleInstall — multiple clients", () => {
         clients: expect.arrayContaining(["claude-desktop", "cursor"]),
       })
     );
+  });
+});
+
+describe("handleInstall — transactional client writes", () => {
+  it("preflights a later client policy before secrets, store, snapshots, or client writes", async () => {
+    const first = makeAdapter("claude-desktop");
+    const serverEntry = makeServerEntry();
+    serverEntry.server.packages[0]!.environmentVariables = [
+      { name: "API_KEY", isSecret: true },
+    ];
+    const blockedPlan = {
+      schemaVersion: 1 as const,
+      profile: "claude-code-2.1.296-stdio-files" as const,
+      filePolicy: "blocked" as const,
+      hostPolicy: "unknown" as const,
+      original: { decision: "absent" as const, reason: "test" },
+      originalUnderlying: { decision: "absent" as const, reason: "test" },
+      proposed: { decision: "denied" as const, reason: "test deny" },
+      proposedUnderlying: { decision: "denied" as const, reason: "test deny" },
+      reason: "test deny",
+      sources: [],
+      coverage: [],
+    };
+    const later = {
+      ...makeAdapter("claude-code"),
+      planServerChange: vi.fn().mockResolvedValue(blockedPlan),
+    };
+    const snapshotConfig = vi.fn();
+    const setSecrets = vi.fn().mockResolvedValue(undefined);
+    const snapshotSecrets = vi.fn().mockResolvedValue({ server: "test", entries: [] });
+    const deps = makeDeps({
+      registryClient: { getServer: vi.fn().mockResolvedValue(serverEntry) },
+      detectClients: vi.fn().mockResolvedValue(["claude-desktop", "claude-code"] as ClientId[]),
+      getAdapter: vi.fn().mockImplementation((id: ClientId) =>
+        id === "claude-desktop" ? first : later),
+      promptEnvVars: vi.fn().mockResolvedValue({ API_KEY: "secret" }),
+      setSecrets,
+      snapshotSecrets,
+      restoreSecrets: vi.fn().mockResolvedValue(undefined),
+      snapshotConfig,
+    });
+
+    await expect(handleInstall(
+      "io.github.test/my-server",
+      { secrets: "keychain" },
+      deps,
+    )).rejects.toThrow(
+      /Claude Code file policy blocked/,
+    );
+
+    expect(setSecrets).not.toHaveBeenCalled();
+    expect(snapshotSecrets).not.toHaveBeenCalled();
+    expect(snapshotConfig).not.toHaveBeenCalled();
+    expect(deps.addToStore).not.toHaveBeenCalled();
+    expect(first.addServer).not.toHaveBeenCalled();
+    expect(later.addServer).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])("restores the first client when a later write fails (concurrent edit: %s)", async (edited) => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "mcpm-install-rollback-"));
+    const firstPath = path.join(dir, "first.json");
+    const secondPath = path.join(dir, "second.json");
+    const original = '{\n  "unrelated": true,\n  "mcpServers": {}\n}\n';
+    await writeFile(firstPath, original, "utf-8");
+    const first = new ClaudeDesktopAdapter();
+    const later = makeAdapter("cursor");
+    const external = '{"mcpServers": {}, "theme": "dark"}';
+    vi.mocked(later.addServer).mockImplementation(async () => {
+      if (edited) await writeFile(secondPath, external);
+      throw new Error("later client rejected entry");
+    });
+    const deps = makeDeps({
+      detectClients: vi.fn().mockResolvedValue(["claude-desktop", "cursor"] as ClientId[]),
+      getAdapter: vi.fn().mockImplementation((id: ClientId) =>
+        id === "claude-desktop" ? first : later),
+      getConfigPath: vi.fn().mockImplementation((id: ClientId) =>
+        id === "claude-desktop" ? firstPath : secondPath),
+    });
+
+    try {
+      const install = handleInstall("io.github.test/my-server", {}, deps);
+      await expect(install).rejects.toThrow("later client rejected entry");
+      expect(await readFile(firstPath, "utf-8")).toBe(original);
+      if (edited) {
+        expect(await readFile(secondPath, "utf-8")).toBe(external);
+        await expect(install).rejects.toThrow(/Rollback incomplete.*cursor.*remain tracked/s);
+        expect(deps.removeFromStore).not.toHaveBeenCalled();
+        return;
+      }
+      expect(deps.removeFromStore).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: "io.github.test/my-server",
+          clients: ["claude-desktop", "cursor"],
+        }),
+      );
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it.each(["before", "after"])("preserves a sibling edit %s the first adapter commit", async (when) => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "mcpm-install-sibling-"));
+    const file = path.join(dir, "mcp.json");
+    const name = "io.github.test/my-server";
+    const original = `// Keep this note\n{"servers":{"${name}":{"command":"old","disabled":true}}}\n`;
+    const first = new VSCodeAdapter();
+    const editor = new VSCodeAdapter();
+    const later = makeAdapter("cursor");
+    const add = first.addServer.bind(first);
+    let edited = "";
+    vi.spyOn(first, "addServer").mockImplementationOnce(async (...args) => {
+      if (when === "after") await add(...args);
+      await editor.addServer(file, "sibling", { command: "keep" });
+      edited = await readFile(file, "utf8");
+      if (when === "before") await add(...args);
+    });
+    vi.mocked(later.addServer).mockRejectedValue(new Error("later write failed"));
+    const deps = makeDeps({
+      detectClients: async () => ["vscode", "cursor"],
+      getAdapter: (id) => id === "vscode" ? first : later,
+      getConfigPath: (id) => id === "vscode" ? file : path.join(dir, "other.json"),
+    });
+    try {
+      await writeFile(file, original);
+      await expect(handleInstall(name, { yes: true, force: true, json: true }, deps)).rejects.toThrow("later write failed");
+      expect(await readFile(file, "utf8")).toBe(edited);
+      expect((await first.read(file)).sibling.command).toBe("keep");
+      if (when === "before") {
+        expect((await first.read(file))[name]).toEqual({ command: "old", disabled: true });
+        expect(deps.removeFromStore).toHaveBeenCalledOnce();
+        expect(deps.output).not.toHaveBeenCalled();
+      } else {
+        expect((await first.read(file))[name].command).toBe("npx");
+        expect(deps.removeFromStore).not.toHaveBeenCalled();
+        expect(JSON.parse(vi.mocked(deps.output).mock.calls[0][0])).toMatchObject({
+          error: "rollback_incomplete", affectedClients: ["vscode"], tracking: "retained",
+        });
+      }
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+
+  it("refuses a same-content replacement between rename and the install receipt", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "mcpm-install-receipt-"));
+    const file = path.join(dir, "first.json");
+    const name = "io.github.test/my-server";
+    const first = new class extends ClaudeDesktopAdapter {
+      protected override async writeAtomic(...args: Parameters<ClaudeDesktopAdapter["writeAtomic"]>) {
+        const result = await super.writeAtomic(...args);
+        // A non-locking editor saves identical content to a new file.
+        await writeFile(file + ".edit", await readFile(file));
+        await rename(file + ".edit", file);
+        return result;
+      }
+    }();
+    const later = makeAdapter("cursor");
+    vi.mocked(later.addServer).mockRejectedValue(new Error("later write failed"));
+    const deps = makeDeps({
+      detectClients: async () => ["claude-desktop", "cursor"],
+      getAdapter: (id) => id === "claude-desktop" ? first : later,
+      getConfigPath: (id) => id === "claude-desktop" ? file : path.join(dir, "other.json"),
+    });
+    try {
+      const install = handleInstall(name, { yes: true, json: true }, deps);
+      await expect(install).rejects.toThrow(/concurrent edits/);
+      expect((await first.read(file))[name].command).toBe("npx");
+      expect(later.addServer).not.toHaveBeenCalled();
+      expect(deps.removeFromStore).not.toHaveBeenCalled();
+      expect(JSON.parse(vi.mocked(deps.output).mock.calls[0][0])).toMatchObject({
+        error: "rollback_incomplete", affectedClients: ["claude-desktop"], tracking: "retained",
+      });
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+
+  it("does not activate any client when the early store write fails", async () => {
+    const first = makeAdapter("claude-desktop");
+    const later = makeAdapter("cursor");
+    const deps = makeDeps({
+      detectClients: vi.fn().mockResolvedValue(["claude-desktop", "cursor"] as ClientId[]),
+      getAdapter: vi.fn().mockImplementation((id: ClientId) =>
+        id === "claude-desktop" ? first : later),
+      addToStore: vi.fn().mockRejectedValue(new Error("store unavailable")),
+    });
+
+    await expect(handleInstall("io.github.test/my-server", {}, deps)).rejects.toThrow(
+      "store unavailable",
+    );
+
+    expect(first.addServer).not.toHaveBeenCalled();
+    expect(later.addServer).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])("retains tracking and reports a client rollback failure (json=%s)", async (json) => {
+    const first = makeAdapter("claude-desktop");
+    const later = makeAdapter("cursor");
+    vi.mocked(later.addServer).mockRejectedValue(new Error("later client rejected entry"));
+    vi.mocked(first.addServer).mockImplementation(async (_path, _name, _entry, options) => {
+      options?.onCommit?.(async () => { throw new Error("restore denied"); });
+    });
+    const deps = makeDeps({
+      detectClients: vi.fn().mockResolvedValue(["claude-desktop", "cursor"] as ClientId[]),
+      getAdapter: vi.fn().mockImplementation((id: ClientId) =>
+        id === "claude-desktop" ? first : later),
+      snapshotConfig: vi.fn().mockResolvedValue(Buffer.from("before")),
+    });
+
+    const name = "io.github.test/my-server";
+    await expect(handleInstall(name, { json, yes: true }, deps)).rejects.toThrow(
+      /Rollback incomplete.*claude-desktop config.*store record was retained.*remain tracked/s,
+    );
+
+    expect(deps.removeFromStore).not.toHaveBeenCalled();
+    if (json) {
+      expect(deps.output).toHaveBeenCalledOnce();
+      expect(JSON.parse(vi.mocked(deps.output).mock.calls[0][0])).toEqual({
+        name, error: "rollback_incomplete", affectedClients: ["claude-desktop"],
+        tracking: "retained", secretRollbackFailed: false,
+      });
+    }
+  });
+
+  it("records every target before activating the ordinary multi-client install", async () => {
+    const first = makeAdapter("claude-desktop");
+    const later = makeAdapter("cursor");
+    const deps = makeDeps({
+      detectClients: vi.fn().mockResolvedValue(["claude-desktop", "cursor"] as ClientId[]),
+      getAdapter: vi.fn().mockImplementation((id: ClientId) =>
+        id === "claude-desktop" ? first : later),
+    });
+
+    await handleInstall("io.github.test/my-server", {}, deps);
+
+    expect(deps.addToStore).toHaveBeenCalledWith(
+      expect.objectContaining({ clients: ["claude-desktop", "cursor"] }),
+    );
+    expect(vi.mocked(deps.addToStore).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(first.addServer).mock.invocationCallOrder[0],
+    );
+    expect(first.addServer).toHaveBeenCalledOnce();
+    expect(later.addServer).toHaveBeenCalledOnce();
   });
 });
 
