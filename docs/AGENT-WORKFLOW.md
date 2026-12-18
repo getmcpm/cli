@@ -34,6 +34,7 @@ verification, and record/provenance matches are not proof of safe code.
 
 ## Bounded installed-store audit
 
+If execution is outside scope, unset `MCPM_EXTERNAL_SCANNER` before using the CLI.
 When help advertises it, use `mcpm audit --report-json` for version-1 coverage
 across the fixed mcpm store, latest registry metadata, static scanning and the
 optional configured external executable. Consume `inventory`, `assessmentComplete`,
@@ -42,10 +43,16 @@ scan; incomplete assessment retains sibling findings. Health, installed bytes,
 client configuration and native activation are outside this report. External
 `performed` means parseable adapter output, not attested scanner success. Raw
 finding/error text is omitted but names remain; do not treat it as anonymous.
-When `tools/list` advertises `mcpm_audit_report` (since v0.54.0), call it with `{}`
-for the same report. Prefer `structuredContent`, otherwise parse JSON text; stop
-on `isError` or unknown versions. Incomplete assessment is a report outcome, not
-a protocol error. Existing `mcpm_audit` and legacy audit formats remain unchanged.
+
+Discover `mcpm_audit_report` in `tools/list` and require its version-1 schema.
+Servers from v0.54.0 through v0.54.11 can run a configured scanner despite
+`readOnlyHint`. If external execution is outside scope, verify that the running
+server has the patch that skips external scanning for this tool or confirm
+that the scanner is disabled on the server. Otherwise stop before calling it.
+Once these checks pass, call the tool with `{}`. Prefer `structuredContent`,
+otherwise parse JSON text. Stop on `isError` or unknown versions. Incomplete
+assessment is a report outcome, not a protocol error.
+Existing `mcpm_audit` and legacy audit formats remain unchanged.
 See [the report contract](AUDIT-REPORT.md).
 
 ## Local artifact review in v0.51.0

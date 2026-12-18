@@ -8,6 +8,12 @@ _Add entries here, never under a stamped version_ — a release commit renames t
 heading, and a branch that wrote beneath it merges without conflict straight into a
 published section (it happened to #170).
 
+### Security
+
+- Keep the read-only `mcpm_audit_report` tool on registry and built-in static
+  evidence only. External scanner processes now receive an allowlisted operational
+  environment instead of inheriting ambient credentials.
+
 ## [0.54.11] - 2026-12-18
 
 **Before upgrading:** Review VS Code Guard entries that use variables in
