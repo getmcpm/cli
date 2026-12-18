@@ -26,7 +26,8 @@ export interface McpServerEntry {
  *
  * Adapters MUST:
  * - Preserve unmanaged keys in the config file (read-modify-write).
- * - Use atomic writes: write to a .tmp file then rename.
+ * - Lock the complete read-modify-write transaction per config path.
+ * - Use atomic writes: write to a unique .tmp file then rename.
  * - Return new objects — never mutate inputs.
  * - Throw descriptive errors for "already exists" and "not found" cases.
  */
@@ -51,13 +52,15 @@ export interface ConfigAdapter {
   /**
    * Add a new server entry. Throws if the server name already exists
    * (unless options.force is true, in which case it overwrites).
+   * When supplied, expected must match the planned entry (including a raw
+   * malformed entry during repair). Explicit undefined means absent.
    * Creates the file (with correct structure) if it does not exist.
    */
   addServer(
     configPath: string,
     name: string,
     entry: McpServerEntry,
-    options?: { force?: boolean }
+    options?: { force?: boolean; expected?: unknown }
   ): Promise<void>;
 
   /** Remove a server entry. Throws if the server name is not found. */
@@ -70,7 +73,8 @@ export interface ConfigAdapter {
    * Replace a server's entry with a transformed version (e.g., wrapped by
    * `mcpm guard enable`). Throws if the server name is not found. The
    * caller supplies the new entry; the adapter handles atomic write +
-   * `.bak` backup with the same discipline as addServer.
+   * `.bak` backup with the same discipline as addServer. Guard supplies the
+   * original entry as expected so a concurrent change cancels the replacement.
    */
-  replaceServer(configPath: string, name: string, entry: McpServerEntry): Promise<void>;
+  replaceServer(configPath: string, name: string, entry: McpServerEntry, expected?: McpServerEntry): Promise<void>;
 }

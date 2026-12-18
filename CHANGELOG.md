@@ -18,6 +18,9 @@ published section (it happened to #170).
   over-limit project manifests now fail before external work begins.
   Validate generated locks and exports before writing. Export preflight
   reports when the combined stack exceeds the limits.
+- Serialize each client-config read-modify-write, reject concurrent file
+  replacement before commit and use writer-owned staging paths. Guard
+  replacements are re-read before enable or disable reports success.
 
 ## [0.54.11] - 2026-12-18
 

@@ -26,14 +26,9 @@ vi.mock("../../../config/read-bounded-json.js", async () => {
   return { readConfig: async (file: string) => ({ state: "present", value: JSON.parse(await readFile(file, "utf8")) }) };
 });
 
-vi.mock("fs/promises", () => ({
-  readFile: vi.fn(),
-  realpath: vi.fn(async (file: string) => file),
-  writeFile: vi.fn(),
-  rename: vi.fn(),
-  mkdir: vi.fn(),
-  lstat: vi.fn(),
-  unlink: vi.fn(),
+vi.mock("fs/promises", () => import("./mock-fs.js"));
+vi.mock("proper-lockfile", () => ({
+  default: { lock: async () => async () => {} },
 }));
 
 import { readFile, writeFile, rename, mkdir, lstat, unlink } from "fs/promises";

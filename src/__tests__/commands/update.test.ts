@@ -146,6 +146,29 @@ import { handleUpdate } from "../../commands/update.js";
 import type { UpdateOptions } from "../../commands/update.js";
 
 describe("handleUpdate — preserves launch protections and client settings (#115)", () => {
+  it("keeps a Guard wrapper applied while resolving the previous version", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "mcpm-update-plan-"));
+    const file = path.join(dir, "config.json");
+    const adapter = new GeminiCliAdapter();
+    const name = "io.github.test/server-a";
+    const original = { command: "npx", args: ["-y", "@test/server"] };
+    const guarded = wrapEntry(name, original, { mcpmBinary: "mcpm" });
+    try {
+      await adapter.addServer(file, name, original);
+      const deps = makeDeps({
+        getInstalledServers: async () => [makeInstalledServer({ clients: [adapter.clientId] })],
+        getAdapter: () => adapter, getConfigPath: () => file,
+        getServer: async (_, version) => {
+          if (version) await adapter.replaceServer(file, name, guarded);
+          return makeServerEntry(name, version ?? "2.0.0");
+        },
+      });
+      await handleUpdate({ yes: true }, deps);
+      expect((await adapter.read(file))[name]).toEqual(guarded);
+      expect(deps.addInstalledServer).not.toHaveBeenCalled();
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+
   it("repairs malformed env without dropping disabled state, native settings or valid custom args", async () => {
     const dir = await mkdtemp(path.join(tmpdir(), "mcpm-update-recovery-"));
     const configPath = path.join(dir, "config.json");
@@ -226,7 +249,7 @@ describe("handleUpdate — preserves launch protections and client settings (#11
     await handleUpdate({ yes: true }, makeDeps({ getServer, getAdapter: () => adapter }));
     expect(adapter.addServer).toHaveBeenCalledWith(expect.any(String), name, {
       command: "npx", args: ["-y", "@test/server@2.0.0", "--new", "user-arg"], env: { TOKEN: "keep" }, disabled: true, cwd: "/data",
-    }, { force: true });
+    }, { force: true, expected: expect.any(Object) });
   });
 
   it.each(["unavailable", "wrong version", "wrong identity", "changed launcher", "changed transport"])("leaves custom args untouched when the historical baseline is %s", async (kind) => {
@@ -298,7 +321,7 @@ describe("handleUpdate — preserves launch protections and client settings (#11
     }));
     expect(adapter.addServer).toHaveBeenCalledWith(expect.any(String), name, {
       url: "https://same.example/new", headers: { Authorization: "Bearer user-token" }, disabled: true, timeout: 1234, type: "http",
-    }, { force: true });
+    }, { force: true, expected: expect.any(Object) });
   });
 
   it("refuses to send environment credentials to a registry-selected package", async () => {
@@ -591,7 +614,7 @@ describe("handleUpdate — one update available", () => {
     await handleUpdate({ yes: true }, deps);
 
     expect(adapter.addServer).toHaveBeenCalledWith(expect.any(String), installed.name,
-      expect.objectContaining({ args: ["-y", `@test/server@${latest}`] }), { force: true });
+      expect.objectContaining({ args: ["-y", `@test/server@${latest}`] }), { force: true, expected: expect.any(Object) });
     expect(deps.addInstalledServer).toHaveBeenCalledWith(expect.objectContaining({ version: latest }));
   });
 
@@ -712,7 +735,7 @@ describe("handleUpdate — writes new version to client config", () => {
     // The re-resolved entry must carry the NEW version (2.0.0), not the old one.
     expect(call[2].command).toBe("docker");
     expect(call[2].args).toContain("ghcr.io/test/server:2.0.0");
-    expect(call[3]).toEqual({ force: true });
+    expect(call[3]).toEqual({ force: true, expected: expect.any(Object) });
   });
 
   it("does not write to client config when nothing is updated", async () => {

@@ -40,7 +40,7 @@ export async function assertNotSymlink(targetPath: string, label = "file"): Prom
  * Stage a private, complete file in the destination directory. Own the
  * temporary path only after the exclusive open succeeds.
  */
-async function stageFile(filePath: string, content: string | Buffer): Promise<string> {
+export async function stageFile(filePath: string, content: string | Buffer): Promise<string> {
   const parent = dirname(filePath);
   // A lone filename can be relative to a directory pinned by the caller's cwd.
   const directory = parent === "." ? parent : await realpath(parent);

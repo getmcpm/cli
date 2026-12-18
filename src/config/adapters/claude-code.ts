@@ -1,7 +1,7 @@
 import path from "node:path";
 import { realpath } from "node:fs/promises";
 import { readConfig } from "../read-bounded-json.js";
-import { BaseAdapter } from "./base.js";
+import { BaseAdapter, type ConfigVersion } from "./base.js";
 import type { McpServerEntry } from "./index.js";
 import { assertClaudePolicyPlan, describeClaudePolicyPlan, planClaudePolicyChange, type ClaudePolicyContext } from "../claude-policy.js";
 import type { ClientId } from "../paths.js";
@@ -42,14 +42,19 @@ export class ClaudeCodeAdapter extends BaseAdapter {
     return planClaudePolicyChange(configPath, name, entry, this.policyContext);
   }
 
-  protected override async writeAtomic(configPath: string, data: Record<string, unknown>, name: string): Promise<void> {
+  protected override async writeAtomic(
+    configPath: string,
+    data: Record<string, unknown>,
+    name: string,
+    expectedVersion: ConfigVersion,
+  ): Promise<void> {
     const entry = (data.mcpServers as Record<string, McpServerEntry>)[name];
     if (entry?.command) {
       const plan = await this.planServerChange(configPath, name, entry);
       assertClaudePolicyPlan(plan);
       process.stderr.write(`mcpm: Claude Code file policy preserved (${plan.reason}): ${describeClaudePolicyPlan(plan)}; overall host policy UNKNOWN (server-managed/MDM/registry/session/other projects unobserved).\n`);
     }
-    await super.writeAtomic(configPath, data, name);
+    await super.writeAtomic(configPath, data, name, expectedVersion);
   }
 
   readonly clientId: ClientId = "claude-code";
