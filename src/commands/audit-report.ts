@@ -15,11 +15,17 @@ interface ReportRow {
   checks: Record<"registry" | "static" | "external" | "health", Check>;
 }
 
-export type AuditReportDeps = Pick<AuditDeps, "getAuditInventory" | "scannerConfigured" | "getServer" | "scanTier1" | "checkScannerAvailable" | "scanTier2" | "computeTrustScore">;
+export type AuditReportBaseDeps = Pick<AuditDeps, "getAuditInventory" | "getServer" | "scanTier1" | "computeTrustScore">;
+type AuditReportExternalScannerDeps = Pick<AuditDeps, "scannerConfigured" | "checkScannerAvailable" | "scanTier2">;
+export type AuditReportDeps = AuditReportBaseDeps & AuditReportExternalScannerDeps;
 
-export async function buildAuditReport(deps: AuditReportDeps) {
+async function buildAuditReportModel(
+  deps: AuditReportBaseDeps,
+  externalScanner?: AuditReportExternalScannerDeps,
+) {
   const { servers, ...inventory } = await (deps.getAuditInventory ?? readAuditInventory)();
-  const configured = (deps.scannerConfigured ?? (() => resolveScannerCommand().status !== "disabled"))();
+  const configured = externalScanner !== undefined
+    && (externalScanner.scannerConfigured ?? (() => resolveScannerCommand().status !== "disabled"))();
   let available: boolean | undefined;
   const results: ReportRow[] = [];
   for (const server of servers) {
@@ -27,7 +33,12 @@ export async function buildAuditReport(deps: AuditReportDeps) {
       name: server.name, score: null, findings: [],
       checks: {
         registry: { state: "not_run" }, static: { state: "not_run", reason: "registry-required" },
-        external: { state: "not_run", reason: configured ? "prior-check-required" : "not-configured" },
+        external: {
+          state: "not_run",
+          reason: externalScanner === undefined
+            ? "outside-tool-scope"
+            : configured ? "prior-check-required" : "not-configured",
+        },
         health: { state: "not_run", reason: "outside-audit-scope" },
       },
     };
@@ -47,15 +58,15 @@ export async function buildAuditReport(deps: AuditReportDeps) {
     let findings: Finding[];
     try { findings = deps.scanTier1(entry); row.checks.static = { state: "performed" }; }
     catch { row.checks.static = { state: "failed", reason: "static-scan-failed" }; continue; }
-    if (configured) {
+    if (externalScanner !== undefined && configured) {
       if (available === undefined) {
-        try { available = await deps.checkScannerAvailable(); }
+        try { available = await externalScanner.checkScannerAvailable(); }
         catch { available = false; }
       }
       if (!available) row.checks.external = { state: "unavailable", reason: "scanner-unavailable" };
       else {
         try {
-          const external = await deps.scanTier2(server.name);
+          const external = await externalScanner.scanTier2(server.name);
           const failed = external.some((finding) => finding.type === "scanner-error");
           row.checks.external = failed ? { state: "failed", reason: "scanner-failed" } : { state: "performed" };
           findings = [...findings, ...external];
@@ -77,6 +88,16 @@ export async function buildAuditReport(deps: AuditReportDeps) {
     summary: { assessed, unassessed: inventory.total === null ? null : inventory.total - assessed, findingCount },
     servers: results,
   };
+}
+
+/** CLI report path: configured external scanning remains an explicit selected check. */
+export function buildAuditReport(deps: AuditReportDeps) {
+  return buildAuditReportModel(deps, deps);
+}
+
+/** Read-only MCP report path: registry and built-in static evidence only. */
+export function buildStoreAuditReport(deps: AuditReportBaseDeps) {
+  return buildAuditReportModel(deps);
 }
 
 export type AuditReportModel = Awaited<ReturnType<typeof buildAuditReport>>;

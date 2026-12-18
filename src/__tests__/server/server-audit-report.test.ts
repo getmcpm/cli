@@ -9,12 +9,16 @@ import type { ServerDeps } from "../../server/handlers.js";
 import { readAuditInventory } from "../../store/audit-inventory.js";
 import { handleAudit, type AuditDeps } from "../../commands/audit.js";
 import { scanTier1 } from "../../scanner/tier1.js";
+import { SCANNER_ENV_VAR } from "../../scanner/tier2.js";
 import { computeTrustScore } from "../../scanner/trust-score.js";
 import { NetworkError } from "../../registry/errors.js";
 import type { ServerEntry } from "../../registry/types.js";
 
 const closers: Array<() => Promise<void>> = [];
-afterEach(async () => { for (const close of closers.splice(0)) await close(); });
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  for (const close of closers.splice(0)) await close();
+});
 const row = { name: "io.github.test/example", version: "1.0.0", clients: [], installedAt: "2026-01-01T00:00:00Z" };
 const secret = "synthetic-private-value";
 const entry = { server: { name: row.name, version: "2.0.0", description: secret, packages: [], remotes: [] }, _meta: {} } as ServerEntry;
@@ -22,7 +26,6 @@ const entry = { server: { name: row.name, version: "2.0.0", description: secret,
 async function connect(era: "modern" | "legacy", raw = "[]", overrides: Partial<ServerDeps> = {}) {
   const deps: ServerDeps = {
     getAuditInventory: () => readAuditInventory(async () => raw),
-    scannerConfigured: () => false, checkScannerAvailable: vi.fn(async () => false), scanTier2: vi.fn(async () => []),
     registryGetServer: vi.fn(async () => entry), scanTier1, computeTrustScore,
     registrySearch: vi.fn(), detectClients: vi.fn(), getAdapter: vi.fn(), getConfigPath: vi.fn(), addToStore: vi.fn(), removeFromStore: vi.fn(),
     ...overrides,
@@ -57,25 +60,35 @@ for (const era of ["modern", "legacy"] as const) describe(`${era} mcpm_audit_rep
     expect(AuditReportOutput.parse({ ...data, future: true, inventory: { ...data.inventory, future: true } })).toMatchObject({ future: true, inventory: { future: true } });
     expect(AuditReportOutput.safeParse({ ...data, schemaVersion: 2 }).success).toBe(false);
     expect(AuditReportOutput.safeParse({ ...data, inventory: undefined }).success).toBe(false);
-    expect(deps.registryGetServer).not.toHaveBeenCalled(); expect(deps.checkScannerAvailable).not.toHaveBeenCalled();
+    expect(deps.registryGetServer).not.toHaveBeenCalled();
     if (era === "modern") expect(wire.some(m => m.result?.resultType === "complete")).toBe(true);
     const invalid = await client.callTool({ name: tool.name, arguments: { fix: true } });
     expect(invalid.isError).toBe(true); expect(invalid.structuredContent).toBeUndefined();
     expect(deps.getAdapter).not.toHaveBeenCalled(); expect(deps.removeFromStore).not.toHaveBeenCalled();
   });
 
-  it("matches CLI evidence, retains findings without values and leaves unselected checks not_run", async () => {
+  it("matches CLI registry/static evidence, retains findings without values and leaves unselected checks not_run", async () => {
     const { client, deps } = await connect(era, JSON.stringify([row]), {
       scanTier1: () => [{ severity: "high", type: "secrets", message: secret, location: secret }],
     });
     const result = await client.callTool({ name: "mcpm_audit_report", arguments: {} });
     const data = result.structuredContent;
     expect(AuditReportOutput.safeParse(data).success).toBe(true);
-    expect(data).toMatchObject({ outcome: "findings", assessmentComplete: true, servers: [{ checks: { registry: { state: "performed" }, static: { state: "performed" }, external: { state: "not_run", reason: "not-configured" }, health: { state: "not_run" } }, findings: [{ severity: "high", type: "secrets", source: "static" }] }] });
+    expect(data).toMatchObject({ outcome: "findings", assessmentComplete: true, servers: [{ checks: { registry: { state: "performed" }, static: { state: "performed" }, external: { state: "not_run", reason: "outside-tool-scope" }, health: { state: "not_run" } }, findings: [{ severity: "high", type: "secrets", source: "static" }] }] });
     const output = vi.fn();
-    await handleAudit({ reportJson: true }, { ...deps, getServer: deps.registryGetServer, output } as unknown as AuditDeps);
-    expect(JSON.parse(output.mock.calls[0][0])).toEqual(data);
-    expect(JSON.stringify(result)).not.toContain(secret); expect(deps.scanTier2).not.toHaveBeenCalled();
+    await handleAudit({ reportJson: true }, {
+      ...deps,
+      getServer: deps.registryGetServer,
+      scannerConfigured: () => false,
+      checkScannerAvailable: vi.fn(async () => false),
+      scanTier2: vi.fn(async () => []),
+      output,
+    } as unknown as AuditDeps);
+    const cliData = JSON.parse(output.mock.calls[0][0]);
+    expect(cliData.inventory).toEqual(data.inventory);
+    expect(cliData.servers[0].score).toEqual(data.servers[0].score);
+    expect(cliData.servers[0].findings).toEqual(data.servers[0].findings);
+    expect(JSON.stringify(result)).not.toContain(secret);
   });
 
   it("keeps partial inventory and registry failure as incomplete evidence", async () => {
@@ -86,11 +99,16 @@ for (const era of ["modern", "legacy"] as const) describe(`${era} mcpm_audit_rep
     expect(JSON.stringify(result)).not.toContain(secret);
   });
 
-  it("keeps an opted-in unavailable scanner incomplete", async () => {
-    const { client, deps } = await connect(era, JSON.stringify([row]), { scannerConfigured: () => true });
+  it("keeps a configured scanner outside the read-only tool scope", async () => {
+    vi.stubEnv(SCANNER_ENV_VAR, "fixture-scanner");
+    const { client } = await connect(era, JSON.stringify([row]));
     const result = await client.callTool({ name: "mcpm_audit_report", arguments: {} });
-    expect(result.structuredContent).toMatchObject({ assessmentComplete: false, outcome: "incomplete_assessment", servers: [{ checks: { external: { state: "unavailable" } } }] });
-    expect(deps.checkScannerAvailable).toHaveBeenCalledOnce(); expect(deps.scanTier2).not.toHaveBeenCalled();
+    expect(result.structuredContent).toMatchObject({
+      assessmentComplete: true,
+      outcome: "no_findings",
+      scope: { selectedChecks: ["registry", "static"] },
+      servers: [{ checks: { external: { state: "not_run", reason: "outside-tool-scope" } } }],
+    });
   });
 
   it("rejects malformed report output rather than emitting success evidence", async () => {

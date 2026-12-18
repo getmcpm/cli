@@ -115,10 +115,12 @@ absent. The optional `skipped` coverage field is unchanged.
 **Since v0.54.0, `mcpm_audit_report` exposes the existing `audit --report-json`
 schema-version-1 model with an `outputSchema`, `structuredContent` and equivalent
 JSON text.** The closed empty input accepts no arguments. This is a separate
-store-based tool; `mcpm_audit` payloads, scores and client-config behavior remain
-unchanged. Consume inventory, completeness, outcomes, checks and findings together;
-incomplete assessment is evidence, not a tool error. Handler/output-validation
-failures have `isError:true` and no structured success evidence. See the
+store-based registry/static tool and never selects the configured external scanner;
+its external check is `not_run` with reason `outside-tool-scope`. The CLI report can
+still select the opt-in scanner. `mcpm_audit` payloads, scores and client-config
+behavior remain unchanged. Consume inventory, completeness, outcomes, checks and
+findings together; incomplete assessment is evidence, not a tool error.
+Handler/output-validation failures have `isError:true` and no structured success evidence. See the
 [report contract and MCP consumption rules](AUDIT-REPORT.md#mcp-tool-since-v0540).
 
 Within schema version 1, the documented fields and meanings below are stable.
@@ -341,11 +343,11 @@ separately, especially after a write warning.
 
 ### `audit --report-json`, schema version 1
 
-The separate opt-in CLI report and new `mcpm_audit_report` tool share the stable
-versioned contract described in
-[coverage-aware audit](AUDIT-REPORT.md). Read inventory, assessment completeness,
-outcome, per-item check states and findings together. Accept additive fields and
-reason codes; stop on unknown versions. Existing audit `--json` (including its
+The separate opt-in CLI report and `mcpm_audit_report` tool share the stable
+versioned contract described in [coverage-aware audit](AUDIT-REPORT.md), while the
+read-only MCP tool deliberately omits configured external scanning. Read inventory,
+assessment completeness, outcome, per-item check states and findings together.
+Accept additive fields and reason codes; stop on unknown versions. Existing audit `--json` (including its
 legacy empty-inventory text), SARIF, fix and `mcpm_audit` shapes/semantics are
 unchanged. The new report is incompatible with their output/mutation flags.
 

@@ -74,8 +74,12 @@ their older coverage limitations remain.
 
 ## MCP tool (since v0.54.0)
 
-`mcpm_audit_report` exposes the same report through `mcpm serve`, independently
-of the existing `mcpm_audit` client-config audit. Discover the new tool and its
+`mcpm_audit_report` exposes the same version-1 store, registry and static evidence
+through `mcpm serve`, independently of the existing `mcpm_audit` client-config
+audit. Unlike the CLI report, this read-only tool never selects or invokes the
+configured external scanner. Its external check is `not_run` with reason
+`outside-tool-scope`, so registry/static assessment can remain complete while
+external evidence is explicitly unselected. Discover the tool and its
 version-1 `outputSchema` in `tools/list`; v0.53.0 has only the CLI report.
 The input is a closed empty object (`{}`); extra arguments are rejected before
 reading inventory. There are no fix, scanner-selection or scope options.
@@ -88,6 +92,6 @@ report, not a tool error; a handler/output-validation failure returns `isError`
 without structured success evidence. Unexpected handler exception text is withheld.
 MCP has no CLI exit-status signal: inspect
 the full report, including nullable scores, inventory and selected checks.
-The existing environment-only external-scanner opt-in and all privacy/scope
-limits above apply equally to the tool. Annotations describe mcpm's report path;
-an arbitrary configured scanner executable can still have side effects.
+The privacy and remaining scope limits above apply equally to the tool. Use the
+explicit CLI report when configured external-scanner evidence is intended; that
+executable path can still have side effects.

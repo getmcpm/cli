@@ -62,9 +62,13 @@ MCP server's environment.
 
 - CLI `why`, `install`, `lock`, `up` (including `--dry-run`) and `audit` can
   invoke the scanner.
-- The MCP tools `mcpm_audit_report` and `mcpm_up` can invoke the scanner.
-  This includes `mcpm_up` previews with `dryRun: true`. The `mcpm_search`
-  and `mcpm_info` tools skip external scanning.
+- The MCP tool `mcpm_up` can invoke the scanner, including previews with
+  `dryRun: true`. The read-only `mcpm_audit_report`, `mcpm_search` and
+  `mcpm_info` tools skip external scanning.
+
+External scanner subprocesses receive only a small operational environment for
+command lookup, temporary files, locale and Windows process startup. Ambient
+credential and home-directory variables are not forwarded.
 
 Package runners (`npx`, `uvx`, `pipx`, `docker`, shells, …) are refused, including via
 symlink or a runner's `-cli.js` entrypoint. Be clear about what that is worth: it is a
