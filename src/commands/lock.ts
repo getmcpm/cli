@@ -42,6 +42,8 @@ import { lockPathFor } from "../stack/paths.js";
 import { valid as semverValid } from "semver";
 import { assessReleaseAge, DEFAULT_MIN_RELEASE_AGE_HOURS } from "../scanner/cooldown.js";
 import { extractRegistryMeta } from "../utils/format-trust.js";
+import { mapWithConcurrency } from "../utils/concurrency.js";
+import { MAX_MANIFEST_CONCURRENCY } from "../stack/limits.js";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -122,7 +124,6 @@ export async function handleLock(
   const lockPath = lockPathFor(stackPath);
   const stackFile = await (deps.readStackFile ?? parseStackFile)(stackPath);
 
-  const scannerAvailable = await deps.checkScannerAvailable();
   const entries = Object.entries(stackFile.servers);
 
   // Lock scoring uses the CLI up threshold. mcpm_up reassesses with the
@@ -137,17 +138,20 @@ export async function handleLock(
     ? await deps.readExistingLock(lockPath)
     : null;
   const prevProvenance = buildPrevProvenanceMap(prevLock);
+  const scannerAvailable = await deps.checkScannerAvailable();
 
-  // Resolve all servers in parallel
-  const settlements = await Promise.all(
-    entries.map(([name, server]) =>
+  // Preserve per-server collection while preventing manifest cardinality from
+  // becoming simultaneous registry, scanner, integrity and provenance work.
+  const settlements = await mapWithConcurrency(
+    entries,
+    MAX_MANIFEST_CONCURRENCY,
+    ([name, server]) =>
       resolveServer(name, server, scannerAvailable, minAgeHours, deps, prevProvenance.get(name))
         .then((locked): LockResult => ({ name, locked }))
         .catch((err): LockError => ({
           name,
           error: err instanceof Error ? err.message : String(err),
         }))
-    )
   );
 
   const results: LockResult[] = [];

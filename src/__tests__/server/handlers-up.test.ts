@@ -22,6 +22,7 @@ import type { ServerEntry } from "../../registry/types.js";
 import type { ClientId } from "../../config/paths.js";
 import type { McpServerEntry } from "../../config/adapters/index.js";
 import type { ServerDeps } from "../../server/handlers.js";
+import { MAX_MANIFEST_BYTES } from "../../stack/limits.js";
 
 // Integration-style tests: each uses a real temp dir, and the first handleMcpUp
 // call pays a one-time dynamic import("../commands/up.js"). Under CI coverage
@@ -332,6 +333,23 @@ servers:
 
     expect(result.error).toBeUndefined();
     expect(await readFile(path.join(tmpDir, "mcpm-lock.yaml"), "utf-8")).toContain("servers: {}");
+  });
+
+  it("rejects an oversized MCP stack before registry or client work", async () => {
+    await writeFile(
+      path.join(tmpDir, "mcpm.yaml"),
+      Buffer.alloc(MAX_MANIFEST_BYTES + 1, 0x20)
+    );
+    const adapter = makeAdapter();
+    const deps = makeDeps(adapter);
+
+    const result = await handleMcpUp({}, deps);
+
+    expect(result.error).toMatch(/byte limit/);
+    expect(getServerMock).not.toHaveBeenCalled();
+    expect(deps.registryGetServer).not.toHaveBeenCalled();
+    expect(deps.detectClients).not.toHaveBeenCalled();
+    expect(adapter.addServer).not.toHaveBeenCalled();
   });
 
   it.skipIf(process.platform === "win32")("publishes auto-lock in the verified directory from the original parsed stack", async () => {

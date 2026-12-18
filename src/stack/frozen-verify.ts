@@ -19,6 +19,8 @@
 import type { LockFile, NpmIntegritySnapshot } from "./schema.js";
 import { isLockedRegistryServer } from "./schema.js";
 import { compareIntegrity } from "../registry/npm-integrity.js";
+import { mapWithConcurrency } from "../utils/concurrency.js";
+import { MAX_MANIFEST_CONCURRENCY } from "./limits.js";
 
 /** The npm-integrity fetcher (injected so tests and the CLI share one signature). */
 export type FetchNpmIntegrity = (
@@ -77,7 +79,7 @@ export interface IntegrityClassification {
 
 /**
  * Fetches npm's current published dist.integrity for every locked npm server with a
- * baseline (one batched Promise.all) and sorts every locked registry server into
+ * baseline with bounded concurrency and sorts every locked registry server into
  * buckets. Pure of output.
  */
 export async function classifyIntegrity(
@@ -99,8 +101,10 @@ export async function classifyIntegrity(
     .filter(([, l]) => l.npmIntegrity === undefined)
     .map(([name]) => name);
 
-  const fresh = await Promise.all(
-    checkable.map(([, l]) => fetchNpmIntegrity(l.identifier, l.npmIntegrity!.npmVersion))
+  const fresh = await mapWithConcurrency(
+    checkable,
+    MAX_MANIFEST_CONCURRENCY,
+    ([, l]) => fetchNpmIntegrity(l.identifier, l.npmIntegrity!.npmVersion)
   );
 
   const drift: IntegrityClassification["drift"] = [];

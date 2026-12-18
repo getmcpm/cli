@@ -68,6 +68,11 @@ create `~/.mcpm` while looking for pins.
 
 - **`mcpm.yaml`** carries a top-level `version: "1"`. New optional fields may be
   added; a breaking change bumps this and ships a documented migration.
+- Stack and lock inputs are stable no-follow regular-file snapshots of at most
+  1 MiB and may declare at most 256 servers. A server may declare at most 256
+  profiles and 256 environment variables; manifest names are capped at 1,024
+  characters, URLs at 8,192 and free text at 65,536. Lock, frozen-integrity and
+  frozen-provenance network work runs at most four server operations at once.
 - For a custom stack, the lock path inserts `-lock` before a final `.yaml` or
   `.yml` (case-insensitive). Otherwise it appends `-lock`, so `team.yaml.bak`
   maps to `team.yaml.bak-lock`.

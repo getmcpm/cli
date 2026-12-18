@@ -118,6 +118,9 @@ published section (it happened to #170).
 
 ### Security
 
+- Bound stack and lock reads, schema cardinality and manifest-controlled
+  registry, integrity, provenance and scanner concurrency. Oversized or
+  over-limit project manifests now fail before external work begins.
 - Make `mcpm update` fail closed before carrying environment values or remote
   headers to a changed package identity or URL origin. Same-package version
   updates and same-origin URL path changes continue to preserve user settings.

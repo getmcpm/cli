@@ -5,6 +5,10 @@ import type { ServerEntry } from "../../registry/types.js";
 import type { TrustScore } from "../../scanner/trust-score.js";
 import { parse as parseYaml } from "yaml";
 import { LockFileSchema } from "../../stack/schema.js";
+import {
+  MAX_MANIFEST_CONCURRENCY,
+  MAX_MANIFEST_SERVERS,
+} from "../../stack/limits.js";
 import { writeFile, mkdir, readFile } from "fs/promises";
 import path from "path";
 import os from "os";
@@ -111,6 +115,62 @@ servers:
         expect(locked.version).toBe("1.2.0"); // ^1.0.0 → highest 1.x
       }
     }
+  });
+
+  it("rejects an over-limit stack before scanner or registry work", async () => {
+    const declarations = Array.from(
+      { length: MAX_MANIFEST_SERVERS + 1 },
+      (_, i) => `  server-${i}:\n    version: latest\n`
+    ).join("");
+    const stackPath = await writeTempStackFile(
+      `version: "1"\nservers:\n${declarations}`
+    );
+    const deps = makeDeps();
+
+    await expect(handleLock({ stackFile: stackPath }, deps)).rejects.toThrow(/Too many servers/);
+
+    expect(deps.checkScannerAvailable).not.toHaveBeenCalled();
+    expect(deps.getServerVersions).not.toHaveBeenCalled();
+    expect(deps.getServer).not.toHaveBeenCalled();
+    expect(deps.scanTier2).not.toHaveBeenCalled();
+    expect(deps.writeLockFile).not.toHaveBeenCalled();
+  });
+
+  it("bounds concurrent resolution while retaining every legitimate server", async () => {
+    const count = MAX_MANIFEST_CONCURRENCY * 2 + 1;
+    const servers = Object.fromEntries(
+      Array.from({ length: count }, (_, i) => [`server-${i}`, { version: "latest" }])
+    );
+    let active = 0;
+    let maxActive = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const getServer = vi.fn(async (name: string, version?: string) => {
+      active++;
+      maxActive = Math.max(maxActive, active);
+      await gate;
+      active--;
+      return makeServerEntry(name, version ?? "1.0.0");
+    });
+    const deps = makeDeps({
+      readStackFile: vi.fn().mockResolvedValue({ version: "1", servers }),
+      getServer,
+    });
+
+    const pending = handleLock({ stackFile: "mcpm.yaml" }, deps);
+    await vi.waitFor(() => {
+      expect(getServer).toHaveBeenCalledTimes(MAX_MANIFEST_CONCURRENCY);
+    });
+    expect(maxActive).toBe(MAX_MANIFEST_CONCURRENCY);
+    release();
+    await pending;
+
+    const [, content] = (deps.writeLockFile as ReturnType<typeof vi.fn>).mock.calls[0];
+    const lock = LockFileSchema.parse(parseYaml(content));
+    expect(Object.keys(lock.servers)).toHaveLength(count);
+    expect(maxActive).toBeLessThanOrEqual(MAX_MANIFEST_CONCURRENCY);
   });
 
   it("resolves semver ranges using getServerVersions", async () => {

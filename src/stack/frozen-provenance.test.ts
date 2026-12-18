@@ -10,6 +10,7 @@ import { describe, it, expect, vi } from "vitest";
 import { classifyProvenance, type FetchNpmProvenance } from "./frozen-provenance.js";
 import { memoizeIntegrity, type FetchNpmIntegrity } from "./frozen-verify.js";
 import type { LockFile, NpmProvenanceSnapshot, TrustSnapshot } from "./schema.js";
+import { MAX_MANIFEST_CONCURRENCY } from "./limits.js";
 
 const ISSUER = "https://token.actions.githubusercontent.com";
 const SAN = "https://github.com/acme/pkg/.github/workflows/publish.yml@refs/tags/v1.0.0";
@@ -114,6 +115,47 @@ describe("classifyProvenance — PASS", () => {
     await classifyProvenance(lockOf({ a: npmServer("a-pkg", verifiedSnapshot()) }), integ, prov);
     // fetchNpmProvenance must receive the FRESHLY-fetched SRI as integritySri.
     expect(prov).toHaveBeenCalledWith("a-pkg", "1.0.0", { integritySri: SRI });
+  });
+
+  it("limits simultaneous provenance work and still rechecks every verified baseline", async () => {
+    const count = MAX_MANIFEST_CONCURRENCY * 2 + 1;
+    const servers = Object.fromEntries(
+      Array.from({ length: count }, (_, i) => [
+        `server-${i}`,
+        npmServer(`pkg-${i}`, verifiedSnapshot()),
+      ])
+    );
+    let active = 0;
+    let maxActive = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    async function throughGate<T>(value: T): Promise<T> {
+      active++;
+      maxActive = Math.max(maxActive, active);
+      await gate;
+      active--;
+      return value;
+    }
+    const integ = vi.fn(async (_id: string, npmVersion: string) =>
+      throughGate({ npmVersion, integrity: SRI })
+    );
+    const prov = vi.fn(async () => throughGate(verifiedSnapshot()));
+
+    const pending = classifyProvenance(lockOf(servers), integ, prov);
+    await vi.waitFor(() => {
+      expect(integ).toHaveBeenCalledTimes(MAX_MANIFEST_CONCURRENCY);
+    });
+    expect(maxActive).toBe(MAX_MANIFEST_CONCURRENCY);
+    release();
+    const verdict = await pending;
+
+    expect(verdict.ok).toBe(true);
+    expect(verdict.checkedVerifiedCount).toBe(count);
+    expect(integ).toHaveBeenCalledTimes(count);
+    expect(prov).toHaveBeenCalledTimes(count);
+    expect(maxActive).toBeLessThanOrEqual(MAX_MANIFEST_CONCURRENCY);
   });
 });
 
