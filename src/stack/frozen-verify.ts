@@ -19,6 +19,8 @@
 import type { LockFile, NpmIntegritySnapshot } from "./schema.js";
 import { isLockedRegistryServer } from "./schema.js";
 import { compareIntegrity } from "../registry/npm-integrity.js";
+import { mapWithConcurrency } from "../utils/concurrency.js";
+import { MAX_MANIFEST_CONCURRENCY } from "./limits.js";
 
 /** The npm-integrity fetcher (injected so tests and the CLI share one signature). */
 export type FetchNpmIntegrity = (
@@ -27,12 +29,8 @@ export type FetchNpmIntegrity = (
 ) => Promise<NpmIntegritySnapshot | undefined>;
 
 /**
- * Wrap a FetchNpmIntegrity so the integrity gate AND the provenance gate share ONE
- * fetch per coordinate in a single run. Both run concurrently (Promise.all), so the
- * cache stores the in-flight PROMISE (deduping concurrent calls), not just resolved
- * values. This removes the provenance gate's duplicate GET (halving the transient-
- * failure surface) and guarantees both gates see the SAME published record — no
- * mid-run republish can make them disagree about one coordinate.
+ * Cache in-flight requests for duplicate coordinates within a gate. Reuse the
+ * same published record across both gates, even if it changes mid-run.
  */
 export function memoizeIntegrity(fetch: FetchNpmIntegrity): FetchNpmIntegrity {
   const cache = new Map<string, Promise<NpmIntegritySnapshot | undefined>>();
@@ -77,7 +75,7 @@ export interface IntegrityClassification {
 
 /**
  * Fetches npm's current published dist.integrity for every locked npm server with a
- * baseline (one batched Promise.all) and sorts every locked registry server into
+ * baseline with bounded concurrency and sorts every locked registry server into
  * buckets. Pure of output.
  */
 export async function classifyIntegrity(
@@ -99,8 +97,10 @@ export async function classifyIntegrity(
     .filter(([, l]) => l.npmIntegrity === undefined)
     .map(([name]) => name);
 
-  const fresh = await Promise.all(
-    checkable.map(([, l]) => fetchNpmIntegrity(l.identifier, l.npmIntegrity!.npmVersion))
+  const fresh = await mapWithConcurrency(
+    checkable,
+    MAX_MANIFEST_CONCURRENCY,
+    ([, l]) => fetchNpmIntegrity(l.identifier, l.npmIntegrity!.npmVersion)
   );
 
   const drift: IntegrityClassification["drift"] = [];

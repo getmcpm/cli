@@ -46,7 +46,9 @@
 
 import type { LockFile, NpmProvenanceSnapshot } from "./schema.js";
 import { isLockedRegistryServer } from "./schema.js";
-import type { FetchNpmIntegrity } from "./frozen-verify.js";
+import { classifyIntegrity, frozenVerdict, memoizeIntegrity, type FetchNpmIntegrity } from "./frozen-verify.js";
+import { mapWithConcurrency } from "../utils/concurrency.js";
+import { MAX_MANIFEST_CONCURRENCY } from "./limits.js";
 
 /** The provenance fetcher (injected; the fetchNpmProvenance crypto-path subset). */
 export type FetchNpmProvenance = (
@@ -54,6 +56,18 @@ export type FetchNpmProvenance = (
   npmVersion: string,
   opts: { integritySri: string }
 ) => Promise<NpmProvenanceSnapshot | undefined>;
+
+/** Run the bounded pools in sequence so both gates share one concurrency limit. */
+export async function checkFrozenLock(
+  lockFile: LockFile,
+  fetchNpmIntegrity: FetchNpmIntegrity,
+  fetchNpmProvenance: FetchNpmProvenance
+) {
+  const fetchIntegrity = memoizeIntegrity(fetchNpmIntegrity);
+  const integrity = frozenVerdict(await classifyIntegrity(lockFile, fetchIntegrity));
+  const provenance = await classifyProvenance(lockFile, fetchIntegrity, fetchNpmProvenance);
+  return { integrity, provenance };
+}
 
 export type ProvenanceBlockReason = "signer-changed" | "regression" | "unverifiable";
 
@@ -109,10 +123,9 @@ function verifiedBaseline(locked: LockedNpmEntry): VerifiedBaseline | undefined 
  * the attestation. Pure of output; NEVER throws (the injected fetchers fail-open
  * to undefined, which classifies as `unverifiable`).
  *
- * ponytail: re-fetches integrity for the (tiny) verified subset rather than
- * threading classifyIntegrity's fetch — two GETs in a CI gate is nothing, and it
- * keeps the two classifiers independent. Share the fetch if a lock ever carries
- * dozens of verified servers (it won't).
+ * The classifier keeps its integrity dependency explicit so standalone callers
+ * remain fail-closed. Frozen/verify callers memoize that fetch across both gates,
+ * while this function bounds all eligible coordinates independently.
  */
 export async function classifyProvenance(
   lockFile: LockFile,
@@ -132,8 +145,10 @@ export async function classifyProvenance(
     );
 
   const blocks = (
-    await Promise.all(
-      checked.map(async ({ name, locked, baseline }) => {
+    await mapWithConcurrency(
+      checked,
+      MAX_MANIFEST_CONCURRENCY,
+      async ({ name, locked, baseline }) => {
         const coord = { name, identifier: locked.identifier, npmVersion: baseline.npmVersion };
         try {
           // The crypto verify binds the attestation's subject to the tarball npm
@@ -160,7 +175,7 @@ export async function classifyProvenance(
             detail: "re-verification errored this run (fetcher threw)",
           };
         }
-      })
+      }
     )
   ).filter((b): b is ProvenanceBlock => b !== undefined);
 

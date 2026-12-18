@@ -87,7 +87,7 @@ export const TOOL_DEFINITIONS = [
   },
   {
     name: "mcpm_audit_report",
-    description: "Versioned mcpm-store audit evidence with explicit inventory and check coverage; not a safety verdict.",
+    description: "Versioned mcpm-store registry and static audit evidence with explicit inventory and check coverage; does not invoke external scanners and is not a safety verdict.",
     inputSchema: { type: "object" as const, properties: {}, required: [] },
   },
   {

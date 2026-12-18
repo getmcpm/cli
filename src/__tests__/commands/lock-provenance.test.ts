@@ -89,6 +89,8 @@ describe("handleLock — provenance capture", () => {
     const error = Object.assign(new Error("EACCES: existing lock cannot be read"), { code: "EACCES" });
     const deps = makeDeps(entry(), { readExistingLock: vi.fn().mockRejectedValue(error) });
     await expect(handleLock({ stackFile: await writeTempStack() }, deps)).rejects.toBe(error);
+    expect(deps.checkScannerAvailable).not.toHaveBeenCalled();
+    expect(deps.getServer).not.toHaveBeenCalled();
     expect(deps.fetchNpmProvenance).not.toHaveBeenCalled();
     expect(deps.writeLockFile).not.toHaveBeenCalled();
   });

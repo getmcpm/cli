@@ -287,6 +287,7 @@ interface ClientPlan {
   readonly action: "enable" | "disable";
   readonly transforms: ReadonlyArray<{
     readonly name: string;
+    readonly expected: McpServerEntry;
     readonly nextEntry: McpServerEntry;
     readonly policy?: ClaudePolicyPlan;
   }>;
@@ -330,7 +331,7 @@ async function planForClient(
     };
   }
 
-  const transforms: { name: string; nextEntry: McpServerEntry; policy?: ClaudePolicyPlan }[] = [];
+  const transforms: { name: string; expected: McpServerEntry; nextEntry: McpServerEntry; policy?: ClaudePolicyPlan }[] = [];
   const consentedSet = new Set(consentedUnguarded);
 
   for (const [name, entry] of Object.entries(entries)) {
@@ -375,6 +376,7 @@ async function planForClient(
       assertGuardLaunchCompatible(clientId, entry);
       transforms.push({
         name,
+        expected: entry,
         nextEntry: wrapEntry(name, entry, deps.wrapContext, deps.confineMarkers?.get(name)),
       });
     } else {
@@ -387,7 +389,7 @@ async function planForClient(
         skipped.push({ name, reason: WRAP_REPAIR_MESSAGE });
         continue;
       }
-      transforms.push({ name, nextEntry: unwrapped });
+      transforms.push({ name, expected: entry, nextEntry: unwrapped });
     }
   }
 
@@ -423,9 +425,9 @@ async function applyPlan(plan: ClientPlan, deps: OrchestratorDeps): Promise<Clie
     reason?: string;
   }> = [];
 
-  for (const { name, nextEntry } of plan.transforms) {
+  for (const { name, expected, nextEntry } of plan.transforms) {
     try {
-      await adapter.replaceServer(configPath, name, nextEntry);
+      await adapter.replaceServer(configPath, name, nextEntry, expected);
       servers.push({ name, status: plan.action === "enable" ? "wrapped" : "unwrapped" });
     } catch (err) {
       servers.push({

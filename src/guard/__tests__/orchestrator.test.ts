@@ -2,7 +2,8 @@
  * Tests for orchestrator.ts — enable/disable/status across mocked adapters.
  */
 
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
+import { VSCodeAdapter } from "../../config/adapters/vscode.js";
 import type { ClientId } from "../../config/paths.js";
 import type { ConfigAdapter, McpServerEntry } from "../../config/adapters/index.js";
 import {
@@ -398,6 +399,51 @@ describe("enableGuardAcrossClients — F1 confine markers", () => {
     const deps = makeDeps({ cursor: makeAdapter("cursor", state) });
     await enableGuardAcrossClients(deps);
     expect(state["fs-mcp"]?.args).not.toContain("--confine-profile-hash");
+  });
+});
+
+describe.each(["enable", "disable"] as const)("Guard %s planned replacements", (action) => {
+  test.each(["target", "sibling"])("preserves a concurrent edit to the %s", async (changed) => {
+    const { mkdtemp, writeFile, readFile, rm } = await import("node:fs/promises");
+    const { join } = await import("node:path");
+    const { tmpdir } = await import("node:os");
+    const dir = await mkdtemp(join(tmpdir(), "mcpm-guard-plan-"));
+    try {
+      const file = join(dir, "mcp.json");
+      const adapter = new VSCodeAdapter();
+      const plain = { command: "node", args: ["fixture.js"], disabled: true };
+      const marker = { profileHash: "a".repeat(64), required: true };
+      const wrapped = wrapEntry("target", plain, wrapCtx, marker);
+      const target = action === "enable" ? plain : wrapped;
+      const sibling = { command: "other" };
+      const save = (servers: object) => writeFile(file, "// Keep this note\n" + JSON.stringify({ servers }));
+      await save({ target, sibling });
+      const replace = adapter.replaceServer.bind(adapter);
+      const edited = { ...(changed === "target" ? target : sibling), cwd: "/new" };
+      vi.spyOn(adapter, "replaceServer").mockImplementationOnce(async (...args) => {
+        await save({ target, sibling, [changed]: edited });
+        return replace(...args);
+      });
+
+      const run = action === "enable" ? enableGuardAcrossClients : disableGuardAcrossClients;
+      const summary = await run({
+        ...makeDeps({ vscode: adapter }), getConfigPath: () => file,
+        confineMarkers: new Map([["target", marker]]),
+      }, { server: "target" });
+
+      const entries = await adapter.read(file);
+      expect(entries[changed]).toEqual(edited);
+      expect(await readFile(file, "utf8")).toContain("// Keep this note");
+      if (changed === "target") {
+        expect(summary.totalChanged).toBe(0);
+        expect(summary.clients[0].servers[0]).toMatchObject({
+          status: "skipped", reason: expect.stringMatching(/concurrent edits/),
+        });
+      } else {
+        expect(summary.totalChanged).toBe(1);
+        expect(entries.target).toEqual(action === "enable" ? wrapped : plain);
+      }
+    } finally { await rm(dir, { recursive: true, force: true }); }
   });
 });
 

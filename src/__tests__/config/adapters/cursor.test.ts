@@ -7,13 +7,9 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-vi.mock("fs/promises", () => ({
-  readFile: vi.fn(),
-  writeFile: vi.fn(),
-  rename: vi.fn(),
-  mkdir: vi.fn(),
-  lstat: vi.fn(),
-  unlink: vi.fn(),
+vi.mock("fs/promises", () => import("./mock-fs.js"));
+vi.mock("proper-lockfile", () => ({
+  default: { lock: async () => async () => {} },
 }));
 
 import { readFile, writeFile, rename, lstat, unlink } from "fs/promises";

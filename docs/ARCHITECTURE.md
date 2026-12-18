@@ -144,10 +144,17 @@ For new profiles, Guard derives the [scratch directory](GUARD.md#the-standard-ti
 the sanitized server name and the first eight hexadecimal digits of the
 original name's SHA-256 hash.
 
-`BaseAdapter.writeAtomic` saves existing configuration text to `<config>.bak`
-only if that backup is absent. Valid UTF-8 text retains its formatting and
-comments. Decoding can replace invalid byte sequences. Later adapter writes
-leave the backup untouched, so it may predate the change you want to undo.
+Adapter mutations lock the complete read-modify-write transaction for each
+configuration path. `update`, `up`, `guard enable` and `guard disable` compare
+the planned server entry under that lock before overwriting it. Changes to
+other servers are preserved.
+A lock release failure warns without changing the write result.
+`BaseAdapter.writeAtomic` rejects a changed file identity
+before commit, stages each write at a writer-owned sibling path and saves
+existing configuration text to `<config>.bak` only if that backup is absent.
+Valid UTF-8 text retains its formatting and comments. Decoding can replace
+invalid byte sequences. Later adapter writes leave the backup untouched, so it
+may predate the change you want to undo.
 Before applying a batch, `guard enable` and `guard disable` separately attempt
 to snapshot each affected config as `<config>.guard-enable.bak` or
 `<config>.guard-disable.bak`. A failed batch snapshot does not stop the operation.

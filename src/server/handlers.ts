@@ -6,8 +6,7 @@
  */
 
 import path from "node:path";
-import { buildAuditReport, type AuditReportDeps, type AuditReportModel } from "../commands/audit-report.js";
-import { checkScannerAvailable, scanTier2 } from "../scanner/tier2.js";
+import { buildStoreAuditReport, type AuditReportBaseDeps, type AuditReportModel } from "../commands/audit-report.js";
 import { InstalledServerNotFoundError } from "../store/servers.js";
 import type { ClientId } from "../config/paths.js";
 import { clientConfigNotDetected } from "../config/detector.js";
@@ -67,10 +66,7 @@ function validateMcpServerName(name: string): void {
 // ---------------------------------------------------------------------------
 
 export interface ServerDeps {
-  getAuditInventory?: AuditReportDeps["getAuditInventory"];
-  scannerConfigured?: AuditReportDeps["scannerConfigured"];
-  checkScannerAvailable?: AuditReportDeps["checkScannerAvailable"];
-  scanTier2?: AuditReportDeps["scanTier2"];
+  getAuditInventory?: AuditReportBaseDeps["getAuditInventory"];
   registrySearch: (query: string, limit: number) => Promise<ServerEntry[]>;
   registryGetServer: (name: string) => Promise<ServerEntry>;
   detectClients: () => Promise<ClientId[]>;
@@ -885,15 +881,12 @@ export function extractKeywords(description: string): string[] {
   return tokens.length > 0 ? tokens : [description.trim()];
 }
 
-/** Same bounded store report as CLI; no client inspection or server execution. */
+/** Bounded read-only store report; external execution remains on explicit CLI paths. */
 export function handleAuditReport(deps: ServerDeps): Promise<AuditReportModel> {
-  return buildAuditReport({
+  return buildStoreAuditReport({
     getAuditInventory: deps.getAuditInventory,
-    scannerConfigured: deps.scannerConfigured,
     getServer: deps.registryGetServer,
     scanTier1: deps.scanTier1,
     computeTrustScore: deps.computeTrustScore,
-    checkScannerAvailable: deps.checkScannerAvailable ?? (() => checkScannerAvailable({ onWarn: () => undefined })),
-    scanTier2: deps.scanTier2 ?? scanTier2,
   });
 }

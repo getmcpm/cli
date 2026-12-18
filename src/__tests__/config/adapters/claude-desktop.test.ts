@@ -7,16 +7,13 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-vi.mock("fs/promises", () => ({
-  readFile: vi.fn(),
-  writeFile: vi.fn(),
-  rename: vi.fn(),
-  mkdir: vi.fn(),
-  lstat: vi.fn(),
-  unlink: vi.fn(),
+vi.mock("fs/promises", () => import("./mock-fs.js"));
+vi.mock("proper-lockfile", () => ({
+  default: { lock: vi.fn(async () => async () => {}) },
 }));
 
-import { readFile, writeFile, rename, mkdir, lstat, unlink } from "fs/promises";
+import lockfile from "proper-lockfile";
+import { open, readFile, writeFile, rename, mkdir, lstat, unlink } from "fs/promises";
 import { ClaudeDesktopAdapter } from "../../../config/adapters/claude-desktop.js";
 import type { McpServerEntry } from "../../../config/adapters/index.js";
 
@@ -44,6 +41,42 @@ describe("ClaudeDesktopAdapter", () => {
     // Config path is a regular file (not a symlink) by default.
     mockLstat.mockResolvedValue({ isSymbolicLink: () => false });
     mockUnlink.mockResolvedValue(undefined);
+  });
+
+  // -------------------------------------------------------------------------
+  // Lock and staging failures
+  // -------------------------------------------------------------------------
+
+  it("keeps successful and failed write outcomes when lock release fails", async () => {
+    const release = vi.fn().mockRejectedValue(new Error("private detail"));
+    vi.mocked(lockfile.lock).mockResolvedValue(release);
+    const warn = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    try {
+      mockReadFile.mockResolvedValue(makeConfig({}));
+      await expect(adapter.addServer(CONFIG_PATH, "srv", {})).resolves.toBeUndefined();
+      expect(mockRename).toHaveBeenCalledOnce();
+      mockRename.mockRejectedValue(new Error("rename failed"));
+      await expect(adapter.addServer(CONFIG_PATH, "srv", {})).rejects.toThrow("rename failed");
+      expect(release).toHaveBeenCalledTimes(2);
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/release.*lock/i));
+      expect(warn.mock.calls.flat().join("")).not.toContain("private detail");
+    } finally { warn.mockRestore(); }
+  });
+
+  it("cleans up its own staging file after a partial write fails", async () => {
+    mockReadFile.mockRejectedValue(Object.assign(new Error("missing"), { code: "ENOENT" }));
+    mockWriteFile.mockRejectedValueOnce(new Error("disk full"));
+    await expect(adapter.addServer(CONFIG_PATH, "srv", {})).rejects.toThrow("disk full");
+    expect(mockUnlink).toHaveBeenCalledWith(mockWriteFile.mock.calls[0][0]);
+    expect(mockRename).not.toHaveBeenCalled();
+  });
+
+  it("does not remove a staging path when exclusive creation fails", async () => {
+    mockReadFile.mockRejectedValue(Object.assign(new Error("missing"), { code: "ENOENT" }));
+    vi.mocked(open).mockRejectedValueOnce(Object.assign(new Error("exists"), { code: "EEXIST" }));
+    await expect(adapter.addServer(CONFIG_PATH, "srv", {})).rejects.toThrow("exists");
+    expect(mockUnlink).not.toHaveBeenCalled();
+    expect(mockRename).not.toHaveBeenCalled();
   });
 
   // -------------------------------------------------------------------------
@@ -322,25 +355,24 @@ describe("ClaudeDesktopAdapter", () => {
   // -------------------------------------------------------------------------
 
   describe("symlink safety", () => {
-    // #26: the .tmp is created exclusively (O_CREAT|O_EXCL via flag "wx") and
-    // any stale .tmp is unlinked first, so a pre-placed .tmp symlink cannot
-    // redirect the write. Pre-fix code used a plain writeFile (no flag).
-    it("writes .tmp exclusively and unlinks any stale .tmp first", async () => {
+    // #26: the unique .tmp is created exclusively (O_CREAT|O_EXCL via flag
+    // "wx") so another writer's fixed staging path is never claimed.
+    it("writes to a unique .tmp without unlinking the shared legacy path", async () => {
       // No existing config → no .bak, so the only writeFile is the .tmp.
       const enoent = Object.assign(new Error("ENOENT"), { code: "ENOENT" });
       mockReadFile.mockRejectedValue(enoent);
       const entry: McpServerEntry = { command: "npx", args: [] };
       await adapter.addServer(CONFIG_PATH, "srv", entry);
 
-      // Stale .tmp removed before the exclusive create.
-      expect(mockUnlink).toHaveBeenCalledWith(`${CONFIG_PATH}.tmp`);
       const [tmpPath, , tmpOpts] = mockWriteFile.mock.calls[0] as [
         string,
         string,
         { flag?: string },
       ];
-      expect(tmpPath).toBe(`${CONFIG_PATH}.tmp`);
+      expect(tmpPath).toMatch(/\.tmp$/);
+      expect(tmpPath).not.toBe(`${CONFIG_PATH}.tmp`);
       expect(tmpOpts.flag).toBe("wx");
+      expect(mockUnlink).not.toHaveBeenCalledWith(`${CONFIG_PATH}.tmp`);
     });
 
     // #26: refuse to write through a symlinked config path (lstat check).

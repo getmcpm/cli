@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { CursorAdapter } from "../../config/adapters/cursor.js";
+import { ClaudeDesktopAdapter } from "../../config/adapters/claude-desktop.js";
 import { wrapEntry } from "../../guard/wrap.js";
 import { Command } from "commander";
 import { handleUp, registerUpCommand } from "../../commands/up.js";
@@ -160,6 +162,25 @@ describe("handleUp", () => {
     expect([preview.command, ...preview.args]).toEqual([written.command, ...written.args]);
   });
 
+  it.each([false, true])("leaves a newly guarded target alone (previously present: %s)", async (present) => {
+    const stackFile = await writeStackAndLock(basicStack, basicLock);
+    const file = path.join(path.dirname(stackFile), "config.json");
+    const adapter = new ClaudeDesktopAdapter();
+    const name = "io.github.test/server-a";
+    const original = { command: "npx", args: ["-y", "@test/server-a@1.2.0"] };
+    const guarded = wrapEntry(name, original, { mcpmBinary: "mcpm" });
+    if (present) await adapter.addServer(file, name, original);
+    const deps = makeDeps({
+      getAdapter: () => adapter, getPath: () => file,
+      checkScannerAvailable: async () => {
+        await adapter.addServer(file, name, guarded, { force: true });
+        return false;
+      },
+    });
+    await expect(handleUp({ stackFile, allowEnvFile: false }, deps)).rejects.toThrow(/could not be installed/);
+    expect((await adapter.read(file))[name]).toEqual(guarded);
+  });
+
   it("installs all servers from yaml + lock", async () => {
     const stackPath = await writeStackAndLock(basicStack, basicLock);
     const deps = makeDeps();
@@ -172,7 +193,7 @@ describe("handleUp", () => {
       "/mock/config.json",
       "io.github.test/server-a",
       expect.objectContaining({ command: "npx" }),
-      { force: true }
+      { force: true, expected: undefined }
     );
   });
 
@@ -822,6 +843,26 @@ servers:
     expect(adapter.addServer).not.toHaveBeenCalled();
   });
 
+  it("preserves a Guard entry committed just before the URL write", async () => {
+    const stackFile = await writeStackAndLock(urlStack("https://example.invalid/mcp"), basicLock);
+    const file = path.join(path.dirname(stackFile), "cursor.json");
+    const name = "io.github.test/remote";
+    const adapter = new CursorAdapter();
+    const guarded = wrapEntry(name, { command: "node", args: ["fixture.js"] }, { mcpmBinary: "mcpm" });
+    const add = adapter.addServer.bind(adapter);
+    vi.spyOn(adapter, "addServer").mockImplementationOnce(async (...args) => {
+      await add(file, name, guarded);
+      return add(...args);
+    });
+    const deps = makeDeps({
+      detectClients: async () => ["cursor"], getAdapter: () => adapter, getPath: () => file,
+      recordUnguardedConsent: vi.fn().mockResolvedValue(undefined),
+    });
+    await expect(handleUp({ stackFile, allowUnguarded: true, allowEnvFile: false }, deps)).rejects.toThrow(/could not be installed/);
+    expect((await adapter.read(file))[name]).toEqual(guarded);
+    expect(deps.recordUnguardedConsent).not.toHaveBeenCalled();
+  });
+
   it("installs a valid https url: server to Cursor (with H9 consent)", async () => {
     const stackPath = await writeStackAndLock(urlStack("https://api.example.com/mcp"), basicLock);
     const adapter = makeAdapter();
@@ -838,7 +879,7 @@ servers:
       "/mock/config.json",
       "io.github.test/remote",
       { url: "https://api.example.com/mcp" },
-      { force: true }
+      { force: true, expected: undefined }
     );
   });
 

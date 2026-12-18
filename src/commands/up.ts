@@ -53,9 +53,9 @@ import { extractRegistryMeta } from "../utils/format-trust.js";
 import { assessServerStatus } from "../scanner/registry-status.js";
 import { applyKeychainSecrets, KEYCHAIN_GUARD_GUIDANCE, type SecretsMode, setSecrets as _setSecrets } from "../store/keychain.js";
 import { isNewUnguarded } from "../guard/unguarded.js";
-import { classifyIntegrity, frozenVerdict, memoizeIntegrity } from "../stack/frozen-verify.js";
+import { classifyIntegrity } from "../stack/frozen-verify.js";
 import {
-  classifyProvenance,
+  checkFrozenLock,
   type FetchNpmProvenance,
   type ProvenanceBlock,
 } from "../stack/frozen-provenance.js";
@@ -319,7 +319,7 @@ export async function handleUp(
     const publication = await deps.getServer(name, locked.version);
     const coordinate = bindLockedPackage(publication, locked, name);
     const entries = new Map<ClientId, McpServerEntry>();
-    const wrappers = new Map<ClientId, McpServerEntry>();
+    const originals = new Map<ClientId, McpServerEntry>();
     for (const client of clients) {
       const next = resolveInstallEntry(publication, client, coordinate);
       let malformed = false;
@@ -328,6 +328,7 @@ export async function handleUp(
       }))[name];
       if (malformed) throw new Error(`Malformed client entry for ${name}; repair it before installing the locked package`);
       if (!configured) { entries.set(client, next); continue; }
+      originals.set(client, configured);
       assertUnambiguousWrap(configured);
       const existing = isWrapped(configured) ? unwrapEntry(configured) : configured;
       if (!existing) throw new Error(`Malformed guard marker for ${name}; refusing to replace it`);
@@ -356,11 +357,10 @@ export async function handleUp(
         // Check newly declared keys too, before resolving/persisting secret values.
         const declared = Object.fromEntries(Object.keys(server.env ?? {}).map((key) => [key, ""]));
         rewrapEntry(configured, { ...merged, env: { ...merged.env, ...declared } });
-        wrappers.set(client, configured);
       }
       entries.set(client, merged);
     }
-    plans.set(name, { publication, entries, wrappers });
+    plans.set(name, { publication, entries, originals });
   }
 
   // Step 5: Load .env file for env var resolution.
@@ -384,8 +384,8 @@ export async function handleUp(
           envFileVars.vars[key] !== undefined || (options.allowProcessEnv !== false && process.env[key] !== undefined))
         .map(([key]) => [key, ""]));
       const original = { ...entry, env: { ...entry.env, ...declared } };
-      const wrapper = plan.wrappers.get(client);
-      const policy = await adapter.planServerChange(deps.getPath(client), name, wrapper ? rewrapEntry(wrapper, original) : original);
+      const configured = plan.originals.get(client);
+      const policy = await adapter.planServerChange(deps.getPath(client), name, configured && isWrapped(configured) ? rewrapEntry(configured, original) : original);
       if (policy.filePolicy !== "preserved") throw new Error(`Claude Code file policy ${policy.filePolicy}: ${policy.reason}`);
       deps.output(`Claude Code file policy preserved for ${name}; overall host policy UNKNOWN (server-managed/MDM/registry/session/other projects unobserved).\n`);
     }
@@ -601,7 +601,7 @@ async function backupConfigs(
 interface RegistryPlan {
   publication: ServerEntry;
   entries: Map<ClientId, McpServerEntry>;
-  wrappers: Map<ClientId, McpServerEntry>;
+  originals: Map<ClientId, McpServerEntry>;
 }
 
 interface ProcessInput {
@@ -773,8 +773,9 @@ async function processServer(input: ProcessInput): Promise<ServerResult> {
       };
       const adapter = deps.getAdapter(clientId);
       const configPath = deps.getPath(clientId);
-      const wrapper = input.plan!.wrappers.get(clientId);
-      await adapter.addServer(configPath, name, wrapper ? rewrapEntry(wrapper, entryWithEnv) : entryWithEnv, { force: true });
+      const expected = input.plan!.originals.get(clientId);
+      const next = expected && isWrapped(expected) ? rewrapEntry(expected, entryWithEnv) : entryWithEnv;
+      await adapter.addServer(configPath, name, next, { force: true, expected });
       installedClients.push(clientId);
     } catch (err) {
       clientErrors.push(`${clientId}: ${err instanceof Error ? err.message : String(err)}`);
@@ -895,15 +896,7 @@ async function runFrozenPass(
   deps: Pick<UpDeps, "fetchNpmIntegrity" | "fetchNpmProvenance" | "output">
 ): Promise<void> {
   assertLockedPackageConsistency(lockFile);
-  // Two independent fail-closed gates in parallel: integrity drift (H11) and
-  // provenance crypto-regression (F8/B3, evidence-gated to crypto-`verified`
-  // servers). Both read npm's integrity for a checked coordinate, so memoize the
-  // fetcher — one GET per coordinate, and the two gates can never disagree.
-  const fetchIntegrity = memoizeIntegrity(deps.fetchNpmIntegrity);
-  const [v, pv] = await Promise.all([
-    classifyIntegrity(lockFile, fetchIntegrity).then(frozenVerdict),
-    classifyProvenance(lockFile, fetchIntegrity, deps.fetchNpmProvenance),
-  ]);
+  const { integrity: v, provenance: pv } = await checkFrozenLock(lockFile, deps.fetchNpmIntegrity, deps.fetchNpmProvenance);
   const provBlocks = pv.blocks;
 
   // Servers --frozen can't integrity-check (pypi/oci have no baseline mechanism;
@@ -1153,7 +1146,8 @@ async function processUrlServer(
   for (const clientId of cursorClients) {
     const adapter = deps.getAdapter(clientId);
     const configPath = deps.getPath(clientId);
-    await adapter.addServer(configPath, name, { url }, { force: true });
+    const expected = (await adapter.read(configPath))[name];
+    await adapter.addServer(configPath, name, { url }, { force: true, expected });
   }
 
   return { name, status: "installed", message: `URL ${url} → Cursor` };

@@ -7,7 +7,7 @@
  * - integrity equal → no drift output, install proceeds normally
  * - fresh undefined for N servers → exactly ONE offline batch line (not N)
  * - npm server with absent npmIntegrity baseline → exactly ONE absent-baseline line, no fetch
- * - fetchNpmIntegrity called N times via Promise.all (not serially)
+ * - fetchNpmIntegrity called once per server with bounded parallelism
  * - drift NEVER changes ServerResult or summary counts (WARN-only)
  * - output does NOT contain "serving different bytes" (honesty boundary)
  */
@@ -20,6 +20,9 @@ import type { ServerEntry } from "../../registry/types.js";
 import type { TrustScore } from "../../scanner/trust-score.js";
 import type { McpServerEntry } from "../../config/adapters/index.js";
 import type { NpmIntegritySnapshot } from "../../registry/npm-integrity.js";
+import { classifyIntegrity } from "../../stack/frozen-verify.js";
+import type { LockFile } from "../../stack/schema.js";
+import { MAX_MANIFEST_CONCURRENCY } from "../../stack/limits.js";
 import { writeFile, mkdtemp } from "fs/promises";
 import path from "path";
 import os from "os";
@@ -387,10 +390,10 @@ servers:
   });
 
   // ---------------------------------------------------------------------------
-  // Promise.all: fetchNpmIntegrity called N times (not serially)
+  // Bounded fan-out: every baseline is checked without unbounded parallelism
   // ---------------------------------------------------------------------------
 
-  it("calls fetchNpmIntegrity N times (once per checkable server) in parallel", async () => {
+  it("calls fetchNpmIntegrity once per checkable server", async () => {
     const stack = `
 version: "1"
 servers:
@@ -451,6 +454,57 @@ servers:
     // Called with npmIntegrity.npmVersion (the npm coordinate), not locked.version
     expect(fetchNpmIntegrity).toHaveBeenCalledWith("@test/server-a", "1.0.0");
     expect(fetchNpmIntegrity).toHaveBeenCalledWith("@test/server-b", "1.0.0");
+  });
+
+  it("limits simultaneous integrity fetches and still checks every baseline", async () => {
+    const count = MAX_MANIFEST_CONCURRENCY * 2 + 1;
+    const servers = Object.fromEntries(
+      Array.from({ length: count }, (_, i) => [
+        `server-${i}`,
+        {
+          version: "1.0.0",
+          registryType: "npm",
+          identifier: `@test/server-${i}`,
+          trust: {
+            score: 75,
+            maxPossible: 80,
+            level: "safe" as const,
+            assessedAt: "2026-04-05T10:00:00Z",
+          },
+          npmIntegrity: { npmVersion: "1.0.0", integrity: SRI_OLD },
+        },
+      ])
+    );
+    const lock: LockFile = {
+      lockfileVersion: 1,
+      lockedAt: "2026-04-05T10:00:00Z",
+      servers,
+    };
+    let active = 0;
+    let maxActive = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const fetchNpmIntegrity = vi.fn(async (_identifier: string, npmVersion: string) => {
+      active++;
+      maxActive = Math.max(maxActive, active);
+      await gate;
+      active--;
+      return { npmVersion, integrity: SRI_OLD };
+    });
+
+    const pending = classifyIntegrity(lock, fetchNpmIntegrity);
+    await vi.waitFor(() => {
+      expect(fetchNpmIntegrity).toHaveBeenCalledTimes(MAX_MANIFEST_CONCURRENCY);
+    });
+    expect(maxActive).toBe(MAX_MANIFEST_CONCURRENCY);
+    release();
+    const classification = await pending;
+
+    expect(fetchNpmIntegrity).toHaveBeenCalledTimes(count);
+    expect(classification.checkedNpmCount).toBe(count);
+    expect(maxActive).toBeLessThanOrEqual(MAX_MANIFEST_CONCURRENCY);
   });
 
   // ---------------------------------------------------------------------------

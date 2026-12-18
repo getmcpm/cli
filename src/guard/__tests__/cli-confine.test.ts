@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, test, beforeEach, afterEach, vi } from "vitest";
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync } from "node:fs";
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { _resetCachedStorePath } from "../../store/index.js";
@@ -168,7 +168,7 @@ describe("runEnableCommand --confine (end-to-end)", () => {
   test("distinguishes enrollment from a failed client write", async () => {
     const original = { probe: { command: "node", args: ["x.js"] } };
     writeCursor(original);
-    mkdirSync(`${cursorConfig()}.tmp`); // prevent the adapter's atomic replacement
+    symlinkSync(tmpHome, `${cursorConfig()}.lock`, "junction"); // adapter refuses a linked lock
     const io = collect();
     await runEnableCommand({ client: "cursor", server: "probe", confine: "standard", write: io.write });
     expect(readCursor()).toEqual(original);

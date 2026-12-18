@@ -146,7 +146,7 @@ export function registerTools(
   server.registerTool("mcpm_audit_report", {
     inputSchema: NoArgsInput,
     outputSchema: AuditReportOutput,
-    description: "Report versioned mcpm-store audit evidence with inventory and check coverage. Empty, incomplete and not_run are not safety verdicts. Does not inspect clients or launch MCP servers itself; an explicitly configured external scanner can execute and have side effects.",
+    description: "Report versioned mcpm-store registry and static audit evidence with inventory and check coverage. Empty, incomplete and not_run are not safety verdicts. Does not inspect clients, launch MCP servers or invoke an external scanner.",
     annotations: { readOnlyHint: true },
   }, async () => {
     try {

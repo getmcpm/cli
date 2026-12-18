@@ -20,7 +20,9 @@ the server was added.
 Use `mcpm export` to draft a stack from client configurations. Run
 `mcpm export --preflight` first and inspect the [coverage and duplicate
 report](CONTRACTS.md#export---preflight-schema-version-1). Resolve any
-omissions, unreadable sources or conflicts before exporting.
+omissions, unreadable sources or conflicts before exporting. If `stackError`
+is `unrepresentable-stack`, reduce the combined declarations to fit the stack
+limits of 256 servers and 1 MiB of YAML before retrying.
 
 Even with `ready: true`, export keeps only the first readable definition
 for each name. It copies a nonempty `url` field. Otherwise it writes

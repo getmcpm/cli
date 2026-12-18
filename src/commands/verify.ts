@@ -16,15 +16,9 @@ import type { LockFile, StackFile } from "../stack/schema.js";
 import { BASELINE_RECOVERY } from "./lock-guidance.js";
 import { lockPathFor } from "../stack/paths.js";
 import { assertLockedPackageConsistency } from "../registry/package-coordinate.js";
+import type { FetchNpmIntegrity, FrozenBlock } from "../stack/frozen-verify.js";
 import {
-  classifyIntegrity,
-  frozenVerdict,
-  memoizeIntegrity,
-  type FetchNpmIntegrity,
-  type FrozenBlock,
-} from "../stack/frozen-verify.js";
-import {
-  classifyProvenance,
+  checkFrozenLock,
   type FetchNpmProvenance,
   type ProvenanceBlock,
 } from "../stack/frozen-provenance.js";
@@ -127,15 +121,7 @@ export async function verifyHandler(deps: VerifyDeps, opts: VerifyOpts = {}): Pr
     // the second reading.
     const vacuous = Object.keys(lockFile.servers).length === 0 && stackFile === null;
 
-    // Two independent, fail-closed gates run in parallel: integrity drift (H11) and
-    // provenance crypto-regression (F8/B3). The run passes only if BOTH pass. Both
-    // read npm's integrity per checked coordinate, so memoize the fetcher — one GET
-    // per coordinate, and the two gates can never disagree about the same record.
-    const fetchIntegrity = memoizeIntegrity(deps.fetchNpmIntegrity);
-    const [v, pv] = await Promise.all([
-      classifyIntegrity(lockFile, fetchIntegrity).then(frozenVerdict),
-      classifyProvenance(lockFile, fetchIntegrity, deps.fetchNpmProvenance),
-    ]);
+    const { integrity: v, provenance: pv } = await checkFrozenLock(lockFile, deps.fetchNpmIntegrity, deps.fetchNpmProvenance);
 
     const blocked: VerifyBlocked[] = v.blocks.map((b) =>
       b.reason === "missing-baseline"

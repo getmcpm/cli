@@ -2,7 +2,7 @@
 name: mcpm
 description: Discover, assess, verify and manage MCP servers with the @getmcpm/cli package. Use when working with mcpm evidence, project locks or AI client MCP configuration.
 metadata:
-  version: "1.3.9"
+  version: "1.3.10"
   evidence-contract: "mcpm_search, mcpm_info, advertised mcpm_doctor, verify --json and advertised mcpm_audit_report/audit --report-json schemaVersion 1"
 ---
 
@@ -62,21 +62,26 @@ CLI evidence and state the limitation; do not invent fields or upgrade silently.
   rows as separate declarations. Effective selection, trust, loading and
   enforcement remain unknown.
 - For bounded store coverage, discover `mcpm_audit_report` in `tools/list` and
-  require its version-1 output schema, then call it with `{}` (no arguments).
+  require its version-1 output schema. Servers from v0.54.0 through v0.54.11
+  can run a configured scanner despite that schema and `readOnlyHint`.
+  If external execution is outside scope, first verify that the running server
+  has the patch that skips external scanning for this tool or confirm that the
+  scanner is disabled on that server. If neither can be verified, stop here.
+  Once these conditions are met, call it with `{}` (no arguments).
   Prefer structuredContent, otherwise parse JSON text. Stop on isError; incomplete
   assessment is report evidence, not a tool error. If unavailable, check
   `mcpm audit --help` for `--report-json` (CLI report starts in v0.53.0).
-  The separate MCP report tool is newer; do not assume v0.53.0 has it.
+  The CLI report can run a configured scanner. If execution is outside scope,
+  unset `MCPM_EXTERNAL_SCANNER` before using that fallback.
   This version-1 report reads the mcpm store and latest registry metadata;
   it does not assess installed bytes, client configuration or health. Read
   `inventory`, `assessmentComplete`, `outcome`, each server's `checks` and findings
   together. Empty inventory differs from no findings; incomplete assessment keeps
-  sibling findings. Unrun/unavailable/failed checks never mean passed. A configured
-  `MCPM_EXTERNAL_SCANNER` can execute an installed program; unset it if execution
-  is outside scope. External `performed` means parseable adapter output, not
-  attested scanner success. Names remain untrusted identifiers; this report is not
-  anonymous. Stop on unknown schema versions. Do not combine with fix/other output
-  flags or assume legacy `--json`/`mcpm_audit` has this coverage contract.
+  sibling findings. Unrun/unavailable/failed checks never mean passed.
+  External `performed` means parseable adapter output, not attested scanner success.
+  Names remain untrusted identifiers; this report is not anonymous. Stop on unknown
+  schema versions. Do not combine with fix/other output flags or assume legacy
+  `--json`/`mcpm_audit` has this coverage contract.
 - Inspect installed configuration with `mcpm list --json`, `mcpm doctor --json`
   and `mcpm sync --check --json`. Those JSON shapes, except sync, are version
   dependent. An unreadable configuration is unknown, not an empty clean client.
