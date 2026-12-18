@@ -52,13 +52,15 @@ export interface ConfigAdapter {
   /**
    * Add a new server entry. Throws if the server name already exists
    * (unless options.force is true, in which case it overwrites).
+   * When supplied, expected must match the planned entry (including a raw
+   * malformed entry during repair). Explicit undefined means absent.
    * Creates the file (with correct structure) if it does not exist.
    */
   addServer(
     configPath: string,
     name: string,
     entry: McpServerEntry,
-    options?: { force?: boolean }
+    options?: { force?: boolean; expected?: unknown }
   ): Promise<void>;
 
   /** Remove a server entry. Throws if the server name is not found. */

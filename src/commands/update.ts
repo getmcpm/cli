@@ -76,7 +76,7 @@ async function readExistingEntry(
   name: string,
   onNote: (message: string) => void,
   onNeighbour: (clientId: ClientId, skipped: string) => void
-): Promise<McpServerEntry | undefined> {
+): Promise<{ configured: McpServerEntry | undefined; expected: unknown }> {
   const adapter = getAdapter(clientId);
   const configPath = getConfigPath(clientId);
   // #59: since #23 (v0.34.0) an entry failing shape validation is omitted
@@ -96,6 +96,7 @@ async function readExistingEntry(
   // can be carried into a valid entry; any key that cannot is NAMED rather
   // than dropped in silence.
   let recovered: McpServerEntry | undefined;
+  let malformedEntry: unknown;
   let malformedGuard = false;
   const servers = await adapter.read(configPath, (skipped, raw) => {
     if (skipped !== name) {
@@ -107,6 +108,7 @@ async function readExistingEntry(
       onNeighbour(clientId, skipped);
       return;
     }
+    malformedEntry = raw;
     recovered = {};
     const rawArgs = (raw as { args?: unknown } | null | undefined)?.args;
     const rawCommand = (raw as { command?: unknown } | null | undefined)?.command;
@@ -159,7 +161,7 @@ async function readExistingEntry(
     if (Object.keys(kept).length > 0) recovered = { ...recovered, env: kept };
   });
   if (malformedGuard) throw new Error("Malformed guarded entry; repair it before updating so the guard is not removed");
-  return servers[name] ?? recovered;
+  return { configured: servers[name] ?? recovered, expected: servers[name] ?? malformedEntry };
 }
 
 /** Identify the credential recipient selected by a validated registry launch. */
@@ -409,7 +411,7 @@ export async function handleUpdate(
     }
     for (const [clientId, rawEntry] of resolved) {
       try {
-        const configured = await readExistingEntry(
+        const { configured, expected } = await readExistingEntry(
           getAdapter,
           getConfigPath,
           clientId,
@@ -458,7 +460,7 @@ export async function handleUpdate(
         const newEntry = wrapped ? rewrapEntry(configured, merged) : merged;
         const adapter = getAdapter(clientId);
         const configPath = getConfigPath(clientId);
-        await adapter.addServer(configPath, r.name, newEntry, { force: true });
+        await adapter.addServer(configPath, r.name, newEntry, { force: true, expected });
         written += 1;
         writtenPairs.add(JSON.stringify([clientId, r.name]));
       } catch (err) {

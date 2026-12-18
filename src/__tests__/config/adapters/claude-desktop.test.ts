@@ -7,19 +7,13 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-vi.mock("fs/promises", () => ({
-  readFile: vi.fn(),
-  writeFile: vi.fn(),
-  rename: vi.fn(),
-  mkdir: vi.fn(),
-  lstat: vi.fn(),
-  unlink: vi.fn(),
-}));
+vi.mock("fs/promises", () => import("./mock-fs.js"));
 vi.mock("proper-lockfile", () => ({
-  default: { lock: async () => async () => {} },
+  default: { lock: vi.fn(async () => async () => {}) },
 }));
 
-import { readFile, writeFile, rename, mkdir, lstat, unlink } from "fs/promises";
+import lockfile from "proper-lockfile";
+import { open, readFile, writeFile, rename, mkdir, lstat, unlink } from "fs/promises";
 import { ClaudeDesktopAdapter } from "../../../config/adapters/claude-desktop.js";
 import type { McpServerEntry } from "../../../config/adapters/index.js";
 
@@ -47,6 +41,42 @@ describe("ClaudeDesktopAdapter", () => {
     // Config path is a regular file (not a symlink) by default.
     mockLstat.mockResolvedValue({ isSymbolicLink: () => false });
     mockUnlink.mockResolvedValue(undefined);
+  });
+
+  // -------------------------------------------------------------------------
+  // Lock and staging failures
+  // -------------------------------------------------------------------------
+
+  it("keeps successful and failed write outcomes when lock release fails", async () => {
+    const release = vi.fn().mockRejectedValue(new Error("private detail"));
+    vi.mocked(lockfile.lock).mockResolvedValue(release);
+    const warn = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    try {
+      mockReadFile.mockResolvedValue(makeConfig({}));
+      await expect(adapter.addServer(CONFIG_PATH, "srv", {})).resolves.toBeUndefined();
+      expect(mockRename).toHaveBeenCalledOnce();
+      mockRename.mockRejectedValue(new Error("rename failed"));
+      await expect(adapter.addServer(CONFIG_PATH, "srv", {})).rejects.toThrow("rename failed");
+      expect(release).toHaveBeenCalledTimes(2);
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/release.*lock/i));
+      expect(warn.mock.calls.flat().join("")).not.toContain("private detail");
+    } finally { warn.mockRestore(); }
+  });
+
+  it("cleans up its own staging file after a partial write fails", async () => {
+    mockReadFile.mockRejectedValue(Object.assign(new Error("missing"), { code: "ENOENT" }));
+    mockWriteFile.mockRejectedValueOnce(new Error("disk full"));
+    await expect(adapter.addServer(CONFIG_PATH, "srv", {})).rejects.toThrow("disk full");
+    expect(mockUnlink).toHaveBeenCalledWith(mockWriteFile.mock.calls[0][0]);
+    expect(mockRename).not.toHaveBeenCalled();
+  });
+
+  it("does not remove a staging path when exclusive creation fails", async () => {
+    mockReadFile.mockRejectedValue(Object.assign(new Error("missing"), { code: "ENOENT" }));
+    vi.mocked(open).mockRejectedValueOnce(Object.assign(new Error("exists"), { code: "EEXIST" }));
+    await expect(adapter.addServer(CONFIG_PATH, "srv", {})).rejects.toThrow("exists");
+    expect(mockUnlink).not.toHaveBeenCalled();
+    expect(mockRename).not.toHaveBeenCalled();
   });
 
   // -------------------------------------------------------------------------

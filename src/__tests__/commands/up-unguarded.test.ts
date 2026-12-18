@@ -117,7 +117,7 @@ describe("handleUp — H9 url-server deny-by-default", () => {
       "/mock/config.json",
       "url-mcp",
       { url: "https://api.example.com/mcp" },
-      { force: true },
+      { force: true, expected: undefined },
     );
     expect(records(deps).find((r) => r.name === "url-mcp")?.status).toBe("installed");
     expect(recordConsent).toHaveBeenCalledWith(["url-mcp"]);

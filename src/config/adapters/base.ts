@@ -9,7 +9,7 @@
  * into place.
  */
 
-import { randomUUID } from "node:crypto";
+import { stageFile } from "../../utils/fs.js";
 import { readFile, writeFile, rename, mkdir, lstat, unlink } from "fs/promises";
 import path from "path";
 import { isDeepStrictEqual } from "node:util";
@@ -79,7 +79,12 @@ export abstract class BaseAdapter implements ConfigAdapter {
     try {
       return await operation();
     } finally {
-      await release();
+      try {
+        await release();
+      } catch {
+        // Cleanup must not turn a committed write into a failed install or hide the original error.
+        process.stderr.write(`mcpm: could not release the ${this.clientId} config lock. Subsequent writes may be delayed.\n`);
+      }
     }
   }
 
@@ -258,27 +263,15 @@ export abstract class BaseAdapter implements ConfigAdapter {
 
     // #26: each writer owns an unguessable, exclusively-created staging path.
     // No writer unlinks or renames another operation's staged bytes.
-    const tmpPath = path.join(
-      dir,
-      `.${path.basename(configPath)}.${process.pid}.${randomUUID()}.tmp`,
-    );
-    let staged = false;
+    const tmpPath = await stageFile(configPath, content);
     try {
-      await writeFile(tmpPath, content, {
-        encoding: "utf-8",
-        mode: 0o600,
-        flag: "wx",
-      });
-      staged = true;
-
       // An editor that does not participate in mcpm's lock must still not be
       // overwritten from a stale snapshot. Revalidate immediately before the
       // atomic commit and refuse the write if identity, size, or times changed.
       await this.assertConfigVersion(configPath, expectedVersion);
       await rename(tmpPath, configPath);
-      staged = false;
     } catch (err) {
-      if (staged) await unlink(tmpPath).catch(() => undefined);
+      await unlink(tmpPath).catch(() => undefined);
       throw err;
     }
   }
@@ -357,7 +350,7 @@ export abstract class BaseAdapter implements ConfigAdapter {
     configPath: string,
     name: string,
     entry: McpServerEntry,
-    options?: { force?: boolean }
+    options?: { force?: boolean; expected?: unknown }
   ): Promise<void> {
     await this.withConfigLock(configPath, async () => {
       // readRaw returns {} for ENOENT and re-throws all other errors,
@@ -365,6 +358,15 @@ export abstract class BaseAdapter implements ConfigAdapter {
       const { raw, version } = await this.readForUpdate(configPath);
 
       const existing = (raw[this.rootKey] ?? {}) as Record<string, McpServerEntry>;
+
+      if (options && Object.hasOwn(options, "expected")) {
+        // Match read()'s logical view, including JSONC, or the raw entry from onSkip.
+        const current = Object.hasOwn(existing, name) ? existing[name] : undefined;
+        const parsed = McpServerEntrySchema.safeParse(current);
+        if (!isDeepStrictEqual(parsed.success ? parsed.data : current, options.expected)) {
+          throw concurrentConfigChange(this.clientId);
+        }
+      }
 
       if (Object.prototype.hasOwnProperty.call(existing, name) && !options?.force) {
         throw new Error(

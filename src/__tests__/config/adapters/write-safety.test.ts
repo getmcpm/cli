@@ -153,6 +153,17 @@ describe("writeAtomic — #26 symlink cannot redirect the write", () => {
 });
 
 describe("config mutation transaction", () => {
+  it("allows a planned replacement after a different server changes", async () => {
+    await adapter.addServer(configPath, "target", { command: "old" });
+    const expected = (await adapter.read(configPath)).target;
+    await adapter.addServer(configPath, "other", { command: "keep" });
+    await adapter.addServer(configPath, "target", { command: "new" }, { force: true, expected });
+    expect(await adapter.read(configPath)).toEqual({
+      target: { command: "new" },
+      other: { command: "keep" },
+    });
+  });
+
   it("serializes concurrent additions so both entries survive", async () => {
     await writeFile(configPath, JSON.stringify({ mcpServers: {} }), "utf-8");
 
