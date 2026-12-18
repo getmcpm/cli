@@ -17,6 +17,7 @@ import { CLIENT_IDS, type ClientId } from "../config/paths.js";
 import { isEnoent } from "../utils/fs.js";
 import type { ConfigAdapter, McpServerEntry } from "../config/adapters/index.js";
 import type { StackFile, StackEnvVar } from "../stack/schema.js";
+import { MAX_MANIFEST_BYTES, MAX_MANIFEST_SERVERS } from "../stack/limits.js";
 import { serializeYaml, StackFileSchema } from "../stack/schema.js";
 import { sanitizeForTerminal } from "../guard/sanitize.js";
 import { DEFAULT_MIN_RELEASE_AGE_HOURS } from "../scanner/cooldown.js";
@@ -157,14 +158,15 @@ export async function handleExport(
     );
   }
 
-  const stackFile = buildStackFile(servers);
-  const yaml = serializeYaml(stackFile);
+  const yaml = serializeExport(servers);
+  if (yaml === null) throw new Error("Cannot export stack: invalid declarations or manifest limits exceeded.");
 
   if (options.output) {
     await writeFile(options.output, yaml);
     output(`Exported ${Object.keys(servers).length} servers to ${options.output}`);
   } else {
-    output(yaml);
+    // stdoutOutput adds its own newline. Keep redirected YAML within the same byte limit.
+    output(yaml.replace(/\n$/, ""));
   }
 }
 
@@ -237,10 +239,15 @@ async function exportPreflight({ getPath, getAdapter }: Pick<ExportDeps, "getPat
       }];
     });
 
+  const sourcesReady = sources.every(({ status, omitted }) => status !== "unreadable" && omitted.length === 0)
+    && duplicates.every(({ status }) => status === "equivalent");
+  const invalidStack = sourcesReady && serializeExport(
+    Object.fromEntries([...definitions].map(([name, group]) => [name, group[0]]))
+  ) === null;
   return {
     schemaVersion: 1,
-    ready: sources.every(({ status, omitted }) => status !== "unreadable" && omitted.length === 0)
-      && duplicates.every(({ status }) => status === "equivalent"),
+    ready: sourcesReady && !invalidStack,
+    ...(invalidStack ? { stackError: "unrepresentable-stack" } : {}),
     sources,
     duplicates,
   };
@@ -249,6 +256,14 @@ async function exportPreflight({ getPath, getAdapter }: Pick<ExportDeps, "getPat
 // ---------------------------------------------------------------------------
 // Stack file builder
 // ---------------------------------------------------------------------------
+
+function serializeExport(servers: Record<string, { entry: McpServerEntry }>): string | null {
+  if (Object.keys(servers).length > MAX_MANIFEST_SERVERS) return null;
+  const stack = buildStackFile(servers);
+  if (!StackFileSchema.safeParse(stack).success) return null;
+  const yaml = serializeYaml(stack);
+  return Buffer.byteLength(yaml) <= MAX_MANIFEST_BYTES ? yaml : null;
+}
 
 function buildStackFile(
   servers: Record<string, { entry: McpServerEntry }>

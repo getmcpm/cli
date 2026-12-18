@@ -8,6 +8,7 @@ import { LockFileSchema } from "../../stack/schema.js";
 import {
   MAX_MANIFEST_CONCURRENCY,
   MAX_MANIFEST_SERVERS,
+  MAX_MANIFEST_TEXT_CHARS,
 } from "../../stack/limits.js";
 import { writeFile, mkdir, readFile } from "fs/promises";
 import path from "path";
@@ -133,6 +134,26 @@ servers:
     expect(deps.getServerVersions).not.toHaveBeenCalled();
     expect(deps.getServer).not.toHaveBeenCalled();
     expect(deps.scanTier2).not.toHaveBeenCalled();
+    expect(deps.writeLockFile).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { limit: "field", count: 1, length: MAX_MANIFEST_TEXT_CHARS + 1 },
+    { limit: "byte", count: 16, length: MAX_MANIFEST_TEXT_CHARS },
+  ])("preserves the previous lock when generated YAML exceeds the $limit limit", async ({ count, length }) => {
+    const servers = Object.fromEntries(
+      Array.from({ length: count }, (_, i) => [`server-${i}`, { version: "latest" }])
+    );
+    const deps = makeDeps({
+      readStackFile: async () => ({ version: "1", servers }),
+      readExistingLock: async () => ({
+        lockfileVersion: 1, lockedAt: "2026-04-05",
+        servers: Object.fromEntries(Object.keys(servers).map(name => [name, { url: "https://fixture.invalid" }])),
+      }),
+      fetchNpmIntegrity: async () => ({ npmVersion: "1.2.0", integrity: "a".repeat(length) }),
+    });
+
+    await expect(handleLock({}, deps)).rejects.toThrow(/lock file/i);
     expect(deps.writeLockFile).not.toHaveBeenCalled();
   });
 

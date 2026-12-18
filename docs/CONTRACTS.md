@@ -71,8 +71,10 @@ create `~/.mcpm` while looking for pins.
 - Stack and lock inputs are stable no-follow regular-file snapshots of at most
   1 MiB and may declare at most 256 servers. A server may declare at most 256
   profiles and 256 environment variables; manifest names are capped at 1,024
-  characters, URLs at 8,192 and free text at 65,536. Lock, frozen-integrity and
-  frozen-provenance network work runs at most four server operations at once.
+  characters, URLs at 8,192 and free text at 65,536. The same limits apply to
+  generated locks and exported stacks before output. Lock resolution runs at
+  most four server operations at once. In `verify` and `up --frozen`, integrity
+  and provenance checks share that ceiling and reuse each integrity result.
 - For a custom stack, the lock path inserts `-lock` before a final `.yaml` or
   `.yml` (case-insensitive). Otherwise it appends `-lock`, so `team.yaml.bak`
   maps to `team.yaml.bak-lock`.
@@ -370,8 +372,10 @@ Combining it with `--output` is an invocation error (exit 1).
   `differingFields`. Comparison uses parsed client definitions, preserving
   array order and ignoring object key order. The report omits config values,
   absolute paths, and exception text.
-- `ready` is false for unreadable sources, omissions, or conflicts. An absent
-  source and equivalent duplicate definitions are compatible with a ready report.
+- `ready` is false for unreadable sources, omissions, or conflicts. If those
+  checks pass but the combined stack exceeds schema or YAML byte limits,
+  the report includes `stackError: "unrepresentable-stack"` and `ready: false`.
+  Absent sources and equivalent duplicates are compatible with a ready report.
   Readiness does not establish that the exported stack can recreate a launch.
   Export copies a nonempty `url` or writes `version: latest`. It omits
   `httpUrl` (including Gemini HTTP endpoints), commands and arguments.

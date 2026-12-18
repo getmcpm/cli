@@ -19,7 +19,8 @@ import type { ServerEntry } from "../../registry/types.js";
 import type { TrustScore } from "../../scanner/trust-score.js";
 import type { McpServerEntry } from "../../config/adapters/index.js";
 import type { NpmIntegritySnapshot } from "../../registry/npm-integrity.js";
-import type { NpmProvenanceSnapshot } from "../../stack/schema.js";
+import { parseLockFile, parseStackFile, type NpmProvenanceSnapshot } from "../../stack/schema.js";
+import { verifyHandler } from "../../commands/verify.js";
 import { writeFile, mkdtemp } from "fs/promises";
 import path from "path";
 import os from "os";
@@ -304,6 +305,32 @@ describe("handleUp — F3 --frozen BLOCK tier", () => {
 });
 
 describe("handleUp — F8/B3 --frozen provenance gate", () => {
+  it.each(["verify", "up --frozen"])("%s shares four slots across integrity and provenance", async (command) => {
+    const names = Array.from({ length: 8 }, (_, i) => `server-${i}`);
+    const stackFile = await writeStackLock(names, names.map(name => verifiedNpmLock(name, SRI_OLD)).join(""));
+    let active = 0;
+    let peak = 0;
+    async function measure<T>(value: T) {
+      peak = Math.max(peak, ++active);
+      await new Promise<void>(resolve => setImmediate(resolve));
+      active--;
+      return value;
+    }
+    const fetchNpmIntegrity = vi.fn(() => measure({ npmVersion: "1.0.0", integrity: SRI_OLD }));
+    const fetchNpmProvenance = vi.fn(() => measure(freshProv()));
+    const deps = makeDeps({ fetchNpmIntegrity, fetchNpmProvenance });
+    if (command === "verify") {
+      expect(await verifyHandler({
+        parseLock: parseLockFile, parseStack: parseStackFile, fetchNpmIntegrity, fetchNpmProvenance, output: deps.output,
+      }, { stackFile })).toBe(0);
+    } else {
+      await handleUp({ stackFile, frozen: true, dryRun: true }, deps);
+    }
+    expect(peak).toBeLessThanOrEqual(4);
+    expect(fetchNpmIntegrity).toHaveBeenCalledTimes(names.length);
+    expect(fetchNpmProvenance).toHaveBeenCalledTimes(names.length);
+  });
+
   it("integrity clean but provenance REGRESSES → BLOCKS (throws), installs NOTHING", async () => {
     const stackPath = await writeStackLock(["a"], verifiedNpmLock("a", SRI_OLD));
     const deps = makeDeps({

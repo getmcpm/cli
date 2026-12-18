@@ -13,6 +13,8 @@ published section (it happened to #170).
 - Bound stack and lock reads, schema cardinality and manifest-controlled
   registry, integrity, provenance and scanner concurrency. Oversized or
   over-limit project manifests now fail before external work begins.
+  Validate generated locks and exports before writing. Export preflight
+  reports when the combined stack exceeds the limits.
 
 ## [0.54.11] - 2026-12-18
 

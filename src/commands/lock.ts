@@ -29,6 +29,7 @@ import type {
 } from "../stack/schema.js";
 import {
   parseStackFile,
+  parseLockContents,
   serializeYaml,
   isRegistryServer,
   isUrlServer,
@@ -193,7 +194,10 @@ export async function handleLock(
   };
 
   assertLockedPackageConsistency(lockFile);
-  await deps.writeLockFile(lockPath, serializeYaml(lockFile));
+  const yaml = serializeYaml(lockFile);
+  // Registry evidence can push a valid stack beyond the lock reader's limits.
+  parseLockContents(yaml, lockPath);
+  await deps.writeLockFile(lockPath, yaml);
   deps.output(`Locked ${results.length} servers to ${lockPath}`);
 
   reportProvenanceDrift(prevLock, results, deps.output);

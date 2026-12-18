@@ -53,9 +53,9 @@ import { extractRegistryMeta } from "../utils/format-trust.js";
 import { assessServerStatus } from "../scanner/registry-status.js";
 import { applyKeychainSecrets, KEYCHAIN_GUARD_GUIDANCE, type SecretsMode, setSecrets as _setSecrets } from "../store/keychain.js";
 import { isNewUnguarded } from "../guard/unguarded.js";
-import { classifyIntegrity, frozenVerdict, memoizeIntegrity } from "../stack/frozen-verify.js";
+import { classifyIntegrity } from "../stack/frozen-verify.js";
 import {
-  classifyProvenance,
+  checkFrozenLock,
   type FetchNpmProvenance,
   type ProvenanceBlock,
 } from "../stack/frozen-provenance.js";
@@ -895,15 +895,7 @@ async function runFrozenPass(
   deps: Pick<UpDeps, "fetchNpmIntegrity" | "fetchNpmProvenance" | "output">
 ): Promise<void> {
   assertLockedPackageConsistency(lockFile);
-  // Two independent fail-closed gates in parallel: integrity drift (H11) and
-  // provenance crypto-regression (F8/B3, evidence-gated to crypto-`verified`
-  // servers). Both read npm's integrity for a checked coordinate, so memoize the
-  // fetcher — one GET per coordinate, and the two gates can never disagree.
-  const fetchIntegrity = memoizeIntegrity(deps.fetchNpmIntegrity);
-  const [v, pv] = await Promise.all([
-    classifyIntegrity(lockFile, fetchIntegrity).then(frozenVerdict),
-    classifyProvenance(lockFile, fetchIntegrity, deps.fetchNpmProvenance),
-  ]);
+  const { integrity: v, provenance: pv } = await checkFrozenLock(lockFile, deps.fetchNpmIntegrity, deps.fetchNpmProvenance);
   const provBlocks = pv.blocks;
 
   // Servers --frozen can't integrity-check (pypi/oci have no baseline mechanism;

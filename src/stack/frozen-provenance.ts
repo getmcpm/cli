@@ -46,7 +46,7 @@
 
 import type { LockFile, NpmProvenanceSnapshot } from "./schema.js";
 import { isLockedRegistryServer } from "./schema.js";
-import type { FetchNpmIntegrity } from "./frozen-verify.js";
+import { classifyIntegrity, frozenVerdict, memoizeIntegrity, type FetchNpmIntegrity } from "./frozen-verify.js";
 import { mapWithConcurrency } from "../utils/concurrency.js";
 import { MAX_MANIFEST_CONCURRENCY } from "./limits.js";
 
@@ -56,6 +56,18 @@ export type FetchNpmProvenance = (
   npmVersion: string,
   opts: { integritySri: string }
 ) => Promise<NpmProvenanceSnapshot | undefined>;
+
+/** Run the bounded pools in sequence so both gates share one concurrency limit. */
+export async function checkFrozenLock(
+  lockFile: LockFile,
+  fetchNpmIntegrity: FetchNpmIntegrity,
+  fetchNpmProvenance: FetchNpmProvenance
+) {
+  const fetchIntegrity = memoizeIntegrity(fetchNpmIntegrity);
+  const integrity = frozenVerdict(await classifyIntegrity(lockFile, fetchIntegrity));
+  const provenance = await classifyProvenance(lockFile, fetchIntegrity, fetchNpmProvenance);
+  return { integrity, provenance };
+}
 
 export type ProvenanceBlockReason = "signer-changed" | "regression" | "unverifiable";
 

@@ -29,12 +29,8 @@ export type FetchNpmIntegrity = (
 ) => Promise<NpmIntegritySnapshot | undefined>;
 
 /**
- * Wrap a FetchNpmIntegrity so the integrity gate AND the provenance gate share ONE
- * fetch per coordinate in a single run. Both run concurrently (Promise.all), so the
- * cache stores the in-flight PROMISE (deduping concurrent calls), not just resolved
- * values. This removes the provenance gate's duplicate GET (halving the transient-
- * failure surface) and guarantees both gates see the SAME published record — no
- * mid-run republish can make them disagree about one coordinate.
+ * Cache in-flight requests for duplicate coordinates within a gate. Reuse the
+ * same published record across both gates, even if it changes mid-run.
  */
 export function memoizeIntegrity(fetch: FetchNpmIntegrity): FetchNpmIntegrity {
   const cache = new Map<string, Promise<NpmIntegritySnapshot | undefined>>();
