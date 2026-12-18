@@ -8,6 +8,22 @@ _Add entries here, never under a stamped version_ — a release commit renames t
 heading, and a branch that wrote beneath it merges without conflict straight into a
 published section (it happened to #170).
 
+## [0.54.11] - 2026-12-18
+
+**Before upgrading:** Review VS Code Guard entries that use variables in
+commands or arguments. If VS Code expands a variable, Guard can refuse the
+launch even when the saved wrapper is recognized. Follow the
+[recovery guidance](docs/GUARD.md#recovering-an-ambiguous-wrapper) and use
+reviewed, non-secret literals before re-enabling. Keep the server stopped if
+the launch requires dynamic values (#469, #474).
+
+### Dependencies
+
+- Update the MCP server and client packages together to the 2.5 line (#417).
+- Update the Vite build and test override and the protocol fixture to 8.3.7
+  (#472). Update semver to 7.8.6 in the native-client and protocol fixture
+  locks (#476).
+
 ### Documentation
 
 - Distinguish the audit threshold check from actual npm scores. Warn
