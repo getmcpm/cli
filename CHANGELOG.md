@@ -8,6 +8,28 @@ _Add entries here, never under a stamped version_ — a release commit renames t
 heading, and a branch that wrote beneath it merges without conflict straight into a
 published section (it happened to #170).
 
+### Security
+
+- Bound stack and lock reads, schema cardinality and manifest-controlled
+  registry, integrity, provenance and scanner concurrency. Oversized or
+  over-limit project manifests now fail before external work begins.
+
+## [0.54.11] - 2026-12-18
+
+**Before upgrading:** Review VS Code Guard entries that use variables in
+commands or arguments. If VS Code expands a variable, Guard can refuse the
+launch even when the saved wrapper is recognized. Follow the
+[recovery guidance](docs/GUARD.md#recovering-an-ambiguous-wrapper) and use
+reviewed, non-secret literals before re-enabling. Keep the server stopped if
+the launch requires dynamic values (#469, #474).
+
+### Dependencies
+
+- Update the MCP server and client packages together to the 2.5 line (#417).
+- Update the Vite build and test override and the protocol fixture to 8.3.7
+  (#472). Update semver to 7.8.6 in the native-client and protocol fixture
+  locks (#476).
+
 ### Documentation
 
 - Distinguish the audit threshold check from actual npm scores. Warn
@@ -118,9 +140,6 @@ published section (it happened to #170).
 
 ### Security
 
-- Bound stack and lock reads, schema cardinality and manifest-controlled
-  registry, integrity, provenance and scanner concurrency. Oversized or
-  over-limit project manifests now fail before external work begins.
 - Make `mcpm update` fail closed before carrying environment values or remote
   headers to a changed package identity or URL origin. Same-package version
   updates and same-origin URL path changes continue to preserve user settings.
@@ -136,6 +155,9 @@ published section (it happened to #170).
 
 ### Fixed
 
+- Refuse new or rebuilt VS Code Guard wrappers with known launch variables
+  in the command or arguments. Explain how to recover existing wrappers when
+  host substitution changes the exact launch hash.
 - Report failed registry lookups as unassessed in audit summaries and set
   `healthCheckRun` to false on those legacy JSON rows. Warn that `--fix`
   can remove duplicate store records by name and mask lookup failures in

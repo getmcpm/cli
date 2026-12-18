@@ -15,7 +15,7 @@ import { readRegularFileNoFollow, writeFileAtomic } from "../utils/fs.js";
 import type { ClientId } from "../config/paths.js";
 import type { ConfigAdapter, McpServerEntry } from "../config/adapters/index.js";
 import { describeClaudePolicyPlan, type ClaudePolicyPlan } from "../config/claude-policy.js";
-import { wrapEntry, unwrapEntry, isWrapped, classifyWrap, WRAP_REPAIR_MESSAGE, type WrapContext, type ConfineMarker } from "./wrap.js";
+import { assertGuardLaunchCompatible, wrapEntry, unwrapEntry, isWrapped, classifyWrap, WRAP_REPAIR_MESSAGE, type WrapContext, type ConfineMarker } from "./wrap.js";
 
 export interface ClientReport {
   readonly clientId: ClientId;
@@ -372,6 +372,7 @@ async function planForClient(
         }
         continue;
       }
+      assertGuardLaunchCompatible(clientId, entry);
       transforms.push({
         name,
         nextEntry: wrapEntry(name, entry, deps.wrapContext, deps.confineMarkers?.get(name)),

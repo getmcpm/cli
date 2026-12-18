@@ -34,6 +34,7 @@ import { CHILD_ENV_FIELD, wrapChildEnv, readChildEnv } from "./child-env.js";
 import { createHash } from "node:crypto";
 import { isAbsolute, dirname, join, win32 } from "node:path";
 import { readFileSync, realpathSync } from "node:fs";
+import type { ClientId } from "../config/paths.js";
 import type { McpServerEntry } from "../config/adapters/index.js";
 
 export const WRAP_MARKER_ARGS = ["guard", "run", "--inner"] as const;
@@ -179,6 +180,35 @@ export function defaultWrapContext(argv: readonly string[] = process.argv): Wrap
     return { mcpmBinary: binary, scriptPath: script };
   }
   return { mcpmBinary: binary };
+}
+
+// VS Code resolves these names in the launch before Guard sees argv. Unknown
+// names can be literal server input. Never infer a resolved value at launch.
+// https://code.visualstudio.com/docs/reference/variables-reference
+const vscodeVariables = new Set([
+  "workspaceFolder", "workspaceFolderBasename", "workspaceRoot", "workspaceRootFolderName",
+  "userHome", "cwd", "file", "fileWorkspaceFolder", "fileWorkspaceFolderBasename",
+  "relativeFile", "relativeFileDirname", "fileBasename", "fileBasenameNoExtension",
+  "fileExtname", "fileDirname", "fileDirnameBasename", "lineNumber", "columnNumber",
+  "selectedText", "execPath", "execInstallFolder", "defaultBuildTask", "extensionInstallFolder",
+  "pathSeparator", "/", "pathListSeparator", ":", "env", "config", "command", "input",
+]);
+
+export class GuardLaunchVariableError extends Error {}
+
+export function assertGuardLaunchCompatible(client: ClientId, entry: McpServerEntry): void {
+  if (client !== "vscode" || !entry.command) return;
+  for (const value of [entry.command, ...(entry.args ?? [])]) {
+    const lastClose = value.lastIndexOf("}");
+    for (const match of value.matchAll(/\$\{([a-zA-Z]+|\/|:)(?=[:}])/g)) {
+      if (match.index < lastClose && vscodeVariables.has(match[1])) {
+        throw new GuardLaunchVariableError(
+          "VS Code may expand variables before Guard verifies the launch. " +
+          "Use a reviewed literal command and arguments. Keep secrets out of both.",
+        );
+      }
+    }
+  }
 }
 
 /**

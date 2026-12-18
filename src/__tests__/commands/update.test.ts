@@ -194,6 +194,24 @@ describe("handleUpdate — preserves launch protections and client settings (#11
     } finally { await rm(dir, { recursive: true, force: true }); }
   });
 
+  it("leaves a guarded VS Code entry and store unchanged for a dynamic launch", async () => {
+    const name = "io.github.test/server-a";
+    const adapter = makeAdapter("vscode");
+    const original = { command: "npx", args: ["-y", "@test/server", "${input:fixture-id}"] };
+    vi.mocked(adapter.read).mockResolvedValue({ [name]: wrapEntry(name, original, { mcpmBinary: "mcpm" }) });
+    const deps = makeDeps({
+      getInstalledServers: async () => [makeInstalledServer({ clients: ["vscode"] })],
+      getServer: async (n, v = "2.0.0") => makeServerEntry(n, v),
+      getAdapter: () => adapter,
+    });
+    await handleUpdate({ yes: true, json: true }, deps);
+    expect(adapter.addServer).not.toHaveBeenCalled();
+    expect(deps.addInstalledServer).not.toHaveBeenCalled();
+    expect(deps.removeInstalledServer).not.toHaveBeenCalled();
+    expect(deps.output).toHaveBeenCalledWith(expect.stringMatching(/VS Code.*literal/));
+    expect(deps.output).not.toHaveBeenCalledWith(expect.stringContaining("fixture-id"));
+  });
+
   it("keeps a custom arg on an unguarded server while replacing the old registry defaults", async () => {
     const name = "io.github.test/server-a";
     const adapter = makeAdapter("claude-desktop");

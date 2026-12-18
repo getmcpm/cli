@@ -193,12 +193,11 @@ describe("handleUp backupConfigs symlink & write-once safety", () => {
 });
 
 describe("mcpm lock command symlink safety", () => {
-  it("refuses to follow a symlinked mcpm-lock.yaml via writeFileAtomic", async () => {
+  it("refuses a symlinked mcpm-lock.yaml when reading the existing lock", async () => {
     const dir = await makeTempDir();
     const stackPath = path.join(dir, "mcpm.yaml");
     const lockPath = path.join(dir, "mcpm-lock.yaml");
     const outsideTarget = path.join(dir, "outside-lock-victim.txt");
-    // Empty stack (valid schema) exercises writeLockFile without touching the network.
     await writeFile(stackPath, 'version: "1"\nservers: {}\n', "utf-8");
     await writeFile(outsideTarget, LOCK, "utf-8");
     await symlink(outsideTarget, lockPath);
@@ -215,7 +214,9 @@ describe("mcpm lock command symlink safety", () => {
       ).rejects.toThrow("PROCESS_EXIT");
       expect(await readFile(outsideTarget, "utf-8")).toBe(LOCK);
       expect(await readlink(lockPath)).toBe(outsideTarget);
-      expect(errSpy).toHaveBeenCalledWith(expect.stringContaining("Refusing to write lock file through a symlink"));
+      expect(errSpy).toHaveBeenCalledWith(
+        expect.stringContaining(`Refusing to read lock file (${lockPath}): the path contains a symlink`),
+      );
       expect(exitSpy).toHaveBeenCalledWith(1);
     } finally {
       exitSpy.mockRestore();

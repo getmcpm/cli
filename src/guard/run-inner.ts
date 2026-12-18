@@ -208,7 +208,9 @@ export async function runInner(parsed: RunInnerArgs): Promise<number> {
   if (typeof parsed.origHash === "string" && parsed.origHash.length > 0) {
     const recomputed = hashOriginalEntry(parsed.command, parsed.args, parsed.declaredEnvKeys);
     if (recomputed !== parsed.origHash) {
-      const remediation = "Review ~/.mcpm/guard-events.jsonl. " + WRAP_RECOVERY_GUIDANCE;
+      const remediation = "Review ~/.mcpm/guard-events.jsonl. " +
+        "VS Code variable expansion can also cause this. Use only reviewed literal commands and arguments without secrets when re-enabling. " +
+        WRAP_RECOVERY_GUIDANCE;
       process.stderr.write(
         `[mcpm-guard] ORIG-HASH-MISMATCH ${safeName}: the wrapped command/args/declared-env ` +
           `no longer match the integrity hash embedded at \`mcpm guard enable\` time — the ` +

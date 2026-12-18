@@ -169,7 +169,7 @@ servers:
 
     const [, content] = (deps.writeLockFile as ReturnType<typeof vi.fn>).mock.calls[0];
     const lock = LockFileSchema.parse(parseYaml(content));
-    expect(Object.keys(lock.servers)).toHaveLength(count);
+    expect(Object.keys(lock.servers)).toEqual(Object.keys(servers));
     expect(maxActive).toBeLessThanOrEqual(MAX_MANIFEST_CONCURRENCY);
   });
 

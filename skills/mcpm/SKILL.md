@@ -2,7 +2,7 @@
 name: mcpm
 description: Discover, assess, verify and manage MCP servers with the @getmcpm/cli package. Use when working with mcpm evidence, project locks or AI client MCP configuration.
 metadata:
-  version: "1.3.8"
+  version: "1.3.9"
   evidence-contract: "mcpm_search, mcpm_info, advertised mcpm_doctor, verify --json and advertised mcpm_audit_report/audit --report-json schemaVersion 1"
 ---
 
@@ -155,6 +155,12 @@ HTTP/SSE servers do not get the stdio guard's runtime protection. A skill helps
 agents follow a workflow; the CLI and guard enforce policy.
 
 ## Native policy before wrapping
+
+For VS Code, check the command and arguments for substitutions such as
+`${workspaceFolder}` before wrapping. Host expansion can break the launch hash
+even if the saved wrapper is recognized. Stop on a mismatch. Use only reviewed,
+non-secret literal commands and arguments when authorized to re-enable Guard.
+Never edit the hash or paste a secret into an argument.
 
 When the installed CLI supports the Claude Code file-policy preflight, start with
 `mcpm guard enable --client claude-code --server <name> --dry-run`. A denied or
