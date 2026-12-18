@@ -63,8 +63,10 @@ function run(args: string[], home: string, extraEnv: NodeJS.ProcessEnv = {}): Ru
 describe("CLI smoke — verify lock coverage", () => {
   it.skipIf(process.platform === "win32").each([
     { name: "unrecorded", covered: false },
+    { name: "recorded", covered: true },
+    { name: "constructor", covered: false },
     { name: "constructor", covered: true },
-  ])("propagates coverage for $name to the Action summary", ({ name, covered }) => {
+  ])("propagates coverage for $name (covered: $covered) to the Action summary", ({ name, covered }) => {
     withHome((home) => {
       const stack = path.join(home, "mcpm.yaml");
       const endpoint = '{ url: "https://fixture.invalid/mcp" }';
