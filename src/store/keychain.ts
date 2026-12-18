@@ -288,16 +288,50 @@ export async function setSecrets(
   server: string,
   values: Record<string, string>
 ): Promise<void> {
+  await setSecretsWithSnapshot(server, values);
+}
+
+/**
+ * Store a batch and return its before/after encrypted snapshots from the same
+ * locked mutation. Install rollback can then distinguish its write from a later
+ * same-key update without exposing plaintext values.
+ */
+export async function setSecretsWithSnapshot(
+  server: string,
+  values: Record<string, string>,
+): Promise<{ before: SecretSnapshot; written: SecretSnapshot }> {
   // Encrypt every value first (no dependency on stored state), then read-merge-
   // write atomically under the lock so a concurrent writer cannot lost-update
   // this batch.
   const encrypted: Record<string, string> = {};
+  const keys: string[] = [];
   for (const [key, value] of Object.entries(values)) {
     encrypted[validatedStoreKey(server, key)] = await encrypt(value);
+    keys.push(key);
   }
-  await withStoreLock(async () => {
+  return withStoreLock(async () => {
     const store = await readStore();
+    const before: SecretSnapshot = {
+      server,
+      entries: keys.map((key) => {
+        const storeKey = validatedStoreKey(server, key);
+        return {
+          key,
+          encryptedValue: Object.prototype.hasOwnProperty.call(store, storeKey) ? store[storeKey] : null,
+        };
+      }),
+    };
     await writeJson(STORE_FILE, { ...store, ...encrypted });
+    return {
+      before,
+      written: {
+        server,
+        entries: keys.map((key) => ({
+          key,
+          encryptedValue: encrypted[validatedStoreKey(server, key)],
+        })),
+      },
+    };
   });
 }
 
@@ -503,10 +537,113 @@ export async function migrateToKeychain(): Promise<{
  */
 export type SecretsMode = "plaintext" | "keychain";
 
+export interface KeychainSecretsPlan {
+  env: Record<string, string>;
+  storedCount: number;
+  storage: { server: string; values: Record<string, string> } | null;
+}
+
+export interface SecretSnapshot {
+  server: string;
+  entries: Array<{ key: string; encryptedValue: string | null }>;
+}
+
 export const KEYCHAIN_GUARD_GUIDANCE =
   "Without Guard, the server receives literal keychain placeholders. For each affected stdio entry, " +
   "check the client and server name. If unwrapped, run `mcpm guard enable --client <id> --server <name>` " +
   "with --confine if originally used. Verify the wrapper and expected markers before restarting the client.";
+
+/**
+ * Build the config projection and pending secret write without changing the
+ * secret store. Callers that coordinate several durable writes can therefore
+ * finish every policy check and snapshot before persisting the batch.
+ */
+export function planKeychainSecrets(opts: {
+  serverName: string;
+  resolvedEnv: Record<string, string>;
+  isSecret: (key: string) => boolean;
+  mode: SecretsMode;
+}): KeychainSecretsPlan {
+  if (opts.mode !== "keychain") {
+    return { env: opts.resolvedEnv, storedCount: 0, storage: null };
+  }
+  const keychainId = deriveKeychainId(opts.serverName);
+  const envEntries: Array<[string, string]> = [];
+  const secretEntries: Array<[string, string]> = [];
+  for (const [key, value] of Object.entries(opts.resolvedEnv)) {
+    if (opts.isSecret(key)) {
+      secretEntries.push([key, value]);
+      envEntries.push([key, toPlaceholder(keychainId, key)]);
+    } else {
+      envEntries.push([key, value]);
+    }
+  }
+  const values = Object.fromEntries(secretEntries);
+  return {
+    env: Object.fromEntries(envEntries),
+    storedCount: secretEntries.length,
+    storage: secretEntries.length > 0 ? { server: keychainId, values } : null,
+  };
+}
+
+/** Capture the encrypted values for one pending secret batch under the store lock. */
+export async function snapshotSecrets(
+  server: string,
+  keys: readonly string[],
+): Promise<SecretSnapshot> {
+  const uniqueKeys = [...new Set(keys)];
+  const storeKeys = uniqueKeys.map((key) => ({ key, storeKey: validatedStoreKey(server, key) }));
+  return withStoreLock(async () => {
+    const store = await readStore();
+    return {
+      server,
+      entries: storeKeys.map(({ key, storeKey }) => ({
+        key,
+        encryptedValue: Object.prototype.hasOwnProperty.call(store, storeKey) ? store[storeKey] : null,
+      })),
+    };
+  });
+}
+
+/**
+ * Restore a secret batch only if its encrypted values still match the completed
+ * install write. This avoids overwriting a later same-key update during rollback.
+ */
+export async function restoreSecrets(
+  before: SecretSnapshot,
+  written: SecretSnapshot,
+): Promise<void> {
+  if (before.server !== written.server) {
+    throw new Error("Secret rollback snapshots refer to different servers.");
+  }
+  const expected = new Map(written.entries.map((entry) => [entry.key, entry.encryptedValue]));
+  if (expected.size !== before.entries.length || before.entries.some((entry) => !expected.has(entry.key))) {
+    throw new Error("Secret rollback snapshots contain different keys.");
+  }
+
+  await withStoreLock(async () => {
+    const store = await readStore();
+    const next = { ...store };
+    let changed = false;
+    for (const entry of before.entries) {
+      const storeKey = validatedStoreKey(before.server, entry.key);
+      const current = Object.prototype.hasOwnProperty.call(store, storeKey) ? store[storeKey] : null;
+      if (current !== expected.get(entry.key)) {
+        throw new Error(`Secret "${before.server}/${entry.key}" changed after the install write.`);
+      }
+      if (entry.encryptedValue === null) {
+        if (Object.prototype.hasOwnProperty.call(next, storeKey)) {
+          delete next[storeKey];
+          changed = true;
+        }
+      } else if (next[storeKey] !== entry.encryptedValue) {
+        next[storeKey] = entry.encryptedValue;
+        changed = true;
+      }
+    }
+    if (changed) await writeJson(STORE_FILE, next);
+  });
+}
 
 /**
  * Resolve a server's env map for writing to a client config under the given
@@ -525,31 +662,17 @@ export async function applyKeychainSecrets(opts: {
   mode: SecretsMode;
   setSecrets?: (server: string, values: Record<string, string>) => Promise<void>;
 }): Promise<{ env: Record<string, string>; storedCount: number }> {
-  if (opts.mode !== "keychain") {
-    return { env: opts.resolvedEnv, storedCount: 0 };
-  }
-  if (!opts.setSecrets) {
+  const plan = planKeychainSecrets(opts);
+  if (plan.storage && !opts.setSecrets) {
     throw new Error("Keychain secret storage is unavailable.");
   }
-  const keychainId = deriveKeychainId(opts.serverName);
-  const env: Record<string, string> = {};
-  const toStore: Record<string, string> = {};
-  for (const [key, value] of Object.entries(opts.resolvedEnv)) {
-    if (opts.isSecret(key)) {
-      toStore[key] = value;
-      env[key] = toPlaceholder(keychainId, key);
-    } else {
-      env[key] = value;
-    }
-  }
-  const storedCount = Object.keys(toStore).length;
   // Persist all secrets in one atomic batch BEFORE returning the env that the
   // caller writes to config — so we never write a placeholder for a secret that
   // failed to store (all-or-nothing; security review MED-1).
-  if (storedCount > 0) {
-    await opts.setSecrets(keychainId, toStore);
+  if (plan.storage) {
+    await opts.setSecrets!(plan.storage.server, plan.storage.values);
   }
-  return { env, storedCount };
+  return { env: plan.env, storedCount: plan.storedCount };
 }
 
 /**

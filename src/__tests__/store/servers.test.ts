@@ -26,6 +26,7 @@ import {
   getInstalledServers,
   addInstalledServer,
   removeInstalledServer,
+  removeInstalledServerRecord,
   SERVERS_SCHEMA_VERSION,
 } from "../../store/servers.js";
 import type { InstalledServer } from "../../store/servers.js";
@@ -150,5 +151,29 @@ describe("removeInstalledServer", () => {
   it("handles empty list and throws", async () => {
     mockReadJson.mockResolvedValue([]);
     await expect(removeInstalledServer("any")).rejects.toThrow(/not found/i);
+  });
+});
+
+describe("removeInstalledServerRecord", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mockWriteJson.mockResolvedValue(undefined);
+  });
+
+  it("removes only the exact transaction record when names are duplicated", async () => {
+    const stale = { ...SAMPLE_SERVER, version: "0.9.0", installedAt: "2026-03-27T00:00:00.000Z" };
+    mockReadJson.mockResolvedValue([stale, SAMPLE_SERVER]);
+
+    await expect(removeInstalledServerRecord(SAMPLE_SERVER)).resolves.toBe(true);
+
+    expect(writtenServers()).toEqual([stale]);
+  });
+
+  it("returns false without writing when the exact transaction record is absent", async () => {
+    mockReadJson.mockResolvedValue([{ ...SAMPLE_SERVER, installedAt: "2026-03-27T00:00:00.000Z" }]);
+
+    await expect(removeInstalledServerRecord(SAMPLE_SERVER)).resolves.toBe(false);
+
+    expect(mockWriteJson).not.toHaveBeenCalled();
   });
 });

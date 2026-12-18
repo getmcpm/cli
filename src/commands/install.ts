@@ -32,8 +32,20 @@ import { assessReleaseAge, DEFAULT_MIN_RELEASE_AGE_HOURS } from "../scanner/cool
 import { assessServerStatus } from "../scanner/registry-status.js";
 import { sanitizeForTerminal } from "../guard/sanitize.js";
 import { DANGEROUS_FLAG_PREFIXES } from "../scanner/patterns.js";
-import { applyKeychainSecrets, KEYCHAIN_GUARD_GUIDANCE, type SecretsMode, setSecrets as _setSecrets } from "../store/keychain.js";
+import {
+  KEYCHAIN_GUARD_GUIDANCE,
+  planKeychainSecrets,
+  restoreSecrets as _restoreSecrets,
+  setSecrets as _setSecrets,
+  setSecretsWithSnapshot as _setSecretsWithSnapshot,
+  snapshotSecrets as _snapshotSecrets,
+  type SecretSnapshot,
+  type SecretsMode,
+} from "../store/keychain.js";
 import { packageCoordinate, preferredPackage, packageForCoordinate, validateIdentifier, assertPublication, type PackageCoordinate } from "../registry/package-coordinate.js";
+import { assertClaudePolicyPlan } from "../config/claude-policy.js";
+import { isEnoent, readRegularFileNoFollow, writeFileAtomic } from "../utils/fs.js";
+import { unlink } from "node:fs/promises";
 export { validateIdentifier } from "../registry/package-coordinate.js";
 
 // ---------------------------------------------------------------------------
@@ -203,11 +215,30 @@ export interface InstallDeps {
   scanTier2: (name: string) => Promise<Finding[]>;
   computeTrustScore: (input: TrustScoreInput) => TrustScore;
   addToStore: (server: InstalledServer) => Promise<void>;
+  /** Remove the store record if every client write was restored after failure. */
+  removeFromStore?: (server: InstalledServer) => Promise<boolean>;
   confirm: (message: string) => Promise<boolean>;
   promptEnvVars: (vars: EnvVar[]) => Promise<Record<string, string>>;
   output: (text: string) => void;
   /** Optional; required only when options.secrets === "keychain". */
   setSecrets?: (server: string, values: Record<string, string>) => Promise<void>;
+  /** Preferred atomic secret write receipt for rollback-safe installs. */
+  setSecretsWithSnapshot?: (
+    server: string,
+    values: Record<string, string>,
+  ) => Promise<{ before: SecretSnapshot; written: SecretSnapshot }>;
+  /** Required with setSecrets so failed installs can restore overwritten values. */
+  snapshotSecrets?: (server: string, keys: readonly string[]) => Promise<SecretSnapshot>;
+  /** Required with setSecrets so failed installs can restore overwritten values. */
+  restoreSecrets?: (before: SecretSnapshot, written: SecretSnapshot) => Promise<void>;
+  /** Injectable byte snapshot seam; defaults to a symlink-safe regular-file read. */
+  snapshotConfig?: (configPath: string) => Promise<Buffer | null>;
+  /** Injectable exact-byte rollback seam; defaults to an atomic guarded restore. */
+  restoreConfig?: (
+    configPath: string,
+    before: Buffer | null,
+    written?: Buffer | null,
+  ) => Promise<void>;
   /** Epoch-ms clock for release-age assessment; defaults to Date.now at the CLI boundary. */
   now?: () => number;
   /**
@@ -341,6 +372,52 @@ export function formatTrustScore(trustScore: TrustScore): string {
   ];
 
   return lines.join("\n");
+}
+
+type PlannedClientInstall = {
+  clientId: ClientId;
+  adapter: ConfigAdapter;
+  configPath: string;
+  entry: McpServerEntry;
+  before: Buffer | null;
+};
+
+type AttemptedClientInstall = PlannedClientInstall & {
+  written?: Buffer | null;
+};
+
+function sameSnapshot(left: Buffer | null, right: Buffer | null): boolean {
+  return left === null ? right === null : right !== null && left.equals(right);
+}
+
+async function snapshotConfigDefault(configPath: string): Promise<Buffer | null> {
+  return readRegularFileNoFollow(configPath, { throwOnUnsafe: true });
+}
+
+/** Restore exact pre-install bytes without overwriting a later observed change. */
+async function restoreConfigDefault(
+  configPath: string,
+  before: Buffer | null,
+  written?: Buffer | null,
+): Promise<void> {
+  const current = await snapshotConfigDefault(configPath);
+  if (sameSnapshot(current, before)) return;
+  if (written !== undefined && !sameSnapshot(current, written)) {
+    throw new Error(`Client config changed after the install write: ${configPath}`);
+  }
+  if (before === null) {
+    try {
+      await unlink(configPath);
+    } catch (err) {
+      if (!isEnoent(err)) throw err;
+    }
+    return;
+  }
+  await writeFileAtomic(configPath, before, "client config rollback");
+}
+
+function errorText(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
 }
 
 // ---------------------------------------------------------------------------
@@ -673,6 +750,7 @@ export async function handleInstall(
   const isUnguardedEntry = [...resolvedEntries.values()].some(
     (e) => e.url !== undefined && e.command === undefined
   );
+  let recordUnguardedAfterInstall = false;
   if (isUnguardedEntry) {
     if (options.allowUrlServers === false) {
       throw new Error(
@@ -701,9 +779,7 @@ export async function handleInstall(
           )
         );
       }
-      if (deps.recordUnguardedConsent) {
-        await deps.recordUnguardedConsent([name]).catch(() => undefined);
-      }
+      recordUnguardedAfterInstall = deps.recordUnguardedConsent !== undefined;
     }
   }
 
@@ -721,26 +797,30 @@ export async function handleInstall(
   const envVarDefs: EnvVar[] = bestPkg?.environmentVariables ?? [];
   const resolvedEnvVars = await promptEnvVars(envVarDefs);
 
-  // Step 6b: In keychain mode, persist secret-flagged values encrypted and swap
-  // them for `mcpm:keychain:…` placeholders, so no plaintext is written to any
-  // client config. Non-secret vars stay inline; each secret is stored once and
-  // reused for every client. The placeholder resolves at launch only while mcpm
-  // guard wraps the server (run-inner.ts → resolveEnvPlaceholders). The swap
-  // (and the "no plaintext in config" invariant) lives in applyKeychainSecrets.
+  // Step 6b: Build the keychain projection without persisting it yet. Every
+  // client-specific policy check and config snapshot must finish before the first
+  // secret, store or client mutation.
   const secretsMode: SecretsMode = options.secrets ?? "plaintext";
-  const { env: envForConfig, storedCount: storedSecretCount } = await applyKeychainSecrets({
+  const secretPlan = planKeychainSecrets({
     serverName: name,
     resolvedEnv: resolvedEnvVars,
     isSecret: (key) => envVarDefs.find((d) => d.name === key)?.isSecret === true,
     mode: secretsMode,
-    setSecrets: deps.setSecrets,
   });
+  const envForConfig = secretPlan.env;
+  const storedSecretCount = secretPlan.storedCount;
+  if (
+    secretPlan.storage &&
+    (!deps.restoreSecrets ||
+      (!deps.setSecretsWithSnapshot && (!deps.setSecrets || !deps.snapshotSecrets)))
+  ) {
+    throw new Error("Keychain secret storage with rollback is unavailable.");
+  }
 
   // -------------------------------------------------------------------------
-  // Step 8: Write config to each client and record in store
+  // Step 8: Preflight every client and snapshot every target
   // -------------------------------------------------------------------------
-  const installedClients: ClientId[] = [];
-
+  const preflight: Array<Omit<PlannedClientInstall, "before">> = [];
   for (const clientId of targetClients) {
     const adapter = getAdapter(clientId);
     const configPath = getConfigPath(clientId);
@@ -754,9 +834,138 @@ export async function handleInstall(
         ? { env: { ...(rawEntry.env ?? {}), ...envForConfig } }
         : {}),
     };
+    preflight.push({ clientId, adapter, configPath, entry });
+  }
 
-    await adapter.addServer(configPath, name, entry, { force: options.force });
-    installedClients.push(clientId);
+  // Claude Code currently supplies the only adapter-specific policy plan. Keep
+  // this generic seam ahead of every durable write so later adapters cannot
+  // silently reintroduce a write-time-only policy check.
+  for (const planned of preflight) {
+    if (!planned.adapter.planServerChange) continue;
+    assertClaudePolicyPlan(
+      await planned.adapter.planServerChange(planned.configPath, name, planned.entry),
+    );
+  }
+
+  const snapshotConfig = deps.snapshotConfig ?? snapshotConfigDefault;
+  const restoreConfig = deps.restoreConfig ?? restoreConfigDefault;
+  const plannedClients: PlannedClientInstall[] = [];
+  for (const planned of preflight) {
+    plannedClients.push({ ...planned, before: await snapshotConfig(planned.configPath) });
+  }
+
+  const storeEntry: InstalledServer = {
+    name,
+    version: serverEntry.server.version,
+    clients: [...targetClients],
+    installedAt: new Date().toISOString(),
+  };
+  const installedClients: ClientId[] = [];
+  const attemptedClients: AttemptedClientInstall[] = [];
+  let secretBefore: SecretSnapshot | undefined;
+  let secretWritten: SecretSnapshot | undefined;
+  let storeAttempted = false;
+  let storeRecorded = false;
+
+  try {
+    if (secretPlan.storage) {
+      if (deps.setSecretsWithSnapshot) {
+        ({ before: secretBefore, written: secretWritten } =
+          await deps.setSecretsWithSnapshot(
+            secretPlan.storage.server,
+            secretPlan.storage.values,
+          ));
+      } else {
+        const keys = Object.keys(secretPlan.storage.values);
+        secretBefore = await deps.snapshotSecrets!(secretPlan.storage.server, keys);
+        await deps.setSecrets!(secretPlan.storage.server, secretPlan.storage.values);
+        secretWritten = await deps.snapshotSecrets!(secretPlan.storage.server, keys);
+      }
+    }
+
+    // Record the intended client set before activating any entry. If a later
+    // rollback cannot restore a config, retaining this record keeps the live
+    // definition visible to store-based audit/update inventory.
+    storeAttempted = true;
+    await addToStore(storeEntry);
+    storeRecorded = true;
+
+    for (const planned of plannedClients) {
+      const attempted: AttemptedClientInstall = { ...planned };
+      attemptedClients.push(attempted);
+      await planned.adapter.addServer(planned.configPath, name, planned.entry, {
+        force: options.force,
+      });
+      attempted.written = await snapshotConfig(planned.configPath);
+      installedClients.push(planned.clientId);
+    }
+  } catch (err) {
+    const rollbackFailures: string[] = [];
+    const strandedClients: ClientId[] = [];
+
+    for (const attempted of [...attemptedClients].reverse()) {
+      try {
+        await restoreConfig(
+          attempted.configPath,
+          attempted.before,
+          attempted.written,
+        );
+      } catch (rollbackErr) {
+        strandedClients.push(attempted.clientId);
+        rollbackFailures.push(
+          `${attempted.clientId} config (${errorText(rollbackErr)})`,
+        );
+      }
+    }
+
+    if (secretBefore) {
+      try {
+        const written =
+          secretWritten ??
+          (deps.snapshotSecrets
+            ? await deps.snapshotSecrets(
+                secretBefore.server,
+                secretBefore.entries.map((entry) => entry.key),
+              )
+            : secretBefore);
+        await deps.restoreSecrets!(secretBefore, written);
+      } catch (rollbackErr) {
+        rollbackFailures.push(`secret store (${errorText(rollbackErr)})`);
+      }
+    }
+
+    // Remove the early tracking record only after every attempted client is
+    // confirmed restored. A stranded live entry therefore remains inventoried.
+    if (storeAttempted && strandedClients.length === 0) {
+      if (!deps.removeFromStore) {
+        rollbackFailures.push("mcpm store (rollback dependency unavailable)");
+      } else {
+        try {
+          await deps.removeFromStore(storeEntry);
+          storeRecorded = false;
+        } catch (rollbackErr) {
+          rollbackFailures.push(`mcpm store (${errorText(rollbackErr)})`);
+        }
+      }
+    }
+
+    if (rollbackFailures.length > 0) {
+      const tracking =
+        strandedClients.length > 0 && storeRecorded
+          ? ` The mcpm store record was retained so these clients remain tracked: ${strandedClients.join(", ")}.`
+          : storeRecorded
+            ? " The mcpm store record was retained."
+            : "";
+      throw new Error(
+        `${errorText(err)}\n\nRollback incomplete for "${name}": ${rollbackFailures.join("; ")}.${tracking}`,
+        { cause: err },
+      );
+    }
+    throw err;
+  }
+
+  if (recordUnguardedAfterInstall) {
+    await deps.recordUnguardedConsent!([name]).catch(() => undefined);
   }
 
   // -------------------------------------------------------------------------
@@ -786,17 +995,6 @@ export async function handleInstall(
       }
     }
   }
-
-  // -------------------------------------------------------------------------
-  // Step 9: Record in store
-  // -------------------------------------------------------------------------
-  const storeEntry: InstalledServer = {
-    name,
-    version: serverEntry.server.version,
-    clients: [...installedClients],
-    installedAt: new Date().toISOString(),
-  };
-  await addToStore(storeEntry);
 
   // -------------------------------------------------------------------------
   // Step 10: Output result
@@ -829,7 +1027,10 @@ import chalk from "chalk";
 import { input, password } from "@inquirer/prompts";
 import { clientConfigNotDetected, detectInstalledClients as _detectClients } from "../config/detector.js";
 import { getConfigPath as _getConfigPath } from "../config/paths.js";
-import { addInstalledServer as _addToStore } from "../store/servers.js";
+import {
+  addInstalledServer as _addToStore,
+  removeInstalledServerRecord as _removeFromStore,
+} from "../store/servers.js";
 import { scanTier1 as _scanTier1 } from "../scanner/tier1.js";
 import { checkScannerAvailable as _checkScannerAvailable, scanTier2 as _scanTier2 } from "../scanner/tier2.js";
 import { computeTrustScore as _computeTrustScore } from "../scanner/trust-score.js";
@@ -950,10 +1151,14 @@ export function registerInstallCommand(program: Command): void {
         scanTier2: (serverName: string) => _scanTier2(serverName),
         computeTrustScore: _computeTrustScore,
         addToStore: _addToStore,
+        removeFromStore: _removeFromStore,
         confirm,
         promptEnvVars: promptEnvVarsDefault,
         output: stdoutOutput,
         setSecrets: _setSecrets,
+        setSecretsWithSnapshot: _setSecretsWithSnapshot,
+        snapshotSecrets: _snapshotSecrets,
+        restoreSecrets: _restoreSecrets,
         now: () => Date.now(),
         readUnguardedConsent,
         recordUnguardedConsent: async (names) => {

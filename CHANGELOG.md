@@ -118,6 +118,9 @@ published section (it happened to #170).
 
 ### Security
 
+- Make multi-client `mcpm install` preflight every client policy and restore
+  client bytes and encrypted secrets on failure. Store tracking now precedes
+  client activation and is retained when a config rollback cannot be confirmed.
 - Make `mcpm update` fail closed before carrying environment values or remote
   headers to a changed package identity or URL origin. Same-package version
   updates and same-origin URL path changes continue to preserve user settings.

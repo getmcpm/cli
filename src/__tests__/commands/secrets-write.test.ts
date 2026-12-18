@@ -103,9 +103,15 @@ function installDeps(adapter: ConfigAdapter, over: Partial<InstallDeps> = {}): I
       breakdown: { healthCheck: 15, staticScan: 40, externalScan: 20, registryMeta: 7 },
     } as TrustScore),
     addToStore: vi.fn().mockResolvedValue(undefined),
+    removeFromStore: vi.fn().mockResolvedValue(true),
     confirm: vi.fn().mockResolvedValue(true),
     promptEnvVars: vi.fn().mockResolvedValue({ API_KEY: "sk-xyz", REGION: "us-east" }),
     output: vi.fn(),
+    snapshotSecrets: vi.fn().mockImplementation(async (server: string, keys: readonly string[]) => ({
+      server,
+      entries: keys.map((key) => ({ key, encryptedValue: null })),
+    })),
+    restoreSecrets: vi.fn().mockResolvedValue(undefined),
     ...over,
   };
 }
@@ -167,6 +173,37 @@ describe("install --secrets keychain", () => {
         installDeps(adapter)
       )
     ).rejects.toThrow(/keychain/i);
+  });
+
+  it("restores the prior encrypted secret when the store write fails", async () => {
+    const adapter = installAdapter();
+    const before = {
+      server: id,
+      entries: [{ key: "API_KEY", encryptedValue: "old-ciphertext" }],
+    };
+    const written = {
+      server: id,
+      entries: [{ key: "API_KEY", encryptedValue: "new-ciphertext" }],
+    };
+    const snapshotSecrets = vi.fn()
+      .mockResolvedValueOnce(before)
+      .mockResolvedValueOnce(written);
+    const restoreSecrets = vi.fn().mockResolvedValue(undefined);
+    const deps = installDeps(adapter, {
+      setSecrets: vi.fn().mockResolvedValue(undefined),
+      snapshotSecrets,
+      restoreSecrets,
+      addToStore: vi.fn().mockRejectedValue(new Error("store unavailable")),
+    });
+
+    await expect(handleInstall(
+      "io.github.test/my-server",
+      { yes: true, secrets: "keychain" },
+      deps,
+    )).rejects.toThrow("store unavailable");
+
+    expect(restoreSecrets).toHaveBeenCalledWith(before, written);
+    expect(adapter.addServer).not.toHaveBeenCalled();
   });
 });
 
