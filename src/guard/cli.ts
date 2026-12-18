@@ -23,7 +23,7 @@ import {
   type OrchestratorDeps,
 } from "./orchestrator.js";
 import os from "node:os";
-import { defaultWrapContext, isWrapped, classifyWrap, unwrapEntry, type ConfineMarker } from "./wrap.js";
+import { GuardLaunchVariableError, defaultWrapContext, isWrapped, classifyWrap, unwrapEntry, type ConfineMarker } from "./wrap.js";
 import { deriveDefaultProfile } from "./confine/derive.js";
 import {
   readConfineStore,
@@ -118,6 +118,7 @@ export async function runEnableCommand(opts: EnableOpts): Promise<void> {
         write: opts.write,
       });
     } catch (err) {
+      if (err instanceof GuardLaunchVariableError) throw err;
       opts.write(
         chalk.yellow(`\n⚠ OS confinement aborted: ${sanitize((err as Error).message)}`) + "\n",
       );
@@ -139,7 +140,11 @@ async function printEnableDryRun(opts: EnableOpts): Promise<void> {
   let confineMarkers: ReadonlyMap<string, ConfineMarker> | undefined;
   if (opts.confine === "standard") {
     try { confineMarkers = await computeConfineMarkers({ ...opts, dryRun: true }); }
-    catch (error) { opts.write(`OS confinement aborted: ${sanitize((error as Error).message)}\n`); throw new Error("OS confinement enrollment refused"); }
+    catch (error) {
+      if (error instanceof GuardLaunchVariableError) throw error;
+      opts.write(`OS confinement aborted: ${sanitize((error as Error).message)}\n`);
+      throw new Error("OS confinement enrollment refused");
+    }
   }
   const plans = await previewEnableAcrossClients(buildDeps({ allowUnguarded: opts.allowUnguarded, confineMarkers }), opts);
   const confineNote = opts.confine === "standard" ? " (with OS confinement)" : "";
