@@ -57,6 +57,32 @@ import type { Finding } from "./tier1.js";
 export const SCANNER_ENV_VAR = "MCPM_EXTERNAL_SCANNER";
 
 /**
+ * Operational variables needed to locate and run an installed scanner without
+ * forwarding the parent process's unrelated credentials. Home-directory
+ * variables are intentionally excluded: scanners receive no implicit access
+ * hint to credential stores through their environment.
+ */
+const SAFE_SCANNER_ENV_ALLOWLIST: ReadonlySet<string> = new Set([
+  "PATH", "TMPDIR", "TEMP", "TMP", "LANG", "LC_ALL",
+  "LC_CTYPE", "LC_NUMERIC", "LC_TIME", "LC_COLLATE", "LC_MONETARY",
+  "LC_MESSAGES", "LC_PAPER", "LC_NAME", "LC_ADDRESS", "LC_TELEPHONE",
+  "LC_MEASUREMENT", "LC_IDENTIFICATION",
+  "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT",
+]);
+
+/** Build the minimal environment supplied to external-scanner subprocesses. */
+export function buildScannerEnv(source: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const safe: NodeJS.ProcessEnv = {};
+  for (const [key, value] of Object.entries(source)) {
+    const upper = key.toUpperCase();
+    if (SAFE_SCANNER_ENV_ALLOWLIST.has(upper)) {
+      safe[key] = value;
+    }
+  }
+  return safe;
+}
+
+/**
  * Runners that resolve a package from a remote registry and execute it in one
  * step. Permitting any of these would mean mcpm executes code it never
  * resolved, under a name it does not own — the exact failure this module was
@@ -205,11 +231,11 @@ export interface ExecResult {
   exitCode: number;
 }
 
-export type ExecImpl = (cmd: string, args: string[]) => Promise<ExecResult>;
+export type ExecImpl = (cmd: string, args: string[], env: NodeJS.ProcessEnv) => Promise<ExecResult>;
 
 export interface Tier2Options {
   execImpl?: ExecImpl;
-  /** Environment to resolve the scanner command from. Defaults to process.env. */
+  /** Environment used to resolve the command and derive its allowlisted child environment. */
   env?: NodeJS.ProcessEnv;
   /** Sink for misconfiguration warnings. Defaults to stderr. */
   onWarn?: (message: string) => void;
@@ -228,7 +254,7 @@ const ExternalScanOutputSchema = z.object({
 // Default exec implementation (real child process — not used in tests)
 // ---------------------------------------------------------------------------
 
-async function defaultExec(cmd: string, args: string[]): Promise<ExecResult> {
+async function defaultExec(cmd: string, args: string[], env: NodeJS.ProcessEnv): Promise<ExecResult> {
   const { execFile } = await import("node:child_process");
   const { promisify } = await import("node:util");
   const execFileAsync = promisify(execFile);
@@ -237,6 +263,7 @@ async function defaultExec(cmd: string, args: string[]): Promise<ExecResult> {
     const { stdout } = await execFileAsync(cmd, args, {
       encoding: "utf8",
       timeout: 30_000,
+      env,
     });
     return { stdout: stdout ?? "", exitCode: 0 };
   } catch (err: unknown) {
@@ -336,9 +363,10 @@ export async function checkScannerAvailable(options?: Tier2Options): Promise<boo
   }
 
   const exec = options?.execImpl ?? defaultExec;
+  const scannerEnv = buildScannerEnv(options?.env);
   let ok = false;
   try {
-    const result = await exec(resolved.command, ["--version"]);
+    const result = await exec(resolved.command, ["--version"], scannerEnv);
     ok = result.exitCode === 0;
   } catch {
     ok = false;
@@ -376,6 +404,7 @@ export async function checkScannerAvailable(options?: Tier2Options): Promise<boo
  */
 export async function scanTier2(serverName: string, options?: Tier2Options): Promise<Finding[]> {
   const exec = options?.execImpl ?? defaultExec;
+  const scannerEnv = buildScannerEnv(options?.env);
 
   // Step 1: validate server name to prevent injection
   validateServerName(serverName);
@@ -399,7 +428,7 @@ export async function scanTier2(serverName: string, options?: Tier2Options): Pro
   // Step 3: run the scan
   let result: ExecResult;
   try {
-    result = await exec(resolved.command, ["--json", serverName]);
+    result = await exec(resolved.command, ["--json", serverName], scannerEnv);
   } catch (err: unknown) {
     return [scannerErrorFinding(`external scanner did not run: ${errorMessage(err)}`)];
   }

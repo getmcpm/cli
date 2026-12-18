@@ -10,6 +10,9 @@ published section (it happened to #170).
 
 ### Security
 
+- Keep the read-only `mcpm_audit_report` tool on registry and built-in static
+  evidence only. External scanner processes now receive an allowlisted operational
+  environment instead of inheriting ambient credentials.
 - Bound stack and lock reads, schema cardinality and manifest-controlled
   registry, integrity, provenance and scanner concurrency. Oversized or
   over-limit project manifests now fail before external work begins.
