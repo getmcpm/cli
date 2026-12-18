@@ -1042,6 +1042,48 @@ describe("CLI smoke — export preflight", () => {
     });
   });
 
+  it.each([
+    { limit: "server", count: 257, length: 40 },
+    { limit: "byte", count: 128, length: 8192 },
+  ])("refuses a combined export above the $limit limit without exposing values", ({ count, length }) => {
+    withHome(home => {
+      const url = "https://fixture-private.invalid/".padEnd(length, "a");
+      const entries = Array.from({ length: count }, (_, i) => [`server-${i}`, { url }]);
+      configure(claude(home), Object.fromEntries(entries.slice(0, 64)));
+      configure(cursor(home), Object.fromEntries(entries.slice(64)));
+      const file = path.join(home, "stack.yaml");
+      writeFileSync(file, "preserved");
+      expect(preflight(home, false).stackError).toBe("unrepresentable-stack");
+      for (const args of [[], ["--output", file]]) {
+        const result = exportCli(home, args);
+        expect(result.code).toBe(1);
+        expect(result.stdout).toBe("");
+        expect(result.stderr).toContain("stack");
+        expect(result.stderr).not.toContain("fixture-private");
+      }
+      expect(readFileSync(file, "utf8")).toBe("preserved");
+    });
+  });
+
+  it("keeps an exact-limit stack readable on stdout and disk", () => {
+    withHome(home => {
+      const url = "https://fixture-private.invalid/";
+      const entries = Array.from({ length: 127 }, (_, i) => [`server-${i}`, { url: url.padEnd(8192, "a") }]);
+      const file = path.join(home, "stack.yaml");
+      const write = (padding: number) => {
+        configure(claude(home), { ...Object.fromEntries(entries), last: { url: url + "a".repeat(padding) } });
+        expect(exportCli(home, ["--output", file]).code).toBe(0);
+        return readFileSync(file);
+      };
+      const exact = write(1024 * 1024 - write(0).length);
+      expect(exact.length).toBe(1024 * 1024);
+      preflight(home, true);
+      const result = exportCli(home);
+      expect(result.code).toBe(0);
+      expect(Buffer.byteLength(result.stdout)).toBe(exact.length);
+    });
+  });
+
   it("reports entries that the stack schema cannot represent", () => {
     withHome((home) => {
       configure(claude(home), { invalid: { url: "fixture-invalid-url" } });

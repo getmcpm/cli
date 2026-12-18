@@ -13,6 +13,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { computeTrustScore } from "./trust-score.js";
 import {
   SCANNER_ENV_VAR,
+  buildScannerEnv,
   checkScannerAvailable,
   resetScannerWarnings,
   resolveScannerCommand,
@@ -130,6 +131,30 @@ describe("resolveScannerCommand", () => {
   });
 });
 
+describe("buildScannerEnv", () => {
+  it("keeps operational variables without forwarding ambient credentials or home paths", () => {
+    expect(buildScannerEnv({
+      PATH: "/synthetic/bin",
+      TMPDIR: "/synthetic/tmp",
+      LANG: "C",
+      LC_CTYPE: "C.UTF-8",
+      LC_SECRET: "synthetic-secret",
+      SYSTEMROOT: "C:\\Windows",
+      HOME: "/synthetic/home",
+      USERPROFILE: "C:\\Users\\fixture",
+      GITHUB_TOKEN: "synthetic-secret",
+      AWS_SECRET_ACCESS_KEY: "synthetic-secret",
+      [SCANNER_ENV_VAR]: "mcp-scan",
+    })).toEqual({
+      PATH: "/synthetic/bin",
+      TMPDIR: "/synthetic/tmp",
+      LANG: "C",
+      LC_CTYPE: "C.UTF-8",
+      SYSTEMROOT: "C:\\Windows",
+    });
+  });
+});
+
 // ---------------------------------------------------------------------------
 // checkScannerAvailable
 // ---------------------------------------------------------------------------
@@ -216,7 +241,12 @@ describe("checkScannerAvailable", () => {
   it("stays silent when the scanner runs fine", async () => {
     const execImpl = vi.fn().mockResolvedValue({ stdout: "1.0.0", exitCode: 0 });
     const onWarn = vi.fn();
-    expect(await checkScannerAvailable({ execImpl, onWarn })).toBe(true);
+    expect(await checkScannerAvailable({
+      execImpl,
+      onWarn,
+      env: { [SCANNER_ENV_VAR]: "mcp-scan", PATH: "/synthetic/bin", GITHUB_TOKEN: "synthetic-secret" },
+    })).toBe(true);
+    expect(execImpl).toHaveBeenCalledWith("mcp-scan", ["--version"], { PATH: "/synthetic/bin" });
     expect(onWarn).not.toHaveBeenCalled();
   });
 
@@ -318,11 +348,15 @@ describe("scanTier2 — scanner available, clean server", () => {
     const execImpl = vi
       .fn()
       .mockResolvedValueOnce({ stdout: JSON.stringify({ findings: [] }), exitCode: 0 });
-    await scanTier2("io.github.acme/my-server", { execImpl });
+    await scanTier2("io.github.acme/my-server", {
+      execImpl,
+      env: { [SCANNER_ENV_VAR]: "mcp-scan", PATH: "/synthetic/bin", GITHUB_TOKEN: "synthetic-secret" },
+    });
     expect(execImpl).toHaveBeenCalledTimes(1);
-    const [cmd, args] = execImpl.mock.calls[0] as [string, string[]];
+    const [cmd, args, env] = execImpl.mock.calls[0] as [string, string[], NodeJS.ProcessEnv];
     expect(cmd).toBe("mcp-scan");
     expect(args).toEqual(["--json", "io.github.acme/my-server"]);
+    expect(env).toEqual({ PATH: "/synthetic/bin" });
   });
 });
 

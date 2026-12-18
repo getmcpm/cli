@@ -9,8 +9,17 @@ import {
   isUrlServer,
 } from "../../stack/schema.js";
 import type { StackFile } from "../../stack/schema.js";
+import {
+  MAX_MANIFEST_BYTES,
+  MAX_MANIFEST_ENV_VARS,
+  MAX_MANIFEST_NAME_CHARS,
+  MAX_MANIFEST_PROFILES,
+  MAX_MANIFEST_SERVERS,
+  MAX_MANIFEST_TEXT_CHARS,
+  MAX_MANIFEST_URL_CHARS,
+} from "../../stack/limits.js";
 import { parse as parseYaml } from "yaml";
-import { writeFile, mkdtemp } from "fs/promises";
+import { writeFile, mkdtemp, symlink } from "fs/promises";
 import path from "path";
 import os from "os";
 
@@ -392,6 +401,150 @@ describe("parseLockFile", () => {
   it("returns null when lock file does not exist", async () => {
     const result = await parseLockFile("/nonexistent/mcpm-lock.yaml");
     expect(result).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Manifest resource boundaries
+// ---------------------------------------------------------------------------
+
+describe("manifest resource boundaries", () => {
+  const stackServers = (count: number) =>
+    Object.fromEntries(
+      Array.from({ length: count }, (_, i) => [`server-${i}`, { version: "1.0.0" }])
+    );
+  const lockedServers = (count: number) =>
+    Object.fromEntries(
+      Array.from({ length: count }, (_, i) => [
+        `server-${i}`,
+        { url: `https://example.test/${i}` },
+      ])
+    );
+
+  it("accepts the server ceiling and rejects one additional stack or lock entry", () => {
+    expect(
+      StackFileSchema.safeParse({ version: "1", servers: stackServers(MAX_MANIFEST_SERVERS) })
+        .success
+    ).toBe(true);
+    expect(
+      StackFileSchema.safeParse({ version: "1", servers: stackServers(MAX_MANIFEST_SERVERS + 1) })
+        .success
+    ).toBe(false);
+    expect(
+      LockFileSchema.safeParse({
+        lockfileVersion: 1,
+        lockedAt: "2026-01-01T00:00:00Z",
+        servers: lockedServers(MAX_MANIFEST_SERVERS),
+      }).success
+    ).toBe(true);
+    expect(
+      LockFileSchema.safeParse({
+        lockfileVersion: 1,
+        lockedAt: "2026-01-01T00:00:00Z",
+        servers: lockedServers(MAX_MANIFEST_SERVERS + 1),
+      }).success
+    ).toBe(false);
+  });
+
+  it("accepts exact-limit names and rejects one additional character", () => {
+    expect(
+      StackFileSchema.safeParse({
+        version: "1",
+        servers: { ["x".repeat(MAX_MANIFEST_NAME_CHARS)]: { version: "latest" } },
+      }).success
+    ).toBe(true);
+    expect(
+      StackFileSchema.safeParse({
+        version: "1",
+        servers: { ["x".repeat(MAX_MANIFEST_NAME_CHARS + 1)]: { version: "latest" } },
+      }).success
+    ).toBe(false);
+  });
+
+  it("bounds profile and environment record cardinality at the declared ceiling", () => {
+    const profiles = Array.from({ length: MAX_MANIFEST_PROFILES }, (_, i) => `profile-${i}`);
+    const env = Object.fromEntries(
+      Array.from({ length: MAX_MANIFEST_ENV_VARS }, (_, i) => [`VAR_${i}`, {}])
+    );
+    expect(
+      StackFileSchema.safeParse({
+        version: "1",
+        servers: { ordinary: { version: "latest", profiles, env } },
+      }).success
+    ).toBe(true);
+    expect(
+      StackFileSchema.safeParse({
+        version: "1",
+        servers: { ordinary: { version: "latest", profiles: [...profiles, "extra"] } },
+      }).success
+    ).toBe(false);
+    expect(
+      StackFileSchema.safeParse({
+        version: "1",
+        servers: { ordinary: { version: "latest", env: { ...env, EXTRA: {} } } },
+      }).success
+    ).toBe(false);
+  });
+
+  it("accepts exact-limit text and URLs and rejects one additional character", () => {
+    const urlPrefix = "https://example.test/";
+    const exactUrl = urlPrefix + "u".repeat(MAX_MANIFEST_URL_CHARS - urlPrefix.length);
+    const exactDefault = "d".repeat(MAX_MANIFEST_TEXT_CHARS);
+    expect(
+      StackFileSchema.safeParse({
+        version: "1",
+        servers: {
+          remote: { url: exactUrl },
+          registry: { version: "latest", env: { VALUE: { default: exactDefault } } },
+        },
+      }).success
+    ).toBe(true);
+    expect(
+      StackFileSchema.safeParse({
+        version: "1",
+        servers: { remote: { url: exactUrl + "u" } },
+      }).success
+    ).toBe(false);
+    expect(
+      StackFileSchema.safeParse({
+        version: "1",
+        servers: {
+          registry: { version: "latest", env: { VALUE: { default: exactDefault + "d" } } },
+        },
+      }).success
+    ).toBe(false);
+  });
+
+  it("reads an exact-limit stack and refuses an oversized stack before parsing", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "mcpm-bounded-stack-"));
+    const exactPath = path.join(dir, "exact.yaml");
+    const overPath = path.join(dir, "over.yaml");
+    const prefix = 'version: "1"\nservers: {}\n#';
+    const padding = "x".repeat(MAX_MANIFEST_BYTES - Buffer.byteLength(prefix));
+    await writeFile(exactPath, prefix + padding, "utf-8");
+    await writeFile(overPath, prefix + padding + "x", "utf-8");
+
+    await expect(parseStackFile(exactPath)).resolves.toMatchObject({ servers: {} });
+    await expect(parseStackFile(overPath)).rejects.toThrow(/byte limit/);
+  });
+
+  it("refuses stack and lock symlinks instead of following manifest targets", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "mcpm-nofollow-manifest-"));
+    const stackTarget = path.join(dir, "stack-target.yaml");
+    const lockTarget = path.join(dir, "lock-target.yaml");
+    const stackLink = path.join(dir, "mcpm.yaml");
+    const lockLink = path.join(dir, "mcpm-lock.yaml");
+    await writeFile(stackTarget, 'version: "1"\nservers: {}\n', "utf-8");
+    await writeFile(
+      lockTarget,
+      'lockfileVersion: 1\nlockedAt: "2026-01-01T00:00:00Z"\nservers: {}\n',
+      "utf-8"
+    );
+    await symlink(stackTarget, stackLink);
+    await symlink(lockTarget, lockLink);
+
+    await expect(parseStackFile(stackLink)).rejects.toThrow(/symlink/);
+    await expect(parseLockFile(lockLink)).rejects.toThrow(/symlink/);
   });
 });
 

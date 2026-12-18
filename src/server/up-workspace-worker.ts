@@ -21,10 +21,19 @@ function reportError(error: unknown): void {
 async function run(stackPath: string, lockPath: string): Promise<void> {
   // The built worker loads the bundled utilities. Node's type stripping lets
   // source tests run the same worker before building dist.
-  const { isEnoent, readRegularFileNoFollow, writeFileAtomicIfAbsent } =
-    import.meta.url.endsWith(".ts")
-      ? await import(new URL("../utils/fs.ts", import.meta.url).href) as typeof import("../utils/fs.js")
-      : await import("../utils/fs.js");
+  const source = import.meta.url.endsWith(".ts");
+  const [{ isEnoent, writeFileAtomicIfAbsent }, { readBoundedBytes }, { MAX_MANIFEST_BYTES }] =
+    source
+      ? await Promise.all([
+          import(new URL("../utils/fs.ts", import.meta.url).href) as Promise<typeof import("../utils/fs.js")>,
+          import(new URL("../config/read-bounded-json.ts", import.meta.url).href) as Promise<typeof import("../config/read-bounded-json.js")>,
+          import(new URL("../stack/limits.ts", import.meta.url).href) as Promise<typeof import("../stack/limits.js")>,
+        ] as const)
+      : await Promise.all([
+          import("../utils/fs.js"),
+          import("../config/read-bounded-json.js"),
+          import("../stack/limits.js"),
+        ] as const);
   const directory = dirname(stackPath);
   if (directory !== ".") {
     for (const part of directory.split(sep)) {
@@ -65,8 +74,17 @@ async function run(stackPath: string, lockPath: string): Promise<void> {
       throw new UnsafePathError(`${label} must not be a symlink and must be within the working directory`);
     }
   }
-  const read = async (name: string): Promise<string | null> =>
-    (await readRegularFileNoFollow(name, { throwOnUnsafe: true }))?.toString("utf-8") ?? null;
+  const read = async (name: string): Promise<string | null> => {
+    const snapshot = await readBoundedBytes(name, MAX_MANIFEST_BYTES);
+    if (snapshot.state === "missing") return null;
+    if (snapshot.state === "present" && snapshot.bytes !== undefined) {
+      return snapshot.bytes.toString("utf-8");
+    }
+    if (snapshot.state === "too-large") {
+      throw new Error(`Refusing to read manifest: ${name} exceeds the ${MAX_MANIFEST_BYTES}-byte limit`);
+    }
+    throw new UnsafePathError(`Refusing to read manifest ${name}: ${snapshot.state}`);
+  };
   const stack = await read(stackName);
   const lock = stack === null ? null : await read(lockName);
   if (stack !== null && lock === null) {

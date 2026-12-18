@@ -5,6 +5,11 @@ import type { ServerEntry } from "../../registry/types.js";
 import type { TrustScore } from "../../scanner/trust-score.js";
 import { parse as parseYaml } from "yaml";
 import { LockFileSchema } from "../../stack/schema.js";
+import {
+  MAX_MANIFEST_CONCURRENCY,
+  MAX_MANIFEST_SERVERS,
+  MAX_MANIFEST_TEXT_CHARS,
+} from "../../stack/limits.js";
 import { writeFile, mkdir, readFile } from "fs/promises";
 import path from "path";
 import os from "os";
@@ -111,6 +116,82 @@ servers:
         expect(locked.version).toBe("1.2.0"); // ^1.0.0 → highest 1.x
       }
     }
+  });
+
+  it("rejects an over-limit stack before scanner or registry work", async () => {
+    const declarations = Array.from(
+      { length: MAX_MANIFEST_SERVERS + 1 },
+      (_, i) => `  server-${i}:\n    version: latest\n`
+    ).join("");
+    const stackPath = await writeTempStackFile(
+      `version: "1"\nservers:\n${declarations}`
+    );
+    const deps = makeDeps();
+
+    await expect(handleLock({ stackFile: stackPath }, deps)).rejects.toThrow(/Too many servers/);
+
+    expect(deps.checkScannerAvailable).not.toHaveBeenCalled();
+    expect(deps.getServerVersions).not.toHaveBeenCalled();
+    expect(deps.getServer).not.toHaveBeenCalled();
+    expect(deps.scanTier2).not.toHaveBeenCalled();
+    expect(deps.writeLockFile).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { limit: "field", count: 1, length: MAX_MANIFEST_TEXT_CHARS + 1 },
+    { limit: "byte", count: 16, length: MAX_MANIFEST_TEXT_CHARS },
+  ])("preserves the previous lock when generated YAML exceeds the $limit limit", async ({ count, length }) => {
+    const servers = Object.fromEntries(
+      Array.from({ length: count }, (_, i) => [`server-${i}`, { version: "latest" }])
+    );
+    const deps = makeDeps({
+      readStackFile: async () => ({ version: "1", servers }),
+      readExistingLock: async () => ({
+        lockfileVersion: 1, lockedAt: "2026-04-05",
+        servers: Object.fromEntries(Object.keys(servers).map(name => [name, { url: "https://fixture.invalid" }])),
+      }),
+      fetchNpmIntegrity: async () => ({ npmVersion: "1.2.0", integrity: "a".repeat(length) }),
+    });
+
+    await expect(handleLock({}, deps)).rejects.toThrow(/lock file/i);
+    expect(deps.writeLockFile).not.toHaveBeenCalled();
+  });
+
+  it("bounds concurrent resolution while retaining every legitimate server", async () => {
+    const count = MAX_MANIFEST_CONCURRENCY * 2 + 1;
+    const servers = Object.fromEntries(
+      Array.from({ length: count }, (_, i) => [`server-${i}`, { version: "latest" }])
+    );
+    let active = 0;
+    let maxActive = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const getServer = vi.fn(async (name: string, version?: string) => {
+      active++;
+      maxActive = Math.max(maxActive, active);
+      await gate;
+      active--;
+      return makeServerEntry(name, version ?? "1.0.0");
+    });
+    const deps = makeDeps({
+      readStackFile: vi.fn().mockResolvedValue({ version: "1", servers }),
+      getServer,
+    });
+
+    const pending = handleLock({ stackFile: "mcpm.yaml" }, deps);
+    await vi.waitFor(() => {
+      expect(getServer).toHaveBeenCalledTimes(MAX_MANIFEST_CONCURRENCY);
+    });
+    expect(maxActive).toBe(MAX_MANIFEST_CONCURRENCY);
+    release();
+    await pending;
+
+    const [, content] = (deps.writeLockFile as ReturnType<typeof vi.fn>).mock.calls[0];
+    const lock = LockFileSchema.parse(parseYaml(content));
+    expect(Object.keys(lock.servers)).toEqual(Object.keys(servers));
+    expect(maxActive).toBeLessThanOrEqual(MAX_MANIFEST_CONCURRENCY);
   });
 
   it("resolves semver ranges using getServerVersions", async () => {

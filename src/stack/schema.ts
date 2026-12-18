@@ -6,9 +6,17 @@
  */
 
 import { z } from "zod";
-import { readFile } from "fs/promises";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
-import { isEnoent, readRegularFileNoFollow } from "../utils/fs.js";
+import { readBoundedBytes, type FileState } from "../config/read-bounded-json.js";
+import {
+  MAX_MANIFEST_BYTES,
+  MAX_MANIFEST_ENV_VARS,
+  MAX_MANIFEST_NAME_CHARS,
+  MAX_MANIFEST_PROFILES,
+  MAX_MANIFEST_SERVERS,
+  MAX_MANIFEST_TEXT_CHARS,
+  MAX_MANIFEST_URL_CHARS,
+} from "./limits.js";
 
 // ---------------------------------------------------------------------------
 // mcpm.yaml — Stack file schema
@@ -18,24 +26,34 @@ import { isEnoent, readRegularFileNoFollow } from "../utils/fs.js";
 const StackEnvVarSchema = z.object({
   required: z.boolean().optional().default(false),
   secret: z.boolean().optional().default(false),
-  default: z.string().optional(),
+  default: z.string().max(MAX_MANIFEST_TEXT_CHARS).optional(),
 });
+
+const ManifestNameSchema = z.string().max(MAX_MANIFEST_NAME_CHARS);
+const ProfilesSchema = z
+  .array(ManifestNameSchema)
+  .max(MAX_MANIFEST_PROFILES);
+const StackEnvSchema = z
+  .record(ManifestNameSchema, StackEnvVarSchema)
+  .refine((env) => Object.keys(env).length <= MAX_MANIFEST_ENV_VARS, {
+    message: `Too many environment declarations (maximum ${MAX_MANIFEST_ENV_VARS}).`,
+  });
 
 /** A server entry that resolves from the MCP registry by version. */
 const RegistryServerSchema = z
   .object({
-    version: z.string(),
-    profiles: z.array(z.string()).optional(),
-    env: z.record(z.string(), StackEnvVarSchema).optional(),
+    version: ManifestNameSchema,
+    profiles: ProfilesSchema.optional(),
+    env: StackEnvSchema.optional(),
   })
   .strict();
 
 /** A server entry that connects via direct URL (HTTP remote). */
 const UrlServerSchema = z
   .object({
-    url: z.string().url(),
-    profiles: z.array(z.string()).optional(),
-    env: z.record(z.string(), StackEnvVarSchema).optional(),
+    url: z.string().url().max(MAX_MANIFEST_URL_CHARS),
+    profiles: ProfilesSchema.optional(),
+    env: StackEnvSchema.optional(),
   })
   .strict();
 
@@ -83,11 +101,15 @@ const PolicySchema = z.object({
 
 /** Top-level mcpm.yaml schema. */
 export const StackFileSchema = z.object({
-  version: z.string().refine((v) => v === "1", {
+  version: ManifestNameSchema.refine((v) => v === "1", {
     message: 'Unsupported stack file version. Expected "1".',
   }),
   policy: PolicySchema.optional(),
-  servers: z.record(z.string(), StackServerSchema),
+  servers: z
+    .record(ManifestNameSchema, StackServerSchema)
+    .refine((servers) => Object.keys(servers).length <= MAX_MANIFEST_SERVERS, {
+      message: `Too many servers (maximum ${MAX_MANIFEST_SERVERS}).`,
+    }),
 });
 
 // ---------------------------------------------------------------------------
@@ -104,9 +126,9 @@ export const StackFileSchema = z.object({
  */
 const NpmIntegritySnapshotSchema = z.object({
   /** The npm package version coordinate used to fetch the integrity (e.g. "1.3.0"). */
-  npmVersion: z.string(),
+  npmVersion: ManifestNameSchema,
   /** SRI string from npm's dist.integrity (e.g. "sha512-...=="). */
-  integrity: z.string(),
+  integrity: z.string().max(MAX_MANIFEST_TEXT_CHARS),
 });
 
 export type NpmIntegritySnapshot = z.infer<typeof NpmIntegritySnapshotSchema>;
@@ -157,7 +179,7 @@ const NpmProvenanceVerificationSchema = z.object({
 export type NpmProvenanceVerification = z.infer<typeof NpmProvenanceVerificationSchema>;
 
 export const NpmProvenanceSnapshotSchema = z.object({
-  npmVersion: z.string(),
+  npmVersion: ManifestNameSchema,
   status: z.enum(["attested", "unsigned", "unsupported"]),
   mode: z.literal("registry-record"),
   identity: ProvenanceIdentitySchema.optional(),
@@ -180,7 +202,7 @@ const TrustSnapshotSchema = z.object({
   score: z.number(),
   maxPossible: z.number(),
   level: z.enum(["safe", "caution", "risky"]),
-  assessedAt: z.string(),
+  assessedAt: ManifestNameSchema,
   /**
    * The external-scanner bucket credit at lock time (TODOS #35). Recorded so the
    * `blockOnScoreDrop` tripwire can recover the locked mcpm-NATIVE figure
@@ -221,11 +243,11 @@ const TrustSnapshotSchema = z.object({
 
 /** A locked registry server entry. */
 const LockedRegistryServerSchema = z.object({
-  version: z.string(),
-  registryType: z.string(),
-  identifier: z.string(),
+  version: ManifestNameSchema,
+  registryType: ManifestNameSchema,
+  identifier: ManifestNameSchema,
   /** Actual package coordinate, distinct from the MCP publication's version. */
-  packageVersion: z.string().optional(),
+  packageVersion: ManifestNameSchema.optional(),
   trust: TrustSnapshotSchema,
   /**
    * Npm artifact integrity snapshot (H11 slice 1). Optional: absent on old
@@ -243,7 +265,7 @@ const LockedRegistryServerSchema = z.object({
 
 /** A locked URL server entry (no version resolution). */
 const LockedUrlServerSchema = z.object({
-  url: z.string(),
+  url: z.string().max(MAX_MANIFEST_URL_CHARS),
   trust: TrustSnapshotSchema.optional(),
 });
 
@@ -255,8 +277,12 @@ const LockedServerSchema = z.union([
 /** Top-level mcpm-lock.yaml schema. */
 export const LockFileSchema = z.object({
   lockfileVersion: z.literal(1),
-  lockedAt: z.string(),
-  servers: z.record(z.string(), LockedServerSchema),
+  lockedAt: ManifestNameSchema,
+  servers: z
+    .record(ManifestNameSchema, LockedServerSchema)
+    .refine((servers) => Object.keys(servers).length <= MAX_MANIFEST_SERVERS, {
+      message: `Too many servers (maximum ${MAX_MANIFEST_SERVERS}).`,
+    }),
 });
 
 // ---------------------------------------------------------------------------
@@ -300,6 +326,36 @@ export function isLockedRegistryServer(
 // Parse / serialize helpers
 // ---------------------------------------------------------------------------
 
+const manifestReadReasons: Partial<Record<FileState, string>> = {
+  "symlink-skipped": "the path contains a symlink",
+  "not-file": "the path is not a regular file",
+  "too-large": `the file exceeds the ${MAX_MANIFEST_BYTES}-byte limit`,
+  unreadable: "a stable regular-file snapshot could not be established",
+};
+
+async function readManifestFile(
+  filePath: string,
+  kind: "stack" | "lock"
+): Promise<string | null> {
+  const snapshot = await readBoundedBytes(filePath, MAX_MANIFEST_BYTES);
+  if (snapshot.state === "missing") return null;
+  if (snapshot.state !== "present" || snapshot.bytes === undefined) {
+    throw new Error(
+      `Refusing to read ${kind} file (${filePath}): ` +
+        (manifestReadReasons[snapshot.state] ?? snapshot.state)
+    );
+  }
+  return snapshot.bytes.toString("utf-8");
+}
+
+function assertManifestSize(raw: string, filePath: string, kind: "stack" | "lock"): void {
+  if (Buffer.byteLength(raw, "utf-8") > MAX_MANIFEST_BYTES) {
+    throw new Error(
+      `Invalid ${kind} file (${filePath}): input exceeds the ${MAX_MANIFEST_BYTES}-byte limit.`
+    );
+  }
+}
+
 /**
  * #65: refuse a file whose `servers` map declares the one name Zod discards.
  *
@@ -338,20 +394,14 @@ function assertServersRepresentable(
  * Throws with a descriptive Zod error if validation fails.
  */
 export async function parseStackFile(filePath: string): Promise<StackFile> {
-  let raw: string;
-  try {
-    raw = await readFile(filePath, "utf-8");
-  } catch (err) {
-    if (isEnoent(err)) {
-      throw new Error(`Stack file not found: ${filePath}`);
-    }
-    throw err;
-  }
+  const raw = await readManifestFile(filePath, "stack");
+  if (raw === null) throw new Error(`Stack file not found: ${filePath}`);
 
   return parseStackContents(raw, filePath);
 }
 
 export function parseStackContents(raw: string, filePath: string): StackFile {
+  assertManifestSize(raw, filePath, "stack");
   let parsed: unknown;
   try {
     parsed = parseYaml(raw);
@@ -378,23 +428,16 @@ export function parseStackContents(raw: string, filePath: string): StackFile {
  */
 export async function parseLockFile(
   filePath: string,
-  { noFollow = false } = {}
+  _options: { noFollow?: boolean } = {}
 ): Promise<LockFile | null> {
-  let raw: string | null;
-  try {
-    raw = noFollow
-      ? (await readRegularFileNoFollow(filePath, { throwOnUnsafe: true }))?.toString("utf-8") ?? null
-      : await readFile(filePath, "utf-8");
-  } catch (err) {
-    if (isEnoent(err)) {
-      return null;
-    }
-    throw err;
-  }
+  // Retain the option for source compatibility; every read is now bounded and
+  // no-follow because there is no safe reason to select the old weaker path.
+  const raw = await readManifestFile(filePath, "lock");
   return raw === null ? null : parseLockContents(raw, filePath);
 }
 
 export function parseLockContents(raw: string, filePath: string): LockFile {
+  assertManifestSize(raw, filePath, "lock");
   let parsed: unknown;
   try {
     parsed = parseYaml(raw);

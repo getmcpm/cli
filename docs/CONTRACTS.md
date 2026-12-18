@@ -68,6 +68,13 @@ create `~/.mcpm` while looking for pins.
 
 - **`mcpm.yaml`** carries a top-level `version: "1"`. New optional fields may be
   added; a breaking change bumps this and ships a documented migration.
+- Stack and lock inputs are stable no-follow regular-file snapshots of at most
+  1 MiB and may declare at most 256 servers. A server may declare at most 256
+  profiles and 256 environment variables; manifest names are capped at 1,024
+  characters, URLs at 8,192 and free text at 65,536. The same limits apply to
+  generated locks and exported stacks before output. Lock resolution runs at
+  most four server operations at once. In `verify` and `up --frozen`, integrity
+  and provenance checks share that ceiling and reuse each integrity result.
 - For a custom stack, the lock path inserts `-lock` before a final `.yaml` or
   `.yml` (case-insensitive). Otherwise it appends `-lock`, so `team.yaml.bak`
   maps to `team.yaml.bak-lock`.
@@ -114,11 +121,16 @@ absent. The optional `skipped` coverage field is unchanged.
 
 **Since v0.54.0, `mcpm_audit_report` exposes the existing `audit --report-json`
 schema-version-1 model with an `outputSchema`, `structuredContent` and equivalent
-JSON text.** The closed empty input accepts no arguments. This is a separate
-store-based tool; `mcpm_audit` payloads, scores and client-config behavior remain
-unchanged. Consume inventory, completeness, outcomes, checks and findings together;
-incomplete assessment is evidence, not a tool error. Handler/output-validation
-failures have `isError:true` and no structured success evidence. See the
+JSON text.** The closed empty input accepts no arguments. Servers from v0.54.0
+through v0.54.11 can run a configured scanner despite `readOnlyHint`. If external
+execution is outside scope, verify that the running server has the scanner
+isolation patch or confirm that the scanner is disabled on the server.
+Otherwise stop before calling the tool. The patched MCP tool reports external
+scanning as `not_run` with reason `outside-tool-scope`. The CLI report can
+still select the opt-in scanner. `mcpm_audit` payloads, scores and client-config
+behavior remain unchanged. Consume inventory, completeness, outcomes, checks and
+findings together; incomplete assessment is evidence, not a tool error.
+Handler/output-validation failures have `isError:true` and no structured success evidence. See the
 [report contract and MCP consumption rules](AUDIT-REPORT.md#mcp-tool-since-v0540).
 
 Within schema version 1, the documented fields and meanings below are stable.
@@ -341,11 +353,11 @@ separately, especially after a write warning.
 
 ### `audit --report-json`, schema version 1
 
-The separate opt-in CLI report and new `mcpm_audit_report` tool share the stable
-versioned contract described in
-[coverage-aware audit](AUDIT-REPORT.md). Read inventory, assessment completeness,
-outcome, per-item check states and findings together. Accept additive fields and
-reason codes; stop on unknown versions. Existing audit `--json` (including its
+The separate opt-in CLI report and `mcpm_audit_report` tool share the stable
+versioned contract described in [coverage-aware audit](AUDIT-REPORT.md), but only
+the patched MCP tool guarantees that it skips external scanning. Read inventory,
+assessment completeness, outcome, per-item check states and findings together.
+Accept additive fields and reason codes; stop on unknown versions. Existing audit `--json` (including its
 legacy empty-inventory text), SARIF, fix and `mcpm_audit` shapes/semantics are
 unchanged. The new report is incompatible with their output/mutation flags.
 
@@ -365,8 +377,10 @@ Combining it with `--output` is an invocation error (exit 1).
   `differingFields`. Comparison uses parsed client definitions, preserving
   array order and ignoring object key order. The report omits config values,
   absolute paths, and exception text.
-- `ready` is false for unreadable sources, omissions, or conflicts. An absent
-  source and equivalent duplicate definitions are compatible with a ready report.
+- `ready` is false for unreadable sources, omissions, or conflicts. If those
+  checks pass but the combined stack exceeds schema or YAML byte limits,
+  the report includes `stackError: "unrepresentable-stack"` and `ready: false`.
+  Absent sources and equivalent duplicates are compatible with a ready report.
   Readiness does not establish that the exported stack can recreate a launch.
   Export copies a nonempty `url` or writes `version: latest`. It omits
   `httpUrl` (including Gemini HTTP endpoints), commands and arguments.
