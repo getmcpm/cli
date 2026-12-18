@@ -21,6 +21,12 @@ export interface McpServerEntry {
   disabled?: boolean;
 }
 
+export interface AddServerOptions {
+  force?: boolean;
+  expected?: unknown;
+  onCommit?: (rollback: () => Promise<void>) => void;
+}
+
 /**
  * Common interface for all client config adapters.
  *
@@ -54,13 +60,14 @@ export interface ConfigAdapter {
    * (unless options.force is true, in which case it overwrites).
    * When supplied, expected must match the planned entry (including a raw
    * malformed entry during repair). Explicit undefined means absent.
+   * onCommit receives a conditional rollback bound to this write, before unlock.
    * Creates the file (with correct structure) if it does not exist.
    */
   addServer(
     configPath: string,
     name: string,
     entry: McpServerEntry,
-    options?: { force?: boolean; expected?: unknown }
+    options?: AddServerOptions
   ): Promise<void>;
 
   /** Remove a server entry. Throws if the server name is not found. */

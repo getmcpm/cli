@@ -2,7 +2,7 @@
  * `mcpm install <name>` command handler.
  *
  * Wires together: registry fetch → trust assessment → user confirmation →
- * client detection → env var prompting → config write → store record.
+ * client detection → env var prompting → preflight → store record → config write.
  *
  * All external dependencies are injected for testability.
  *
@@ -44,8 +44,7 @@ import {
 } from "../store/keychain.js";
 import { packageCoordinate, preferredPackage, packageForCoordinate, validateIdentifier, assertPublication, type PackageCoordinate } from "../registry/package-coordinate.js";
 import { assertClaudePolicyPlan } from "../config/claude-policy.js";
-import { isEnoent, readRegularFileNoFollow, writeFileAtomic } from "../utils/fs.js";
-import { unlink } from "node:fs/promises";
+import { readRegularFileNoFollow } from "../utils/fs.js";
 export { validateIdentifier } from "../registry/package-coordinate.js";
 
 // ---------------------------------------------------------------------------
@@ -233,12 +232,6 @@ export interface InstallDeps {
   restoreSecrets?: (before: SecretSnapshot, written: SecretSnapshot) => Promise<void>;
   /** Injectable byte snapshot seam; defaults to a symlink-safe regular-file read. */
   snapshotConfig?: (configPath: string) => Promise<Buffer | null>;
-  /** Injectable exact-byte rollback seam; defaults to an atomic guarded restore. */
-  restoreConfig?: (
-    configPath: string,
-    before: Buffer | null,
-    written?: Buffer | null,
-  ) => Promise<void>;
   /** Epoch-ms clock for release-age assessment; defaults to Date.now at the CLI boundary. */
   now?: () => number;
   /**
@@ -383,7 +376,7 @@ type PlannedClientInstall = {
 };
 
 type AttemptedClientInstall = PlannedClientInstall & {
-  written?: Buffer | null;
+  rollback?: () => Promise<void>;
 };
 
 function sameSnapshot(left: Buffer | null, right: Buffer | null): boolean {
@@ -392,29 +385,6 @@ function sameSnapshot(left: Buffer | null, right: Buffer | null): boolean {
 
 async function snapshotConfigDefault(configPath: string): Promise<Buffer | null> {
   return readRegularFileNoFollow(configPath, { throwOnUnsafe: true });
-}
-
-/** Restore exact pre-install bytes without overwriting a later observed change. */
-async function restoreConfigDefault(
-  configPath: string,
-  before: Buffer | null,
-  written?: Buffer | null,
-): Promise<void> {
-  const current = await snapshotConfigDefault(configPath);
-  if (sameSnapshot(current, before)) return;
-  // A rejected write may have left another editor's changes in place.
-  if (written == null || !sameSnapshot(current, written)) {
-    throw new Error(`Cannot confirm the current config matches the install write: ${configPath}`);
-  }
-  if (before === null) {
-    try {
-      await unlink(configPath);
-    } catch (err) {
-      if (!isEnoent(err)) throw err;
-    }
-    return;
-  }
-  await writeFileAtomic(configPath, before, "client config rollback");
 }
 
 function errorText(err: unknown): string {
@@ -849,7 +819,6 @@ export async function handleInstall(
   }
 
   const snapshotConfig = deps.snapshotConfig ?? snapshotConfigDefault;
-  const restoreConfig = deps.restoreConfig ?? restoreConfigDefault;
   const plannedClients: PlannedClientInstall[] = [];
   for (const planned of preflight) {
     plannedClients.push({ ...planned, before: await snapshotConfig(planned.configPath) });
@@ -895,8 +864,8 @@ export async function handleInstall(
       attemptedClients.push(attempted);
       await planned.adapter.addServer(planned.configPath, name, planned.entry, {
         force: options.force,
+        onCommit: (rollback) => { attempted.rollback = rollback; },
       });
-      attempted.written = await snapshotConfig(planned.configPath);
       installedClients.push(planned.clientId);
     }
   } catch (err) {
@@ -906,11 +875,12 @@ export async function handleInstall(
 
     for (const attempted of [...attemptedClients].reverse()) {
       try {
-        await restoreConfig(
-          attempted.configPath,
-          attempted.before,
-          attempted.written,
-        );
+        if (attempted.rollback) {
+          await attempted.rollback();
+        } else if (!sameSnapshot(await snapshotConfig(attempted.configPath), attempted.before)) {
+          // Without a receipt, preflight bytes can confirm no change but must never be written back.
+          throw new Error("Cannot confirm the client config is unchanged");
+        }
       } catch (rollbackErr) {
         strandedClients.push(attempted.clientId);
         rollbackFailures.push(

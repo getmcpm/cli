@@ -155,6 +155,14 @@ existing configuration text to `<config>.bak` only if that backup is absent.
 Valid UTF-8 text retains its formatting and comments. Decoding can replace
 invalid byte sequences. Later adapter writes leave the backup untouched, so it
 may predate the change you want to undo.
+
+For CLI installs, each adapter captures the original bytes and the committed
+content and file version under the config lock. If installation fails, rollback
+reacquires that lock. It restores the original bytes or removes a newly created
+file only when the content and version still match. An already restored file
+needs no write. If recovery cannot be confirmed, mcpm keeps the store record
+and [reports the affected clients](CONTRACTS.md#--json-output-mostly-unstable-for-now).
+
 Before applying a batch, `guard enable` and `guard disable` separately attempt
 to snapshot each affected config as `<config>.guard-enable.bak` or
 `<config>.guard-disable.bak`. A failed batch snapshot does not stop the operation.

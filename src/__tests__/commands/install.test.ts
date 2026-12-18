@@ -18,6 +18,7 @@ import type { ServerEntry } from "../../registry/types.js";
 import type { Finding } from "../../scanner/tier1.js";
 import { computeTrustScore, type TrustScore, type TrustScoreInput } from "../../scanner/trust-score.js";
 import type { InstalledServer } from "../../store/servers.js";
+import { VSCodeAdapter } from "../../config/adapters/vscode.js";
 import { ClaudeDesktopAdapter } from "../../config/adapters/claude-desktop.js";
 
 // ---------------------------------------------------------------------------
@@ -1475,6 +1476,47 @@ describe("handleInstall — transactional client writes", () => {
     }
   });
 
+  it.each(["before", "after"])("preserves a sibling edit %s the first adapter commit", async (when) => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "mcpm-install-sibling-"));
+    const file = path.join(dir, "mcp.json");
+    const name = "io.github.test/my-server";
+    const original = `// Keep this note\n{"servers":{"${name}":{"command":"old","disabled":true}}}\n`;
+    const first = new VSCodeAdapter();
+    const editor = new VSCodeAdapter();
+    const later = makeAdapter("cursor");
+    const add = first.addServer.bind(first);
+    let edited = "";
+    vi.spyOn(first, "addServer").mockImplementationOnce(async (...args) => {
+      if (when === "after") await add(...args);
+      await editor.addServer(file, "sibling", { command: "keep" });
+      edited = await readFile(file, "utf8");
+      if (when === "before") await add(...args);
+    });
+    vi.mocked(later.addServer).mockRejectedValue(new Error("later write failed"));
+    const deps = makeDeps({
+      detectClients: async () => ["vscode", "cursor"],
+      getAdapter: (id) => id === "vscode" ? first : later,
+      getConfigPath: (id) => id === "vscode" ? file : path.join(dir, "other.json"),
+    });
+    try {
+      await writeFile(file, original);
+      await expect(handleInstall(name, { yes: true, force: true, json: true }, deps)).rejects.toThrow("later write failed");
+      expect(await readFile(file, "utf8")).toBe(edited);
+      expect((await first.read(file)).sibling.command).toBe("keep");
+      if (when === "before") {
+        expect((await first.read(file))[name]).toEqual({ command: "old", disabled: true });
+        expect(deps.removeFromStore).toHaveBeenCalledOnce();
+        expect(deps.output).not.toHaveBeenCalled();
+      } else {
+        expect((await first.read(file))[name].command).toBe("npx");
+        expect(deps.removeFromStore).not.toHaveBeenCalled();
+        expect(JSON.parse(vi.mocked(deps.output).mock.calls[0][0])).toMatchObject({
+          error: "rollback_incomplete", affectedClients: ["vscode"], tracking: "retained",
+        });
+      }
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+
   it("does not activate any client when the early store write fails", async () => {
     const first = makeAdapter("claude-desktop");
     const later = makeAdapter("cursor");
@@ -1497,15 +1539,14 @@ describe("handleInstall — transactional client writes", () => {
     const first = makeAdapter("claude-desktop");
     const later = makeAdapter("cursor");
     vi.mocked(later.addServer).mockRejectedValue(new Error("later client rejected entry"));
-    const restoreConfig = vi.fn().mockImplementation(async (configPath: string) => {
-      if (configPath.includes("claude-desktop")) throw new Error("restore denied");
+    vi.mocked(first.addServer).mockImplementation(async (_path, _name, _entry, options) => {
+      options?.onCommit?.(async () => { throw new Error("restore denied"); });
     });
     const deps = makeDeps({
       detectClients: vi.fn().mockResolvedValue(["claude-desktop", "cursor"] as ClientId[]),
       getAdapter: vi.fn().mockImplementation((id: ClientId) =>
         id === "claude-desktop" ? first : later),
       snapshotConfig: vi.fn().mockResolvedValue(Buffer.from("before")),
-      restoreConfig,
     });
 
     const name = "io.github.test/my-server";
