@@ -168,8 +168,12 @@ receipt, it checks that the destination still has the staged file's device,
 inode, size and modification time. If installation fails, rollback
 reacquires that lock. It restores the original bytes or removes a newly created
 file only when the content and version still match. An already restored file
-needs no write. If recovery cannot be confirmed, mcpm keeps the store record
-and [reports the affected clients](CONTRACTS.md#--json-output-mostly-unstable-for-now).
+needs no write. Once all clients are confirmed restored, mcpm restores prior
+encrypted values only if the batch still matches the install write. If client
+recovery is uncertain, mcpm keeps the store record and leaves the encrypted
+batch untouched because a client may still reference its placeholders.
+It [reports the affected clients](CONTRACTS.md#--json-output-mostly-unstable-for-now)
+and whether it skipped secret rollback.
 
 Before applying a batch, `guard enable` and `guard disable` separately attempt
 to snapshot each affected config as `<config>.guard-enable.bak` or

@@ -889,7 +889,9 @@ export async function handleInstall(
       }
     }
 
-    if (secretBefore) {
+    // An unrestored client may still reference this batch. Leave any later updates alone too.
+    const secretRollbackSkipped = secretBefore !== undefined && strandedClients.length > 0;
+    if (secretBefore && !secretRollbackSkipped) {
       try {
         const written =
           secretWritten ??
@@ -928,15 +930,17 @@ export async function handleInstall(
         output(JSON.stringify({
           name, error: "rollback_incomplete", affectedClients: strandedClients,
           tracking, secretRollbackFailed,
+          ...(secretRollbackSkipped ? { secretRollbackSkipped } : {}),
         }, null, 2));
       }
       const trackingNote = tracking === "retained"
         ? ` The mcpm store record was retained so these clients remain tracked: ${strandedClients.join(", ")}.`
         : tracking === "unknown" ? " Could not confirm mcpm store cleanup." : "";
-      throw new Error(
-        `${errorText(err)}\n\nRollback incomplete for "${name}": ${rollbackFailures.join("; ")}.${trackingNote}`,
-        { cause: err },
-      );
+      const message = secretRollbackSkipped
+        ? `Rollback incomplete for "${sanitizeForTerminal(name)}".${trackingNote} ` +
+          "Skipped encrypted secret rollback because these clients may still use placeholders. Check them before retrying."
+        : `${errorText(err)}\n\nRollback incomplete for "${name}": ${rollbackFailures.join("; ")}.${trackingNote}`;
+      throw new Error(message, { cause: err });
     }
     throw err;
   }

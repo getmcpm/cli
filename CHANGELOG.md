@@ -21,9 +21,10 @@ published section (it happened to #170).
 - Serialize each client-config read-modify-write, reject concurrent file
   replacement before commit and use writer-owned staging paths. Guard
   replacements are re-read before enable or disable reports success.
-- Make multi-client `mcpm install` preflight every client policy and restore
-  client bytes and encrypted secrets on failure. Store tracking now precedes
-  client activation and is retained when a config rollback cannot be confirmed.
+- Make multi-client `mcpm install` preflight every client policy and record
+  tracking before client activation. If a failed install cannot confirm client
+  recovery, keep tracking and leave encrypted secrets untouched for any
+  remaining placeholders. Report skipped secret rollback in human and JSON output.
   Preserve rollback receipts if releasing the store lock fails. Report incomplete
   recovery in `--json` without including underlying error messages.
 
