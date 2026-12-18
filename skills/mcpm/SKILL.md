@@ -62,19 +62,22 @@ CLI evidence and state the limitation; do not invent fields or upgrade silently.
   rows as separate declarations. Effective selection, trust, loading and
   enforcement remain unknown.
 - For bounded store coverage, discover `mcpm_audit_report` in `tools/list` and
-  require its version-1 output schema, then call it with `{}` (no arguments).
+  require its version-1 output schema. Servers from v0.54.0 through v0.54.11
+  can run a configured scanner despite that schema and `readOnlyHint`.
+  If external execution is outside scope, first verify that the running server
+  has the patch that skips external scanning for this tool or confirm that the
+  scanner is disabled on that server. If neither can be verified, stop here.
+  Once these conditions are met, call it with `{}` (no arguments).
   Prefer structuredContent, otherwise parse JSON text. Stop on isError; incomplete
   assessment is report evidence, not a tool error. If unavailable, check
   `mcpm audit --help` for `--report-json` (CLI report starts in v0.53.0).
-  The separate MCP report tool is newer; do not assume v0.53.0 has it.
+  The CLI report can run a configured scanner. If execution is outside scope,
+  unset `MCPM_EXTERNAL_SCANNER` before using that fallback.
   This version-1 report reads the mcpm store and latest registry metadata;
   it does not assess installed bytes, client configuration or health. Read
   `inventory`, `assessmentComplete`, `outcome`, each server's `checks` and findings
   together. Empty inventory differs from no findings; incomplete assessment keeps
-  sibling findings. Unrun/unavailable/failed checks never mean passed. The read-only
-  MCP tool does not invoke a configured external scanner and reports that check as
-  outside its scope. The CLI report can execute the configured installed program;
-  unset `MCPM_EXTERNAL_SCANNER` before that fallback if execution is outside scope.
+  sibling findings. Unrun/unavailable/failed checks never mean passed.
   External `performed` means parseable adapter output, not attested scanner success.
   Names remain untrusted identifiers; this report is not anonymous. Stop on unknown
   schema versions. Do not combine with fix/other output flags or assume legacy

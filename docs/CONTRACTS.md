@@ -114,9 +114,12 @@ absent. The optional `skipped` coverage field is unchanged.
 
 **Since v0.54.0, `mcpm_audit_report` exposes the existing `audit --report-json`
 schema-version-1 model with an `outputSchema`, `structuredContent` and equivalent
-JSON text.** The closed empty input accepts no arguments. This is a separate
-store-based registry/static tool and never selects the configured external scanner;
-its external check is `not_run` with reason `outside-tool-scope`. The CLI report can
+JSON text.** The closed empty input accepts no arguments. Servers from v0.54.0
+through v0.54.11 can run a configured scanner despite `readOnlyHint`. If external
+execution is outside scope, verify that the running server has the scanner
+isolation patch or confirm that the scanner is disabled on the server.
+Otherwise stop before calling the tool. The patched MCP tool reports external
+scanning as `not_run` with reason `outside-tool-scope`. The CLI report can
 still select the opt-in scanner. `mcpm_audit` payloads, scores and client-config
 behavior remain unchanged. Consume inventory, completeness, outcomes, checks and
 findings together; incomplete assessment is evidence, not a tool error.
@@ -344,8 +347,8 @@ separately, especially after a write warning.
 ### `audit --report-json`, schema version 1
 
 The separate opt-in CLI report and `mcpm_audit_report` tool share the stable
-versioned contract described in [coverage-aware audit](AUDIT-REPORT.md), while the
-read-only MCP tool deliberately omits configured external scanning. Read inventory,
+versioned contract described in [coverage-aware audit](AUDIT-REPORT.md), but only
+the patched MCP tool guarantees that it skips external scanning. Read inventory,
 assessment completeness, outcome, per-item check states and findings together.
 Accept additive fields and reason codes; stop on unknown versions. Existing audit `--json` (including its
 legacy empty-inventory text), SARIF, fix and `mcpm_audit` shapes/semantics are

@@ -76,8 +76,13 @@ their older coverage limitations remain.
 
 `mcpm_audit_report` exposes the same version-1 store, registry and static evidence
 through `mcpm serve`, independently of the existing `mcpm_audit` client-config
-audit. Unlike the CLI report, this read-only tool never selects or invokes the
-configured external scanner. Its external check is `not_run` with reason
+audit. Servers from v0.54.0 through v0.54.11 can run a configured scanner
+despite the version-1 schema and `readOnlyHint`. If external execution is
+outside scope, verify that the running server has the patch that skips external
+scanning for this tool or confirm that the scanner is disabled on the server.
+Otherwise stop before calling the tool.
+
+The patched MCP tool skips external scanning and reports `not_run` with reason
 `outside-tool-scope`, so registry/static assessment can remain complete while
 external evidence is explicitly unselected. Discover the tool and its
 version-1 `outputSchema` in `tools/list`; v0.53.0 has only the CLI report.
