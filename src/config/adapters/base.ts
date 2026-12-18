@@ -489,7 +489,8 @@ export abstract class BaseAdapter implements ConfigAdapter {
       // successful transformation unless the committed target is still exact.
       const committed = await this.readRaw(configPath, true);
       const committedServers = (committed[this.rootKey] ?? {}) as Record<string, unknown>;
-      const persistedEntry = JSON.parse(JSON.stringify(prepared)) as unknown;
+      // Match the JSONC reader's null prototypes, including nested objects.
+      const persistedEntry = this.parseConfig(JSON.stringify(prepared));
       if (!Object.prototype.hasOwnProperty.call(committedServers, name) ||
           !isDeepStrictEqual(committedServers[name], persistedEntry)) {
         throw new Error(
