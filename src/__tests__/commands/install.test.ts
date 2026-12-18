@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { ClientId } from "../../config/paths.js";
@@ -1514,6 +1514,38 @@ describe("handleInstall — transactional client writes", () => {
           error: "rollback_incomplete", affectedClients: ["vscode"], tracking: "retained",
         });
       }
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+
+  it("refuses a same-content replacement between rename and the install receipt", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "mcpm-install-receipt-"));
+    const file = path.join(dir, "first.json");
+    const name = "io.github.test/my-server";
+    const first = new class extends ClaudeDesktopAdapter {
+      protected override async writeAtomic(...args: Parameters<ClaudeDesktopAdapter["writeAtomic"]>) {
+        const result = await super.writeAtomic(...args);
+        // A non-locking editor saves identical content to a new file.
+        await writeFile(file + ".edit", await readFile(file));
+        await rename(file + ".edit", file);
+        return result;
+      }
+    }();
+    const later = makeAdapter("cursor");
+    vi.mocked(later.addServer).mockRejectedValue(new Error("later write failed"));
+    const deps = makeDeps({
+      detectClients: async () => ["claude-desktop", "cursor"],
+      getAdapter: (id) => id === "claude-desktop" ? first : later,
+      getConfigPath: (id) => id === "claude-desktop" ? file : path.join(dir, "other.json"),
+    });
+    try {
+      const install = handleInstall(name, { yes: true, json: true }, deps);
+      await expect(install).rejects.toThrow(/concurrent edits/);
+      expect((await first.read(file))[name].command).toBe("npx");
+      expect(later.addServer).not.toHaveBeenCalled();
+      expect(deps.removeFromStore).not.toHaveBeenCalled();
+      expect(JSON.parse(vi.mocked(deps.output).mock.calls[0][0])).toMatchObject({
+        error: "rollback_incomplete", affectedClients: ["claude-desktop"], tracking: "retained",
+      });
     } finally { await rm(dir, { recursive: true, force: true }); }
   });
 

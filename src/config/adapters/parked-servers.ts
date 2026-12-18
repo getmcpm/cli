@@ -50,7 +50,7 @@ export abstract class ParkedServersAdapter extends BaseAdapter {
     data: Record<string, unknown>,
     serverName: string,
     expectedVersion: ConfigVersion,
-  ): Promise<string> {
+  ) {
     const original = await this.readPhysical(configPath);
     // Logical reads normalize legacy flags; only the target may change on disk.
     const active = Object.assign(Object.create(null), original.mcpServers) as Record<string, unknown>;

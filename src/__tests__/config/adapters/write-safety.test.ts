@@ -26,7 +26,7 @@ class ConcurrentEditAdapter extends ClaudeDesktopAdapter {
     data: Record<string, unknown>,
     serverName: string,
     expectedVersion: ConfigVersion,
-  ): Promise<string> {
+  ) {
     await writeFile(target, JSON.stringify({
       mcpServers: { existing: { command: "externally-edited" } },
       external: true,
@@ -41,7 +41,7 @@ class PostCommitClobberAdapter extends ClaudeDesktopAdapter {
     data: Record<string, unknown>,
     serverName: string,
     expectedVersion: ConfigVersion,
-  ): Promise<string> {
+  ) {
     const written = await super.writeAtomic(target, data, serverName, expectedVersion);
     await writeFile(target, JSON.stringify({
       mcpServers: { guarded: { command: "node", args: ["server.js"] } },

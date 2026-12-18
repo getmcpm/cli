@@ -50,10 +50,14 @@ CheckExisting -->|No| ResolveEntries["Resolve and validate entries<br/>npm/pypi/
 ResolveEntries --> Transport{"Transport allowed<br/>and any required consent given?"}
 Transport -->|No| End1
 Transport -->|Yes| PromptEnv["Prompt Env Vars<br/>(required/secret)"]
-PromptEnv --> ApplyKeychain["Apply Keychain<br/>Mode"]
-ApplyKeychain --> WriteConfig["Write Config<br/>(config/adapters/base.ts)<br/>atomic: O_EXCL,<br/>mode 0o600"]
-WriteConfig --> Store["Record in ~/.mcpm/servers.json<br/>name, version, clients, installedAt"]
-Store --> Output["Output Result<br/>JSON or human"]
+PromptEnv --> Plan["Plan client entries and placeholders"]
+Plan --> Preflight["Check all client policies<br/>and snapshot configs"]
+Preflight --> Secrets["Persist encrypted secrets<br/>if requested and needed"]
+Secrets --> Store["Record intended clients in ~/.mcpm/servers.json<br/>name, version, clients, installedAt"]
+Store --> WriteConfig["Write each config under lock<br/>and capture its rollback receipt"]
+WriteConfig --> Output["Output Result<br/>JSON or human"]
+WriteConfig -->|Failure| Rollback["Attempt rollback<br/>Keep tracking if config recovery is uncertain"]
+Rollback --> End1
 Output --> End4["Success"]
 
 style Fail fill:#ffcccc
@@ -77,12 +81,14 @@ Without guard, placeholders remain literal strings.
 ```mermaid
 flowchart TD
     A["User runs<br/>mcpm install<br/>with --secrets keychain"] -->|prompts for API key| B["Secret value entered"]
-    B -->|applyKeychainSecrets| C["Encrypt via AES-GCM<br/>HKDF-derived key from<br/>OS keychain master key<br/>or PBKDF2-derived<br/>machine key fallback"]
-    C -->|deriveKeychainId<br/>sanitizes + SHA256| D["Store in ~/.mcpm/secrets.enc.json<br/>Key: derived-id/KEY<br/>Value: encrypted ciphertext"]
-    C -->|create placeholder| E["Client config file<br/>env: API_KEY =<br/>mcpm:keychain:derived-id/KEY"]
-    E -->|secret-marked values| F["Placeholders replace plaintext<br/>in the new config entry"]
+    B -->|planKeychainSecrets| Plan["Derive the keychain ID and<br/>prepare placeholders in memory"]
+    Plan --> Preflight["Check all client policies<br/>and snapshot configs"]
+    Preflight -->|setSecretsWithSnapshot| C["Encrypt via AES-GCM<br/>HKDF-derived key from<br/>OS keychain master key<br/>or PBKDF2-derived<br/>machine key fallback"]
+    C --> D["Store ciphertext in ~/.mcpm/secrets.enc.json<br/>and capture the encrypted rollback receipt"]
+    D --> F["Record intended clients in ~/.mcpm/servers.json"]
+    F --> E["Write client config with placeholder<br/>API_KEY = mcpm:keychain:derived-id/KEY"]
 
-    F -->|mcpm guard enable| G["Restart the server in the client<br/>The client starts the guard relay"]
+    E -->|mcpm guard enable| G["Restart the server in the client<br/>The client starts the guard relay"]
     G -->|at startup| H["resolveEnvPlaceholders<br/>reads declaredEnvKeys"]
     H -->|parse &amp; match| I["Find mcpm:keychain:derived-id/KEY<br/>in child env"]
     I -->|lookup in store| J["Read + decrypt<br/>from secrets.enc.json<br/>Route on k1: prefix<br/>keychain or machine scheme"]
@@ -157,7 +163,9 @@ invalid byte sequences. Later adapter writes leave the backup untouched, so it
 may predate the change you want to undo.
 
 For CLI installs, each adapter captures the original bytes and the committed
-content and file version under the config lock. If installation fails, rollback
+content and file version under the config lock. Before issuing a rollback
+receipt, it checks that the destination still has the staged file's device,
+inode, size and modification time. If installation fails, rollback
 reacquires that lock. It restores the original bytes or removes a newly created
 file only when the content and version still match. An already restored file
 needs no write. If recovery cannot be confirmed, mcpm keeps the store record

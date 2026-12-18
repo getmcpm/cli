@@ -47,7 +47,7 @@ export class ClaudeCodeAdapter extends BaseAdapter {
     data: Record<string, unknown>,
     name: string,
     expectedVersion: ConfigVersion,
-  ): Promise<string> {
+  ) {
     const entry = (data.mcpServers as Record<string, McpServerEntry>)[name];
     if (entry?.command) {
       const plan = await this.planServerChange(configPath, name, entry);
