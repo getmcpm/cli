@@ -5,8 +5,8 @@
  * platforms (marker embedding + the store don't depend on the backend).
  */
 
-import { describe, expect, test, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
+import { describe, expect, test, beforeEach, afterEach, vi } from "vitest";
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { _resetCachedStorePath } from "../../store/index.js";
@@ -20,7 +20,6 @@ import { readConfineStore } from "../confine/store.js";
 import { hashConfineProfile } from "../confine/profile.js";
 
 let tmpHome: string;
-let originalHome: string | undefined;
 
 const cursorConfig = () => getConfigPath("cursor"); // ~/.cursor/mcp.json
 
@@ -41,18 +40,66 @@ const collect = () => {
 
 beforeEach(() => {
   tmpHome = mkdtempSync(path.join(tmpdir(), "mcpm-confine-cli-"));
-  originalHome = process.env.HOME;
-  process.env.HOME = tmpHome;
-  process.env.MCPM_DISABLE_CONFINE = "1"; // deterministic: backend "unavailable"
+  vi.stubEnv("HOME", tmpHome);
+  vi.stubEnv("USERPROFILE", tmpHome);
+  vi.stubEnv("APPDATA", path.join(tmpHome, "AppData", "Roaming"));
+  vi.stubEnv("MCPM_DISABLE_CONFINE", "1");
   _resetCachedStorePath();
+
+  // Exercise the Windows APPDATA branch even on non-Windows test runners.
+  for (const config of [cursorConfig(), getConfigPath("vscode"), getConfigPath("vscode", "win32")]) {
+    expect(path.resolve(config).startsWith(path.resolve(tmpHome) + path.sep)).toBe(true);
+  }
 });
 
 afterEach(() => {
-  if (originalHome === undefined) delete process.env.HOME;
-  else process.env.HOME = originalHome;
-  delete process.env.MCPM_DISABLE_CONFINE;
+  vi.unstubAllEnvs();
   _resetCachedStorePath();
   rmSync(tmpHome, { recursive: true, force: true });
+});
+
+describe("VS Code launch variables", () => {
+  test.each([
+    { command: "node", args: ["server.js", "${workspaceFolder}"], dryRun: true, confine: false },
+    { command: "${env:FIXTURE_BIN}/node", args: ["server.js"], dryRun: false, confine: false },
+    { command: "node", args: ["--root=${workspaceFolder:Fixture}/data"], dryRun: false, confine: true },
+    { command: "node", args: ["${input:fixture-id}"], dryRun: true, confine: true },
+  ])("refuses before writes with stable inputs, dryRun=$dryRun, confine=$confine", async ({ command, args, dryRun, confine }) => {
+    const config = getConfigPath("vscode");
+    mkdirSync(path.dirname(config), { recursive: true });
+    const original = JSON.stringify({ servers: { other: { command: "node" }, dynamic: { command, args } } });
+    writeFileSync(config, original);
+    const io = collect();
+    const enable = runEnableCommand({
+      client: "vscode", dryRun, confine: confine ? "standard" : undefined, write: io.write,
+    });
+    await expect(enable).rejects.toThrow(/VS Code.*literal/);
+    await expect(enable).rejects.not.toThrow(/FIXTURE_BIN|fixture-id|--root/);
+    expect(io.text()).not.toMatch(/FIXTURE_BIN|fixture-id|--root/);
+    expect(readFileSync(config, "utf8")).toBe(original);
+    expect(readdirSync(path.dirname(config))).toEqual(["mcp.json"]);
+    expect(existsSync(path.join(tmpHome, ".mcpm"))).toBe(false);
+  });
+
+  test("does not apply VS Code rules to other clients", async () => {
+    writeCursor({ example: { command: "node", args: ["${workspaceFolder}"] } });
+    await runEnableCommand({ client: "cursor", write: collect().write });
+    expect(readCursor().example.args).toContain("--orig-hash");
+  });
+
+  test("wraps a selected literal launch without changing other entries or env values", async () => {
+    const config = getConfigPath("vscode");
+    mkdirSync(path.dirname(config), { recursive: true });
+    const other = { command: "${userHome}/bin/server" };
+    const literal = { command: "node", args: ["$HOME", "${appLiteral}"], env: { FIXTURE_KEY: "${input:fixture-key}" } };
+    writeFileSync(config, JSON.stringify({ servers: { other, literal } }));
+    await runEnableCommand({ client: "vscode", server: "literal", write: collect().write });
+    const { servers } = JSON.parse(readFileSync(config, "utf8"));
+    expect(servers.other).toEqual(other);
+    expect(servers.literal.args).toContain("--orig-hash");
+    expect(servers.literal.args.slice(-3)).toEqual(["node", ...literal.args]);
+    expect(servers.literal.env).toEqual(literal.env);
+  });
 });
 
 describe("computeConfineMarkers", () => {

@@ -133,6 +133,17 @@ describe("handleUp", () => {
     expect(deps.promptEnvVar).not.toHaveBeenCalled();
   });
 
+  it("refuses to rewrap VS Code launch variables before resolving stack values", async () => {
+    const name = "io.github.test/server-a";
+    const stackFile = await writeStackAndLock(`${basicStack}    env:\n      FIXTURE_VALUE:\n        required: true\n`, basicLock);
+    const original = { command: "npx", args: ["-y", "@test/server-a@1.2.0", "${workspaceFolder}"] };
+    const adapter = makeAdapter({ [name]: wrapEntry(name, original, { mcpmBinary: "mcpm" }) });
+    const deps = makeDeps({ detectClients: async () => ["vscode"], getAdapter: () => adapter });
+    await expect(handleUp({ stackFile, allowEnvFile: false, allowProcessEnv: false }, deps)).rejects.toThrow(/VS Code.*literal/);
+    expect(adapter.addServer).not.toHaveBeenCalled();
+    expect(deps.promptEnvVar).not.toHaveBeenCalled();
+  });
+
   it("preflights the exact wrapper argv when an optional declared variable stays unset", async () => {
     const name = "io.github.test/server-a";
     const stackPath = await writeStackAndLock(`${basicStack}    env:\n      MCPM_TEST_OPTIONAL_UNSET:\n        required: false\n`, basicLock);

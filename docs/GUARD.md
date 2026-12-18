@@ -149,6 +149,20 @@ A passing file projection still reports overall host policy unknown; unobserved
 server-managed/MDM/session/other-project restrictions can change native behavior.
 See [supported sources, matching and limits](MANAGED-POLICY-VALIDATION.md).
 
+**VS Code launch variables.** The [editor can substitute variables](https://code.visualstudio.com/docs/agents/reference/mcp-configuration#configuration-structure)
+such as `${workspaceFolder}` in a path or `${input:id}` in an argument before
+Guard starts. Guard cannot verify the result against the saved template.
+With unchanged inputs, `guard enable` preflight rejects known substitutions in
+a selected new wrapper's `command` or `args` before backups, config, consent or
+confinement writes. Dry runs perform the same check. With `--confine`, Guard
+can save new profiles after preflight and before reading the configs again
+to apply the wrappers. Concurrent edits are not transactional. A later refusal
+can leave a saved profile without a wrapper.
+
+Use `--client` and `--server` to select an unaffected entry.
+Guarded `up` and `update` also refuse to rebuild wrappers with known VS Code
+launch substitutions. This check leaves `env` values alone. It cannot predict
+every extension or host transformation.
 
 **Check the saved launcher.** When wrapping an entry, `mcpm guard enable`
 uses the script path that Node reports in `process.argv[1]`.
@@ -176,10 +190,13 @@ If you need a reliable recovery point, save a trusted copy before the batch.
 
 At startup the relay checks `--orig-hash` when present. A mismatch produces a
 blocking event and refuses the child launch before declared environment values
-are selected. The configuration commands also treat the mismatched wrapper as
-ambiguous. Stop the affected server, review the event and follow the
-[recovery steps](#recovering-an-ambiguous-wrapper). Repeating `guard enable`
-alone cannot repair the wrapper.
+are selected. A mismatch on disk makes the wrapper ambiguous. A launch-time
+substitution alone can leave it recognized on disk. In either case stop the
+server, review the event and follow the [recovery steps](#recovering-an-ambiguous-wrapper).
+For an affected VS Code entry, replace substitutions in the trusted unwrapped
+command and arguments with reviewed, non-secret literals **before** re-enabling.
+Never paste credentials into arguments or edit the hash. If the launch requires
+dynamic values there, keep the server stopped.
 
 Declared startup settings (`NODE_OPTIONS`, `NODE_PATH`, `NODE_EXTRA_CA_CERTS`,
 `NODE_ICU_DATA`, `NODE_V8_COVERAGE`, `NODE_COMPILE_CACHE`, `NODE_REDIRECT_WARNINGS`,

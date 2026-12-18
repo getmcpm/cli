@@ -452,15 +452,15 @@ describe("verifyHandler — lock coverage gate", () => {
     expect(await verifyHandler(d.deps)).toBe(0);
   });
 
-  it("reports uncovered servers under --json", async () => {
+  it.each(["io.github.test/a", "constructor"])("reports uncovered %s under --json", async (name) => {
     const d = deps(lockOf({}), async () => snap(SRI_OLD));
-    d.deps.parseStack = vi.fn().mockResolvedValue(stackOf("io.github.test/a"));
+    d.deps.parseStack = vi.fn().mockResolvedValue(stackOf(name));
 
     const code = await verifyHandler(d.deps, { json: true });
     expect(code).toBe(1);
     const model = JSON.parse(d.out()) as VerifyModel;
     expect(model.ok).toBe(false);
-    expect(model.uncovered).toEqual(["io.github.test/a"]);
+    expect(model.uncovered).toEqual([name]);
   });
 });
 
