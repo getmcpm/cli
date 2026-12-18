@@ -441,6 +441,23 @@ describe("runInner orig-hash spawn verification", () => {
     expect(exitSpy).not.toHaveBeenCalled();
   });
 
+  test("a VS Code expansion still blocks before environment selection and explains recovery", async () => {
+    const { wrapEntry } = await import("../wrap.js");
+    const { runInner } = await import("../run-inner.js");
+    const args = wrapEntry(base.serverName, {
+      command: "node", args: ["server.js", "${workspaceFolder}"], env: { API_KEY: "synthetic-value" },
+    }, { mcpmBinary: "mcpm" }).args!;
+    const origHash = args[args.indexOf("--orig-hash") + 1];
+    expect(await runInner({ ...base, args: ["server.js", "/fixture/resolved"], origHash })).toBe(1);
+    expect(buildSafeEnv).not.toHaveBeenCalled();
+    expect(resolveEnvPlaceholders).not.toHaveBeenCalled();
+    expect(startRelaySpy).not.toHaveBeenCalled();
+    const stderr = stderrSpy.mock.calls.flat().join("");
+    expect(stderr).toContain("ORIG-HASH-MISMATCH");
+    expect(stderr).toMatch(/VS Code.*literal/);
+    expect(stderr).not.toMatch(/fixture\/resolved|synthetic-value/);
+  });
+
   test("mismatched orig-hash from changed declared keys fails closed before relay startup", async () => {
     const { hashOriginalEntry } = await import("../wrap.js");
     const wrongHash = hashOriginalEntry(base.command, base.args, ["OTHER_KEY"]);

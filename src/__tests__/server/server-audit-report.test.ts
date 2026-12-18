@@ -9,10 +9,16 @@ import type { ServerDeps } from "../../server/handlers.js";
 import { readAuditInventory } from "../../store/audit-inventory.js";
 import { handleAudit, type AuditDeps } from "../../commands/audit.js";
 import { scanTier1 } from "../../scanner/tier1.js";
-import { SCANNER_ENV_VAR } from "../../scanner/tier2.js";
+import { checkScannerAvailable, scanTier2, SCANNER_ENV_VAR } from "../../scanner/tier2.js";
 import { computeTrustScore } from "../../scanner/trust-score.js";
 import { NetworkError } from "../../registry/errors.js";
 import type { ServerEntry } from "../../registry/types.js";
+
+vi.mock(import("../../scanner/tier2.js"), async original => ({
+  ...await original(),
+  checkScannerAvailable: vi.fn(async () => false),
+  scanTier2: vi.fn(async () => []),
+}));
 
 const closers: Array<() => Promise<void>> = [];
 afterEach(async () => {
@@ -103,6 +109,8 @@ for (const era of ["modern", "legacy"] as const) describe(`${era} mcpm_audit_rep
     vi.stubEnv(SCANNER_ENV_VAR, "fixture-scanner");
     const { client } = await connect(era, JSON.stringify([row]));
     const result = await client.callTool({ name: "mcpm_audit_report", arguments: {} });
+    expect(checkScannerAvailable).not.toHaveBeenCalled();
+    expect(scanTier2).not.toHaveBeenCalled();
     expect(result.structuredContent).toMatchObject({
       assessmentComplete: true,
       outcome: "no_findings",
