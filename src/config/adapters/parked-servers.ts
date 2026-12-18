@@ -1,4 +1,4 @@
-import { BaseAdapter } from "./base.js";
+import { BaseAdapter, type ConfigVersion } from "./base.js";
 import type { McpServerEntry } from "./index.js";
 
 const DISABLED_KEY = "_mcpmDisabledServers";
@@ -49,6 +49,7 @@ export abstract class ParkedServersAdapter extends BaseAdapter {
     configPath: string,
     data: Record<string, unknown>,
     serverName: string,
+    expectedVersion: ConfigVersion,
   ): Promise<void> {
     const original = await this.readPhysical(configPath);
     // Logical reads normalize legacy flags; only the target may change on disk.
@@ -69,20 +70,27 @@ export abstract class ParkedServersAdapter extends BaseAdapter {
     const physical: Record<string, unknown> = { ...original, mcpServers: active };
     delete physical[DISABLED_KEY];
     if (Object.keys(parked).length) physical[DISABLED_KEY] = parked;
-    await super.writeAtomic(configPath, physical, serverName);
+    await super.writeAtomic(configPath, physical, serverName, expectedVersion);
   }
 
-  override async addServer(configPath: string, name: string, entry: McpServerEntry, options?: { force?: boolean }): Promise<void> {
-    if (options?.force) entry = await this.preserveDisabled(configPath, name, entry);
-    await super.addServer(configPath, name, entry, options);
+  protected override prepareAddEntry(
+    raw: Record<string, unknown>,
+    name: string,
+    entry: McpServerEntry,
+    options?: { force?: boolean },
+  ): McpServerEntry {
+    return options?.force ? this.preserveDisabled(raw, name, entry) : entry;
   }
 
-  override async replaceServer(configPath: string, name: string, entry: McpServerEntry): Promise<void> {
-    await super.replaceServer(configPath, name, await this.preserveDisabled(configPath, name, entry));
+  protected override prepareReplacementEntry(
+    raw: Record<string, unknown>,
+    name: string,
+    entry: McpServerEntry,
+  ): McpServerEntry {
+    return this.preserveDisabled(raw, name, entry);
   }
 
-  private async preserveDisabled(configPath: string, name: string, entry: McpServerEntry): Promise<McpServerEntry> {
-    const raw = await this.readRaw(configPath);
+  private preserveDisabled(raw: Record<string, unknown>, name: string, entry: McpServerEntry): McpServerEntry {
     const servers = raw.mcpServers as Record<string, unknown>;
     const previous = Object.hasOwn(servers, name) ? servers[name] : undefined;
     return isObject(previous) && previous.disabled === true ? { ...entry, disabled: true } : entry;

@@ -6,8 +6,9 @@
  *
  *   #25 — the .bak preserves the raw original bytes and is written exactly
  *         once (never clobbered by later operations).
- *   #26 — a pre-placed symlink at <config>.tmp / <config>.bak / <config>
- *         cannot redirect mcpm's write onto the link target.
+ *   #26 — unique staging paths and symlink checks prevent redirection.
+ *   Race safety — each read-modify-write is locked, version-checked and, for
+ *                 replacements, verified after commit.
  *
  * No fs/promises mock here — this file relies on the real filesystem.
  */
@@ -17,6 +18,36 @@ import { mkdtemp, mkdir, readFile, writeFile, symlink, rm, lstat } from "fs/prom
 import os from "os";
 import path from "path";
 import { ClaudeDesktopAdapter } from "../../../config/adapters/claude-desktop.js";
+import type { ConfigVersion } from "../../../config/adapters/base.js";
+
+class ConcurrentEditAdapter extends ClaudeDesktopAdapter {
+  protected override async writeAtomic(
+    target: string,
+    data: Record<string, unknown>,
+    serverName: string,
+    expectedVersion: ConfigVersion,
+  ): Promise<void> {
+    await writeFile(target, JSON.stringify({
+      mcpServers: { existing: { command: "externally-edited" } },
+      external: true,
+    }));
+    await super.writeAtomic(target, data, serverName, expectedVersion);
+  }
+}
+
+class PostCommitClobberAdapter extends ClaudeDesktopAdapter {
+  protected override async writeAtomic(
+    target: string,
+    data: Record<string, unknown>,
+    serverName: string,
+    expectedVersion: ConfigVersion,
+  ): Promise<void> {
+    await super.writeAtomic(target, data, serverName, expectedVersion);
+    await writeFile(target, JSON.stringify({
+      mcpServers: { guarded: { command: "node", args: ["server.js"] } },
+    }));
+  }
+}
 
 const adapter = new ClaudeDesktopAdapter();
 
@@ -75,9 +106,21 @@ describe("writeAtomic — #26 symlink cannot redirect the write", () => {
 
     // The secret target is untouched — the write was not redirected.
     expect(await readFile(secretPath, "utf-8")).toBe(SECRET);
+    // A writer never unlinks or renames bytes at the old shared staging path.
+    expect((await lstat(`${configPath}.tmp`)).isSymbolicLink()).toBe(true);
     // The config was still updated correctly (a real, non-symlink file).
     const written = JSON.parse(await readFile(configPath, "utf-8"));
     expect(written.mcpServers.srv).toEqual({ command: "npx", args: [] });
+  });
+
+  it("does not claim or remove another writer's fixed staging path", async () => {
+    await writeFile(configPath, JSON.stringify({ mcpServers: {} }), "utf-8");
+    await writeFile(`${configPath}.tmp`, "FOREIGN-STAGED-BYTES", "utf-8");
+
+    await adapter.addServer(configPath, "srv", { command: "npx", args: [] });
+
+    expect(await readFile(`${configPath}.tmp`, "utf-8")).toBe("FOREIGN-STAGED-BYTES");
+    expect((await adapter.read(configPath)).srv).toEqual({ command: "npx", args: [] });
   });
 
   it("does not write through a pre-placed .bak symlink", async () => {
@@ -106,5 +149,70 @@ describe("writeAtomic — #26 symlink cannot redirect the write", () => {
 
     // The secret target is untouched.
     expect(await readFile(secretPath, "utf-8")).toBe(SECRET);
+  });
+});
+
+describe("config mutation transaction", () => {
+  it("serializes concurrent additions so both entries survive", async () => {
+    await writeFile(configPath, JSON.stringify({ mcpServers: {} }), "utf-8");
+
+    await Promise.all([
+      new ClaudeDesktopAdapter().addServer(configPath, "first", { command: "first" }),
+      new ClaudeDesktopAdapter().addServer(configPath, "second", { command: "second" }),
+    ]);
+
+    expect(await new ClaudeDesktopAdapter().read(configPath)).toEqual({
+      first: { command: "first" },
+      second: { command: "second" },
+    });
+  });
+
+  it("preserves a Guard replacement across a concurrent addition", async () => {
+    await writeFile(configPath, JSON.stringify({
+      mcpServers: { guarded: { command: "node", args: ["server.js"] } },
+    }), "utf-8");
+    const wrapped = {
+      command: "mcpm",
+      args: ["guard", "run", "--inner", "--server-name", "guarded", "--", "node", "server.js"],
+    };
+
+    await Promise.all([
+      new ClaudeDesktopAdapter().addServer(configPath, "installed", { command: "installed" }),
+      new ClaudeDesktopAdapter().replaceServer(configPath, "guarded", wrapped),
+    ]);
+
+    expect(await new ClaudeDesktopAdapter().read(configPath)).toEqual({
+      guarded: wrapped,
+      installed: { command: "installed" },
+    });
+  });
+
+  it("rejects a non-locking edit made after the transaction read", async () => {
+    await writeFile(configPath, JSON.stringify({
+      mcpServers: { existing: { command: "original" } },
+    }), "utf-8");
+
+    await expect(
+      new ConcurrentEditAdapter().addServer(configPath, "new", { command: "new" }),
+    ).rejects.toThrow(/changed during the update/i);
+
+    expect(JSON.parse(await readFile(configPath, "utf-8"))).toEqual({
+      mcpServers: { existing: { command: "externally-edited" } },
+      external: true,
+    });
+  });
+
+  it("does not report a Guard replacement after post-commit clobbering", async () => {
+    await writeFile(configPath, JSON.stringify({
+      mcpServers: { guarded: { command: "node", args: ["server.js"] } },
+    }), "utf-8");
+    const wrapped = {
+      command: "mcpm",
+      args: ["guard", "run", "--inner", "--server-name", "guarded", "--", "node", "server.js"],
+    };
+
+    await expect(
+      new PostCommitClobberAdapter().replaceServer(configPath, "guarded", wrapped),
+    ).rejects.toThrow(/replacement could be verified/i);
   });
 });

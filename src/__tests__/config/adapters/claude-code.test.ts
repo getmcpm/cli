@@ -35,6 +35,9 @@ vi.mock("fs/promises", () => ({
   lstat: vi.fn(),
   unlink: vi.fn(),
 }));
+vi.mock("proper-lockfile", () => ({
+  default: { lock: async () => async () => {} },
+}));
 
 import { readFile, writeFile, rename, mkdir, lstat, unlink } from "fs/promises";
 import { ClaudeCodeAdapter } from "../../../config/adapters/claude-code.js";

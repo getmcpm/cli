@@ -118,6 +118,9 @@ published section (it happened to #170).
 
 ### Security
 
+- Serialize each client-config read-modify-write, reject concurrent file
+  replacement before commit and use writer-owned staging paths. Guard
+  replacements are re-read before enable or disable reports success.
 - Make `mcpm update` fail closed before carrying environment values or remote
   headers to a changed package identity or URL origin. Same-package version
   updates and same-origin URL path changes continue to preserve user settings.

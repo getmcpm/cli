@@ -15,6 +15,9 @@ vi.mock("fs/promises", () => ({
   lstat: vi.fn(),
   unlink: vi.fn(),
 }));
+vi.mock("proper-lockfile", () => ({
+  default: { lock: async () => async () => {} },
+}));
 
 import { readFile, writeFile, rename, mkdir, lstat, unlink } from "fs/promises";
 import { ClaudeDesktopAdapter } from "../../../config/adapters/claude-desktop.js";
@@ -322,25 +325,24 @@ describe("ClaudeDesktopAdapter", () => {
   // -------------------------------------------------------------------------
 
   describe("symlink safety", () => {
-    // #26: the .tmp is created exclusively (O_CREAT|O_EXCL via flag "wx") and
-    // any stale .tmp is unlinked first, so a pre-placed .tmp symlink cannot
-    // redirect the write. Pre-fix code used a plain writeFile (no flag).
-    it("writes .tmp exclusively and unlinks any stale .tmp first", async () => {
+    // #26: the unique .tmp is created exclusively (O_CREAT|O_EXCL via flag
+    // "wx") so another writer's fixed staging path is never claimed.
+    it("writes to a unique .tmp without unlinking the shared legacy path", async () => {
       // No existing config → no .bak, so the only writeFile is the .tmp.
       const enoent = Object.assign(new Error("ENOENT"), { code: "ENOENT" });
       mockReadFile.mockRejectedValue(enoent);
       const entry: McpServerEntry = { command: "npx", args: [] };
       await adapter.addServer(CONFIG_PATH, "srv", entry);
 
-      // Stale .tmp removed before the exclusive create.
-      expect(mockUnlink).toHaveBeenCalledWith(`${CONFIG_PATH}.tmp`);
       const [tmpPath, , tmpOpts] = mockWriteFile.mock.calls[0] as [
         string,
         string,
         { flag?: string },
       ];
-      expect(tmpPath).toBe(`${CONFIG_PATH}.tmp`);
+      expect(tmpPath).toMatch(/\.tmp$/);
+      expect(tmpPath).not.toBe(`${CONFIG_PATH}.tmp`);
       expect(tmpOpts.flag).toBe("wx");
+      expect(mockUnlink).not.toHaveBeenCalledWith(`${CONFIG_PATH}.tmp`);
     });
 
     // #26: refuse to write through a symlinked config path (lstat check).

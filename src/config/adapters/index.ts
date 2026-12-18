@@ -26,7 +26,8 @@ export interface McpServerEntry {
  *
  * Adapters MUST:
  * - Preserve unmanaged keys in the config file (read-modify-write).
- * - Use atomic writes: write to a .tmp file then rename.
+ * - Lock the complete read-modify-write transaction per config path.
+ * - Use atomic writes: write to a unique .tmp file then rename.
  * - Return new objects — never mutate inputs.
  * - Throw descriptive errors for "already exists" and "not found" cases.
  */

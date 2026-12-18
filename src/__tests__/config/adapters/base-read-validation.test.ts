@@ -20,6 +20,9 @@ vi.mock("fs/promises", () => ({
   lstat: vi.fn(),
   unlink: vi.fn(),
 }));
+vi.mock("proper-lockfile", () => ({
+  default: { lock: async () => async () => {} },
+}));
 
 import { readFile, writeFile, rename, mkdir, unlink, lstat } from "fs/promises";
 import { ClaudeDesktopAdapter } from "../../../config/adapters/claude-desktop.js";
