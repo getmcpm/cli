@@ -269,3 +269,27 @@ exclusions. Fresh independent wire replay and image/runtime/harness/isolation
 bindings remain separate from the earlier placeholder candidate above. See the
 [release record](RELEASE-2026-11-14-v0.54.0.md) for exact artifact identity, retained
 Skills evidence, CLI compatibility, companion merges and deployed browser parity.
+
+## Protocol runtime refresh — 2026-12-19
+
+The `protocol-sandbox` CI host and `scripts/protocol-sandbox/Dockerfile` base
+now pin Node **26.15.1**
+(`node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214`).
+The published CLI **0.47.0**, SDK v1 **1.32.1**, SDK v2 client/server
+**2.3.1**, Inspector **2.11.0**, `scripts/protocol-sandbox/package-lock.json`,
+and historical evidence above remain unchanged. Separate plugin lifecycle,
+VS Code scope, and native client pins remain **26.11.1**.
+
+Official Node **26.15.1** release archives matched signed checksums, and the
+image index matched its `linux/amd64` and `linux/arm64` child manifests. The
+host launcher check passed (**1/1**) on macOS/arm64 Node **26.15.1**. In
+offline Linux/arm64 containers reporting Node **26.15.1** (no in-container
+binary hash was checked), **59** harness self-checks passed before each
+matrix, followed by **40** fixed published-reference comparisons (**0** fail,
+**2** expected unsupported, **4** excluded) and **151** explicit placeholder
+**0.15.0** candidate comparisons (**0** fail, **2** expected unsupported,
+**4** excluded; nested candidate server SDK resolved to **2.6.0** inside the
+container lock). Candidate archive SHA-256:
+`745297cbb06a5ba2c594b3091b44149f8debbcf4b8b961c790dcdf9ef3c33dfc`. This local
+evidence does not replace hosted CI, native client runs, or published-release
+validation.
