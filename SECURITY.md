@@ -68,8 +68,9 @@ you to expect from upstreams:
   ```
 
   This signature covers the SBOM. npm provenance separately covers the tarball.
-- **Pinned, reviewed CI.** All GitHub Actions are pinned to full commit SHAs;
-  `.github/workflows/` changes require review via `CODEOWNERS`. Dependencies are
+- **Pinned, reviewed CI.** All GitHub Actions are pinned to full commit SHAs.
+  [Workflow review](CONTRIBUTING.md#workflow-review) requires code-owner review
+  or independent technical review for the sole maintainer’s own PRs. Dependencies are
   installed from a frozen lockfile and tracked by Dependabot.
 - **No telemetry.** mcpm sends no usage data, install pings or crash reports.
   Assessment and resolution can contact MCP and package registries. Explicit

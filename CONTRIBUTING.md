@@ -119,8 +119,19 @@ permission behavior.
 ## Pull requests
 
 Keep PRs single-purpose and small enough to review. Describe the problem, the change,
-and how you verified it. Changes under `.github/workflows/` require `CODEOWNERS`
-review.
+and how you verified it.
+
+### Workflow review
+
+Changes under `.github/workflows/` require review by a [code owner](.github/CODEOWNERS).
+If the author is the sole maintainer and the only workflow owner, GitHub prevents
+self-approval. In that case, obtain an independent technical review of the final
+diff from another person or a separate review agent. Record the reviewer, base
+and head commits, and outcome in the PR or delivery tracker.
+
+In both cases, resolve findings and review threads and pass required CI before
+merging. Recheck affected evidence if the base or head changes. An agent review
+does not count as a GitHub approval or override branch protection.
 
 ## Reporting security issues
 

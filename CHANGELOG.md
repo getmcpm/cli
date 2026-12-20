@@ -8,25 +8,34 @@ _Add entries here, never under a stamped version_ — a release commit renames t
 heading, and a branch that wrote beneath it merges without conflict straight into a
 published section (it happened to #170).
 
+## [0.54.12] - 2026-12-19
+
+**Before upgrading** — Check [stack and lock limits](docs/CONTRACTS.md) if
+you use large manifests. Use regular files instead of symlinks. Each file can
+contain at most 256 servers and must fit within 1 MiB. If you rely on an
+external scanner, use the opt-in
+[CLI audit report](docs/AUDIT-REPORT.md) and verify that the scanner works
+with the restricted environment.
+
 ### Security
 
 - Keep the read-only `mcpm_audit_report` tool on registry and built-in static
   evidence only. External scanner processes now receive an allowlisted operational
-  environment instead of inheriting ambient credentials.
+  environment instead of inheriting ambient credentials (#478).
 - Bound stack and lock reads, schema cardinality and manifest-controlled
   registry, integrity, provenance and scanner concurrency. Oversized or
   over-limit project manifests now fail before external work begins.
   Validate generated locks and exports before writing. Export preflight
-  reports when the combined stack exceeds the limits.
+  reports when the combined stack exceeds the limits (#480).
 - Serialize each client-config read-modify-write, reject concurrent file
   replacement before commit and use writer-owned staging paths. Guard
-  replacements are re-read before enable or disable reports success.
+  replacements are re-read before enable or disable reports success (#481).
 - Make multi-client `mcpm install` preflight every client policy and record
   tracking before client activation. If a failed install cannot confirm client
   recovery, keep tracking and leave encrypted secrets untouched for any
   remaining placeholders. Report skipped secret rollback in human and JSON output.
   Preserve rollback receipts if releasing the store lock fails. Report incomplete
-  recovery in `--json` without including underlying error messages.
+  recovery in `--json` without including underlying error messages (#479).
 
 ## [0.54.11] - 2026-12-18
 
