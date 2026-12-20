@@ -102,7 +102,8 @@ runtime protection are the product. Keep changes small, deterministic and scoped
   version is descriptive, not CLI semver. Keep `CHANGELOG.md` entries under
   Unreleased until release and retain stamped sections.
 - Use conventional commits and focused, reviewable PRs. Changes under
-  `.github/workflows/` require CODEOWNERS review. Follow [SECURITY.md](SECURITY.md)
+  `.github/workflows/` follow the [workflow review policy](CONTRIBUTING.md#workflow-review),
+  including its sole-maintainer rule. Follow [SECURITY.md](SECURITY.md)
   for vulnerability reports.
   Verify actual remote PR/check/tag/deployment state before reporting completion.
 
