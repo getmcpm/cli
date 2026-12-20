@@ -1,2 +1,2 @@
-# Require review for CI/CD workflow changes
+# Route workflow reviews to the maintainer. See CONTRIBUTING.md for maintainer-authored PRs.
 .github/workflows/ @m1ngshum
