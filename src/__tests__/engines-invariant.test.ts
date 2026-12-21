@@ -94,6 +94,7 @@ function findPackageDir(name: string, from: string): string | null {
 function workflowJob(file: string, job: string) {
   const wf = parseYaml(readFileSync(join(rootDir, ".github", "workflows", file), "utf8")) as {
     jobs?: Record<string, {
+      name?: string;
       strategy?: { matrix?: Record<string, unknown> };
       steps?: { uses?: string; with?: Record<string, unknown> }[];
     }>;
@@ -246,29 +247,26 @@ describe("engines.node ↔ dependency engines", () => {
 });
 
 describe("general CI Node patch floors", () => {
+  it("uses exactly two build legs with the expected major and range pairs", () => {
+    expect(workflowJob("ci.yml", "build-and-test")?.strategy?.matrix).toEqual({
+      "node-version": [24, 26],
+      include: [
+        { "node-version": 24, "node-range": "^24.24.0" },
+        { "node-version": 26, "node-range": "^26.15.1" },
+      ],
+    });
+  });
+
   it.each([
-    ["build-and-test", 24, "24.24.0"],
-    ["build-and-test", 26, "26.15.1"],
-    ["confine-macos", 24, "24.24.0"],
-  ] as const)("%s on Node %i selects stable releases at or above %s", (jobName, major, floor) => {
+    ["build-and-test", "build-and-test (${{ matrix.node-version }})", "${{ matrix.node-range }}"],
+    ["confine-macos", "confine dogfood (macOS)", "^24.24.0"],
+  ])("%s keeps its check name and stable Node selection", (jobName, name, range) => {
     const job = workflowJob("ci.yml", jobName);
     const setup = job?.steps?.find(({ uses }) => uses?.startsWith("actions/setup-node@"))?.with;
-    let range = setup?.["node-version"];
 
-    if (jobName === "build-and-test") {
-      expect(ciMatrixMajors()).toContain(major);
-      expect(range).toBe("${{ matrix.node-range }}");
-      const include = job?.strategy?.matrix?.include as
-        | { "node-version": number; "node-range": string }[]
-        | undefined;
-      const matching = include?.filter((entry) => entry["node-version"] === major);
-      expect(matching).toHaveLength(1);
-      range = matching?.[0]?.["node-range"];
-    }
-
+    expect(job?.name).toBe(name);
+    expect(setup?.["node-version"]).toBe(range);
     expect(setup?.["allow-alpha"] ?? false).toBe(false);
-    expect(semver.validRange(String(range))).not.toBeNull();
-    expect(semver.subset(String(range), `^${floor}`), `unsafe Node range ${range}`).toBe(true);
   });
 });
 
