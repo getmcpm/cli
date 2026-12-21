@@ -91,6 +91,16 @@ function findPackageDir(name: string, from: string): string | null {
   }
 }
 
+function workflowJob(file: string, job: string) {
+  const wf = parseYaml(readFileSync(join(rootDir, ".github", "workflows", file), "utf8")) as {
+    jobs?: Record<string, {
+      strategy?: { matrix?: Record<string, unknown> };
+      steps?: { uses?: string; with?: Record<string, unknown> }[];
+    }>;
+  };
+  return wf.jobs?.[job];
+}
+
 /**
  * The Node majors ci.yml's matrix builds on, read from the workflow itself rather
  * than mirrored here. The matrix is now load-bearing for two separate guards — this
@@ -98,10 +108,7 @@ function findPackageDir(name: string, from: string): string | null {
  * exactly the drift this file exists to prevent.
  */
 function workflowMatrixMajors(file: string, job: string, key: string): readonly number[] {
-  const wf = parseYaml(readFileSync(join(rootDir, ".github", "workflows", file), "utf8")) as {
-    jobs?: Record<string, { strategy?: { matrix?: Record<string, unknown> } }>;
-  };
-  const raw = wf.jobs?.[job]?.strategy?.matrix?.[key];
+  const raw = workflowJob(file, job)?.strategy?.matrix?.[key];
   if (!Array.isArray(raw)) return [];
   return raw.map((v) => Number(String(v).split(".")[0]));
 }
@@ -235,6 +242,33 @@ describe("engines.node ↔ dependency engines", () => {
         `release gate must cover every major CI does, or a release ships an artifact ` +
         `nobody packed and ran on that major.`,
     ).toEqual(ci);
+  });
+});
+
+describe("general CI Node patch floors", () => {
+  it.each([
+    ["build-and-test", 24, "24.24.0"],
+    ["build-and-test", 26, "26.15.1"],
+    ["confine-macos", 24, "24.24.0"],
+  ] as const)("%s on Node %i selects stable releases at or above %s", (jobName, major, floor) => {
+    const job = workflowJob("ci.yml", jobName);
+    const setup = job?.steps?.find(({ uses }) => uses?.startsWith("actions/setup-node@"))?.with;
+    let range = setup?.["node-version"];
+
+    if (jobName === "build-and-test") {
+      expect(ciMatrixMajors()).toContain(major);
+      expect(range).toBe("${{ matrix.node-range }}");
+      const include = job?.strategy?.matrix?.include as
+        | { "node-version": number; "node-range": string }[]
+        | undefined;
+      const matching = include?.filter((entry) => entry["node-version"] === major);
+      expect(matching).toHaveLength(1);
+      range = matching?.[0]?.["node-range"];
+    }
+
+    expect(setup?.["allow-alpha"] ?? false).toBe(false);
+    expect(semver.validRange(String(range))).not.toBeNull();
+    expect(semver.subset(String(range), `^${floor}`), `unsafe Node range ${range}`).toBe(true);
   });
 });
 
