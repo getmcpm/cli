@@ -11,10 +11,16 @@ permissions:
 
 jobs:
   build-and-test:
+    name: build-and-test (${{ matrix.node-version }})
     runs-on: ubuntu-latest
     strategy:
       matrix:
         node-version: [24, 26]
+        include:
+          - node-version: 24
+            node-range: '^24.24.0'
+          - node-version: 26
+            node-range: '^26.15.1'
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -27,7 +33,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version: ${{ matrix.node-range }}
           cache: pnpm
 
       - name: Check tracked release placeholder
@@ -91,7 +97,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: '^24.24.0'
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
