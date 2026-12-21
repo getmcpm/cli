@@ -19,11 +19,13 @@ checks that this range is a subset of each installed runtime dependency's
 declared Node range. The project can support fewer versions than its dependencies
 allow. For example, [v0.54.9](CHANGELOG.md#0549---2026-12-09) dropped Node 22.
 
-The [CI build matrix](.github/workflows/ci.yml) requests Node 24 and 26.
+The [CI build matrix](.github/workflows/ci.yml) requests stable Node releases in
+`^24.24.0` and `^26.15.1`. The macOS confinement job uses `^24.24.0`.
 With the default [`check-latest: false`](https://github.com/actions/setup-node/blob/8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce/docs/advanced-usage.md),
-`setup-node` can reuse a matching version from the runner cache. Check the
-Node version in each job's setup log before claiming coverage of a specific
-security patch or the minimum supported version.
+`setup-node` can reuse a cached release within the requested range. It attempts
+to download a matching release when the cache has none. Check each job's setup
+log for the exact version exercised. The supported engine range is defined in
+`package.json`.
 
 ```
 pnpm install --frozen-lockfile

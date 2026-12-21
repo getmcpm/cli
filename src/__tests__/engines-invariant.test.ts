@@ -91,6 +91,17 @@ function findPackageDir(name: string, from: string): string | null {
   }
 }
 
+function workflowJob(file: string, job: string) {
+  const wf = parseYaml(readFileSync(join(rootDir, ".github", "workflows", file), "utf8")) as {
+    jobs?: Record<string, {
+      name?: string;
+      strategy?: { matrix?: Record<string, unknown> };
+      steps?: { uses?: string; with?: Record<string, unknown> }[];
+    }>;
+  };
+  return wf.jobs?.[job];
+}
+
 /**
  * The Node majors ci.yml's matrix builds on, read from the workflow itself rather
  * than mirrored here. The matrix is now load-bearing for two separate guards — this
@@ -98,10 +109,7 @@ function findPackageDir(name: string, from: string): string | null {
  * exactly the drift this file exists to prevent.
  */
 function workflowMatrixMajors(file: string, job: string, key: string): readonly number[] {
-  const wf = parseYaml(readFileSync(join(rootDir, ".github", "workflows", file), "utf8")) as {
-    jobs?: Record<string, { strategy?: { matrix?: Record<string, unknown> } }>;
-  };
-  const raw = wf.jobs?.[job]?.strategy?.matrix?.[key];
+  const raw = workflowJob(file, job)?.strategy?.matrix?.[key];
   if (!Array.isArray(raw)) return [];
   return raw.map((v) => Number(String(v).split(".")[0]));
 }
@@ -235,6 +243,30 @@ describe("engines.node ↔ dependency engines", () => {
         `release gate must cover every major CI does, or a release ships an artifact ` +
         `nobody packed and ran on that major.`,
     ).toEqual(ci);
+  });
+});
+
+describe("general CI Node patch floors", () => {
+  it("uses exactly two build legs with the expected major and range pairs", () => {
+    expect(workflowJob("ci.yml", "build-and-test")?.strategy?.matrix).toEqual({
+      "node-version": [24, 26],
+      include: [
+        { "node-version": 24, "node-range": "^24.24.0" },
+        { "node-version": 26, "node-range": "^26.15.1" },
+      ],
+    });
+  });
+
+  it.each([
+    ["build-and-test", "build-and-test (${{ matrix.node-version }})", "${{ matrix.node-range }}"],
+    ["confine-macos", "confine dogfood (macOS)", "^24.24.0"],
+  ])("%s keeps its check name and stable Node selection", (jobName, name, range) => {
+    const job = workflowJob("ci.yml", jobName);
+    const setup = job?.steps?.find(({ uses }) => uses?.startsWith("actions/setup-node@"))?.with;
+
+    expect(job?.name).toBe(name);
+    expect(setup?.["node-version"]).toBe(range);
+    expect(setup?.["allow-alpha"] ?? false).toBe(false);
   });
 });
 
