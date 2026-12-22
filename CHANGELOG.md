@@ -8,6 +8,11 @@ _Add entries here, never under a stamped version_ — a release commit renames t
 heading, and a branch that wrote beneath it merges without conflict straight into a
 published section (it happened to #170).
 
+### Security
+
+- Require `@sigstore/verify` 4.1.5 or later in the 4.x line for stricter
+  certificate and transparency log checks on npm provenance.
+
 ## [0.54.12] - 2026-12-19
 
 **Before upgrading** — Check [stack and lock limits](docs/CONTRACTS.md) if
