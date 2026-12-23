@@ -29,6 +29,7 @@ jobs:
   dogfood:
     name: ${{ matrix.os }} · node ${{ matrix.node }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       # Never cancel siblings: "26 is broken, 24 is fine" is the useful
       # answer, and fail-fast would hide it behind whichever leg died first.
@@ -43,6 +44,8 @@ jobs:
             node: 24
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
