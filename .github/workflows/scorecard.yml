@@ -9,13 +9,15 @@ on:
   push:
     branches: [main]
 
-permissions: read-all
+permissions: {}
 
 jobs:
   analysis:
     name: Scorecard analysis
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
+      contents: read
       security-events: write # upload the SARIF result to the Security tab
       id-token: write # publish results to the public Scorecard API
     steps:

@@ -36,3 +36,13 @@ updates:
       # Batch low-risk dev tooling updates into one PR to cut noise.
       dev-dependencies:
         dependency-type: "development"
+
+  # Keep exact client and protocol baselines in the fixture manifests.
+  - package-ecosystem: "npm"
+    directories:
+      - "/scripts/native-client"
+      - "/scripts/protocol-sandbox"
+    versioning-strategy: "lockfile-only"
+    schedule:
+      interval: "weekly"
+    labels: ["dependencies"]
