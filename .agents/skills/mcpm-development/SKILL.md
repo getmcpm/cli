@@ -20,9 +20,9 @@ does not grant merge, tag, publication, deployment or unrelated changes.
    fixing the root cause. For new behavior, test its outcome and failure/coverage
    boundary. Keep changes surgical; reuse existing helpers. Pure docs changes
    need link/content/frontmatter checks rather than invented runtime tests.
-3. Use a supported Node and pnpm 10 with `pnpm install --frozen-lockfile` when
-   dependencies are needed. Preserve the tracked placeholder version, overrides
-   and pinned baselines. Run focused tests, then the applicable checks below.
+3. Use a supported Node and pnpm 10.x (at least 10.5.1). Install dependencies
+   with `pnpm install --frozen-lockfile`. Preserve the tracked placeholder
+   version, overrides and pinned baselines. Run focused tests, then the applicable checks below.
 
 ## Select checks for the surface
 

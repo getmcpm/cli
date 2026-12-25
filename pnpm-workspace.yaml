@@ -1,0 +1,13 @@
+packages:
+  - '.'
+
+overrides:
+  vite: 8.3.7
+  hono: ^4.13.14
+  '@hono/node-server': ^2.1.5
+  fast-uri: ^3.1.8
+  qs: ^6.17.1
+  postcss: ^8.5.18
+  ip-address: ^10.5.1
+  esbuild: ^0.28.1
+  body-parser: ^2.3.0
