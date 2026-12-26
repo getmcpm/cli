@@ -115,8 +115,8 @@ export async function verifyCodexLaunch(home: string, name: string): Promise<boo
 const stringToken = /^(?:"(?:[^"\\\r\n]|\\.)*"|'[^'\r\n]*')/;
 function edit(launch: Launch, name: string): string {
   const { source, config, raw, original, wrapper, wrapped } = launch;
-  const header = new RegExp(`^[ \\t]*\\[[ \\t]*mcp_servers[ \\t]*\\.[ \\t]*(?:${name}|"${name}"|'${name}')[ \\t]*\\][ \\t]*(?:#[^\\r\\n]*)?\\r?\\n`, "gm");
-  const matches = [...source.matchAll(header)];
+  const header = /^[ \t]*\[[ \t]*mcp_servers[ \t]*\.[ \t]*(["']?)([A-Za-z0-9_][A-Za-z0-9_-]*)\1[ \t]*\][ \t]*(?:#[^\r\n]*)?\r?\n/gm;
+  const matches = [...source.matchAll(header)].filter(match => match[2] === name);
   requireSafe(matches.length === 1);
   const start = matches[0].index! + matches[0][0].length;
   const rest = source.slice(start);

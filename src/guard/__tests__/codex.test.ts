@@ -122,6 +122,40 @@ test.each(["command='fixture'", "args = [] # note\r\ncommand = \"x\\\"#y\"", "co
   expect(await read()).toBe(text);
 });
 
+test.each(["", "'", '"'])("edits only the exact server header with delimiter %j", async quote => {
+  const name = "Demo_1-a";
+  const left = `[mcp_servers.Demo_1]\r\ncommand='left'\r\n[ mcp_servers . ${quote}${name}${quote} ] # keep\r\n`;
+  const right = `[mcp_servers."Demo_1-ab"]\r\ncommand='right'\r\n[mcp_servers.demo_1-a]\r\ncommand='lower'\r\n`;
+  const text = left + "command='target'\r\n" + right;
+  await writeFile(file, text);
+  await run("enable", [], name);
+  const wrapped = await read();
+  expect(wrapped.startsWith(left)).toBe(true);
+  expect(wrapped.endsWith(right)).toBe(true);
+  expect((parse(wrapped).mcp_servers as any)[name].args).toContain("--inner");
+  await run("disable", [], name);
+  expect(await read()).toBe(text);
+});
+
+test("a long literal server name is independent of the regex size limit", async () => {
+  const name = "a".repeat(40_000);
+  const text = `[mcp_servers.${name}]\ncommand='fixture'\n`;
+  await writeFile(file, text);
+  await run("enable", [], name);
+  await run("disable", [], name);
+  expect(await read()).toBe(text);
+});
+
+test.each(["demo.*", "demo|other", "-demo"])("rejects invalid server name %s even when present", async name => {
+  const text = original + `[mcp_servers."${name}"]\ncommand='SECRET'\n`;
+  await writeFile(file, text);
+  await run("status", [], name, 1);
+  await run("enable", ["--dry-run"], name, 1);
+  await run("enable", [], name, 1);
+  expect(await read()).toBe(text);
+  expect(await readdir(home)).toEqual(["config.toml"]);
+});
+
 test("no bulk, foreign flags, URL or backup side effects", async () => {
   for (const flag of ["--confine", "--allow-unguarded"]) await run("enable", [flag], "demo", 1);
   for (const name of ["", "other", "missing", "constructor"]) await run("enable", [], name, 1);
@@ -305,6 +339,7 @@ test.each([
   "mcp_servers.demo.command = 'SECRET'",
   "mcp_servers = { demo = { command = 'SECRET' } }",
   "note = \"\"\"\n[mcp_servers.demo]\ncommand = 'SECRET'\n\"\"\"\n[mcp_servers.demo]\ncommand = 'SECRET'",
+  "note = \"\"\"\n[mcp_servers.'demo']\n\"\"\"\n[mcp_servers.demo]\ncommand = 'SECRET'",
   "[mcp_servers.demo]\ncommand = 'SECRET'\nargs = [\"SECRET\"]\nargs = []",
   "[mcp_servers.demo]\ncommand='SECRET'\nhttp_headers_helper='SECRET'",
   "[mcp_servers.demo]\ncommand='SECRET'\n[ mcp_servers.demo.tools.example ]\napproval_mode = 'unrecognized'",
