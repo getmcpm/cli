@@ -6,8 +6,20 @@ import { z } from "zod";
 import { inspect, readBoundedBytes } from "../config/read-bounded-json.js";
 import type { McpServerEntry } from "../config/adapters/index.js";
 
-export const parseToml = (text: string) =>
-  parse(text, { integersAsBigInt: true, maxDepth: 64, unsafeKeyBehaviour: "throw" });
+export function parseToml(text: string): TomlTable {
+  const config = parse(text, { integersAsBigInt: true, maxDepth: 64, unsafeKeyBehaviour: "throw" });
+  // Codex rejects integers outside signed 64-bit range even in unrelated tables.
+  const pending: object[] = [config];
+  while (pending.length) {
+    for (const value of Object.values(pending.pop()!)) {
+      if (typeof value === "bigint" && (value < -9223372036854775808n || value > 9223372036854775807n)) {
+        throw new Error("Integer outside the Codex TOML range");
+      }
+      if (value !== null && typeof value === "object") pending.push(value);
+    }
+  }
+  return config;
+}
 
 const argument = z.strictObject({ match: z.enum(["exact", "prefix"]), value: z.string() });
 const command = z.union([z.string().min(1), z.strictObject({

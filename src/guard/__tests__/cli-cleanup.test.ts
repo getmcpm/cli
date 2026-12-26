@@ -237,12 +237,13 @@ describe("runCleanupCommand when a client config cannot be read (#118)", () => {
     expect(readFileSync(file, "utf8")).toBe(text);
   });
 
-  test.each(["invalid", "shape", "oversized", "link", "utf8"])("refuses both cleanup paths for %s Codex input", async kind => {
+  test.each(["invalid", "shape", "oversized", "link", "utf8", "overflow"])("refuses both cleanup paths for %s Codex input", async kind => {
     const dir = path.join(tmpHome, "SECRET");
     vi.stubEnv("CODEX_HOME", dir);
     mkdirSync(dir);
     const file = path.join(dir, "config.toml");
     if (kind === "link") symlinkSync(path.join(tmpHome, "missing"), file);
+    else if (kind === "overflow") writeFileSync(file, "extra.values = [9223372036854775808]");
     else writeFileSync(file, kind === "oversized" ? Buffer.alloc(1024 * 1024 + 1) :
       kind === "utf8" ? Buffer.from([255]) : kind === "shape" ? "mcp_servers = []" : "[SECRET");
     await seedPins("live", "gone");

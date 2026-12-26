@@ -18,7 +18,7 @@ const literal = z.string().refine(s => !s.includes("\0"));
 const key = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/).refine(k =>
   !isChildOnlyEnvKey(k) && !/^(_?NODE_(?!ENV$)|BASH_ENV$|ENV$|CODEX_HOME$)/i.test(k));
 const approval = z.enum(["auto", "prompt", "writes", "approve"]).optional();
-const seconds = z.union([z.bigint().nonnegative(), z.number().nonnegative()]).optional();
+const seconds = z.union([z.bigint().nonnegative(), z.number().nonnegative().lt(2 ** 64)]).optional();
 const stdio = z.strictObject({
   command: literal.refine(s => s.trim().length > 0),
   args: z.array(literal).optional(),

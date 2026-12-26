@@ -1173,6 +1173,22 @@ describe("CLI smoke — Codex Guard dispatch", () => {
     return { saved, entry, launch, file, codex, policy: path.join(machine, "requirements.toml") };
   }
 
+  it("rechecks numeric limits before starting a saved Codex wrapper", () => {
+    withHome(home => {
+      const marker = path.join(home, "started");
+      const { saved, entry, launch, file } = enable(home, process.execPath,
+        ["-e", "require('node:fs').writeFileSync('started', 'ok')"]);
+      for (const limit of ["tool_input_schema_max_bytes = 9223372036854775808", "tool_timeout_sec = 1.8446744073709552e19"]) {
+        writeFileSync(file, saved + limit + "\n");
+        expect(launch(entry.args).status).toBe(1);
+        expect(existsSync(marker)).toBe(false);
+      }
+      writeFileSync(file, saved + "tool_input_schema_max_bytes = 9223372036854775807\n");
+      expect(launch(entry.args).status).toBe(0);
+      expect(readFileSync(marker, "utf8")).toBe("ok");
+    });
+  });
+
   it("refuses a stripped Codex home with the original hash and a wrapper-only policy", () => {
     withHome(home => {
       const start = path.join(home, "started");

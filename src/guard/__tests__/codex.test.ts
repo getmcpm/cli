@@ -129,8 +129,20 @@ test("no bulk, foreign flags, URL or backup side effects", async () => {
   expect(await readdir(home)).toEqual(["config.toml"]);
 });
 
-test.each([0, -1])("refuses tool_input_schema_max_bytes = %i before any write", async limit => {
-  const text = original.replace("enabled = false", `enabled = false\ntool_input_schema_max_bytes = ${limit}`);
+const integerFields = ["tool_input_schema_max_bytes", "startup_timeout_ms", "startup_timeout_sec",
+  "tool_timeout_sec", "tools.echo.output_token_limit"];
+const invalidLimits = [
+  ...integerFields.map(key => `${key} = 9223372036854775808`),
+  "tool_input_schema_max_bytes = 0", "tool_input_schema_max_bytes = -1", "tool_input_schema_max_bytes = 1.0",
+  "tool_input_schema_max_bytes = 18446744073709551616", "startup_timeout_ms = 0x8000_0000_0000_0000",
+  "tools.echo.output_token_limit = 0", "startup_timeout_ms = -1",
+  "startup_timeout_sec = 1.8446744073709552e19", "tool_timeout_sec = 18446744073709551616.0",
+  "startup_timeout_sec = nan", "tool_timeout_sec = inf", "tool_timeout_sec = -0.1",
+  "[extra]\nnested = [{ n = 9223372036854775808 }]", "[extra]\nnested = [{ n = -9223372036854775809 }]",
+];
+
+test.each(invalidLimits)("refuses %s before any write", async field => {
+  const text = `[mcp_servers.demo]\ncommand='SECRET-bin'\nenabled=false\n${field}\n`;
   await writeFile(file, text);
   const { ino } = await stat(file);
   await run("status", [], "demo", 1);
@@ -141,15 +153,21 @@ test.each([0, -1])("refuses tool_input_schema_max_bytes = %i before any write", 
   expect(await readdir(home)).toEqual(["config.toml"]);
 });
 
-test("preserves the minimum tool input schema size through enable and rollback", async () => {
-  const text = "[mcp_servers.demo]\ncommand='SECRET-bin'\ntool_input_schema_max_bytes = 1\n";
+test.each([
+  "tool_input_schema_max_bytes = 1",
+  ...integerFields.map(key => `${key} = 9223372036854775807`),
+  "startup_timeout_ms = 0", "startup_timeout_sec = 0.0", "tool_timeout_sec = 1.0e6",
+  "startup_timeout_sec = 18446744073709549568.0", "tool_timeout_sec = 1.844674407370955e19",
+  "[extra]\nnested = [{ n = -9223372036854775808 }, { n = 1.0e30 }]\nlabel = '9223372036854775808'",
+])("preserves %s through enable and rollback", async field => {
+  const text = `[mcp_servers.demo]\ncommand='SECRET-bin'\n${field}\n`;
   await writeFile(file, text);
   await run("status");
   await run("enable", ["--dry-run"]);
   expect(await read()).toBe(text);
   expect(await readdir(home)).toEqual(["config.toml"]);
   await run("enable");
-  expect(await read()).toContain("tool_input_schema_max_bytes = 1\n");
+  expect(await read()).toContain(field + "\n");
   expect(await readFile(file + ".guard-enable.bak", "utf8")).toBe(text);
   await run("disable");
   expect(await read()).toBe(text);
@@ -250,9 +268,13 @@ test("binds the installed package behind the mcpm symlink, argv and changed poli
     const verify = () => verifyCodexLaunch(home, "demo");
     expect(await verify()).toBe(true);
     const wrapped = await read();
-    for (const limit of [0, -1, 1]) {
+    for (const field of invalidLimits) {
+      await writeFile(file, wrapped + "\n" + field);
+      expect(await verify(), field).toBe(false);
+    }
+    for (const limit of ["1", "9223372036854775807"]) {
       await writeFile(file, wrapped + "\ntool_input_schema_max_bytes = " + limit);
-      expect(await verify()).toBe(limit === 1);
+      expect(await verify()).toBe(true);
     }
     process.argv.push("extra");
     expect(await verify()).toBe(false);
