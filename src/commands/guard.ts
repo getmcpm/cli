@@ -494,6 +494,7 @@ export function registerGuardCommand(program: Command, disconnect?: AbortSignal)
           command,
           args,
           declaredEnvKeys,
+          codexHome: opts.codexHome,
           // Issue #29: forward the marker's --orig-hash so run-inner can verify
           // wrap-marker integrity at spawn (previously parsed here but dropped).
           origHash: opts.origHash,

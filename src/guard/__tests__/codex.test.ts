@@ -90,7 +90,10 @@ test("explicit one-server preview, private snapshots, atomic replacement, idempo
   const entry = (parse(wrapped).mcp_servers as any).demo;
   expect(entry.command).toBe("mcpm");
   expect(entry.args).toContain('["A","API_KEY","B"]');
-  expect(entry.args).toContain(hashOriginalEntry("SECRET-bin", ["SECRET-arg", "--", "x\ny"], ["A", "API_KEY", "B"]));
+  const hash = (dir?: string) => hashOriginalEntry("SECRET-bin", ["SECRET-arg", "--", "x\ny"], ["A", "API_KEY", "B"], dir);
+  expect(entry.args).toContain(hash(home));
+  expect(entry.args).not.toContain(hash());
+  expect(entry.args).not.toContain(hash(root));
   expect(entry.args.slice(-5)).toEqual(["--", "SECRET-bin", "SECRET-arg", "--", "x\ny"]);
   expect(wrapped.startsWith(before)).toBe(true);
   expect(wrapped.endsWith(after)).toBe(true);

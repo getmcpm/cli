@@ -92,18 +92,21 @@ export function parseDeclaredEnvJson(value: string): string[] | null {
 }
 
 /**
- * Issue #29: canonical SHA-256 over the original entry's command, args, and
- * declared env KEY names. Only fields reconstructable from the wrap marker are
- * hashed (env VALUES live in the wrapped entry's `env`, not the marker, so they
- * are out of scope here). Newline-delimited length-prefixed encoding avoids any
+ * Issue #29: canonical SHA-256 over the original entry's command, args,
+ * declared env KEY names and any bound Codex home. Only fields reconstructable
+ * from the wrap marker are hashed. Environment values stay in the config.
+ * Newline-delimited length-prefixed encoding avoids any
  * ambiguity between, e.g., command "a b" + arg "c" vs command "a" + arg "b c".
  */
 export function hashOriginalEntry(
   command: string,
   args: readonly string[],
   envKeys: readonly string[],
+  codexHome?: string,
 ): string {
   const parts = [
+    // A stripped Codex option must never leave a valid ordinary relay hash.
+    ...(codexHome === undefined ? [] : [`codex-home:${codexHome.length}:${codexHome}`]),
     `cmd:${command}`,
     `args:${args.length}`,
     ...args.map((a, i) => `arg${i}:${a}`),
@@ -135,7 +138,7 @@ function buildWrappedArgs(
   if (envKeys.length > 0) {
     out.push(WRAP_DECLARED_ENV_JSON_FLAG, JSON.stringify(envKeys));
   }
-  out.push(WRAP_ORIG_HASH_FLAG, hashOriginalEntry(origCommand, origArgs, envKeys));
+  out.push(WRAP_ORIG_HASH_FLAG, hashOriginalEntry(origCommand, origArgs, envKeys, options.codexHome));
   // F1: confine tokens go AFTER --orig-hash and BEFORE `--`. They are NOT part of
   // hashOriginalEntry's inputs, and origStartIdx still points past `--`, so the
   // orig-hash check + unwrap reconstruction are unaffected.
@@ -432,7 +435,7 @@ export function unwrapEntry(entry: McpServerEntry): McpServerEntry | null {
   // carries the flag, so refusing here only rejects tampered (or genuinely
   // pre-hash legacy) markers. Recovery requires a reviewed original entry.
   if (marker.origHash === null) return null;
-  const recomputed = hashOriginalEntry(origCommand, origArgs, marker.declaredEnvKeys);
+  const recomputed = hashOriginalEntry(origCommand, origArgs, marker.declaredEnvKeys, marker.codexHome);
   if (recomputed !== marker.origHash) return null;
 
   const unwrapped: McpServerEntry = { ...entry, command: origCommand };

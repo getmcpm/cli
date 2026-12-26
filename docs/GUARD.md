@@ -92,6 +92,11 @@ exercises named VS Code/Claude Code builds, their real global configurations and
 MCP calls in disposable macOS VMs. Other clients/platforms, live model behavior
 and full conformance remain unverified; each matrix states its tested scope.
 
+Guard reports a child startup failure with a `spawn-failure` block and an
+OS error code such as `ENOENT` or the fallback `UNKNOWN`. It omits the
+configured command and raw spawn error from its own diagnostics and event
+log. A running child still controls its own stderr.
+
 ### Full message flow
 
 The relay inspects requests and responses independently. A blocked frame is
@@ -182,6 +187,9 @@ For [pin cleanup](#mcpm-guard-cleanup---yes), use the same Codex home.
   or prefix match. Adding wrapper arguments therefore fails an original-only
   structured rule. Regex, URL rules and other unknown requirements fail closed.
   The relay rechecks the user file, argv and policy before child startup.
+  The original-entry hash binds the Codex home. Removing just the home
+  argument pair or changing the path invalidates the wrapper. Ordinary
+  wrappers retain their existing hash format.
   This check cannot authenticate a launcher or prevent a user rewriting a file.
 - Before atomic replacement Guard requires a private sibling snapshot,
   `config.toml.guard-enable.bak` or `config.toml.guard-disable.bak`.
@@ -481,6 +489,11 @@ Cleanup identifies the client and withholds Codex paths and parser details.
 Fix the input and retry. If readable configs account for every pin, cleanup
 reports nothing to prune and exits `0`. A missing config is fine.
 Failure of the `pins.json` integrity check exits `1`.
+
+With `--yes`, cleanup rechecks the selected Codex user file under the pins
+lock. It retains names seen on either read and prunes only reported names
+that still have tool pins and remain orphaned. An uncertain second read
+stops the prune. The pins lock cannot prevent edits to client files.
 
 ### `mcpm guard inspect [file] [--json]`
 

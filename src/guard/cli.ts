@@ -827,17 +827,15 @@ export async function runCleanupCommand(opts: CleanupOpts): Promise<number> {
     return 0;
   }
 
-  // Keep names from either snapshot if the user edits Codex during the report.
-  if (!await retainCodex()) {
-    opts.write("mcpm guard cleanup: Codex user TOML unreadable or malformed. Refusing to prune.\n");
-    return 1;
-  }
+  const unreadableCodex = new Error("Codex user TOML unreadable or malformed");
   let prunedCount = 0;
   try {
-    await updatePins((fresh) => {
+    await updatePins(async (fresh) => {
+      // A client may have been restored while we waited for the pins lock.
+      if (!await retainCodex()) throw unreadableCodex;
       let next = fresh;
-      for (const serverName of Object.keys(fresh.servers)) {
-        if (!installedServerNames.has(serverName)) {
+      for (const serverName of orphanPinned) {
+        if (Object.hasOwn(fresh.servers, serverName) && !installedServerNames.has(serverName)) {
           next = clearServerPins(next, serverName);
           prunedCount++;
         }
@@ -845,6 +843,10 @@ export async function runCleanupCommand(opts: CleanupOpts): Promise<number> {
       return next;
     });
   } catch (err) {
+    if (err === unreadableCodex) {
+      opts.write("mcpm guard cleanup: Codex user TOML unreadable or malformed. Refusing to prune.\n");
+      return 1;
+    }
     if (err instanceof PinsIntegrityError) {
       opts.write(
         `mcpm guard cleanup: cannot prune — ~/.mcpm/pins.json integrity check failed.\n` +

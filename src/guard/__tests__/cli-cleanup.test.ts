@@ -269,6 +269,45 @@ describe("runCleanupCommand when a client config cannot be read (#118)", () => {
     expect(snapshot()).toEqual(before);
   });
 
+  test.each(["restored", "new pin", "unreported", "unreadable"])("protects Codex changes while waiting for the pins lock (%s)", async change => {
+    const { runCleanupCommand } = await import("../cli.js");
+    const lockfile = (await import("proper-lockfile")).default;
+    const dir = path.join(tmpHome, ".codex");
+    mkdirSync(dir);
+    const existing = change === "restored" || change === "unreadable";
+    await seedPins("gone", ...(existing ? ["demo"] : []));
+    const before = snapshot();
+    const release = await lockfile.lock(pinsFile());
+    const attempt = vi.spyOn(lockfile, "lock");
+    const out: string[] = [];
+    const pending = runCleanupCommand({ apply: true, write: s => out.push(s) });
+    try {
+      await vi.waitFor(() => expect(attempt).toHaveBeenCalledWith(pinsFile(), expect.anything()));
+      expect(out.join("").includes("  - demo")).toBe(existing);
+      if (change !== "unreported") {
+        writeFileSync(path.join(dir, "config.toml"), change === "unreadable" ? "[SECRET" : "[mcp_servers.demo]\ncommand='node'");
+      }
+      if (!existing) {
+        const content = JSON.stringify(upsertToolPin(JSON.parse(before.pins), "demo", "tool", entry("b")));
+        writeFileSync(pinsFile(), content);
+        writeFileSync(pinsFile() + ".integrity", fileSha(content));
+      }
+    } finally {
+      attempt.mockRestore();
+      await release();
+    }
+    const code = await pending;
+    if (change === "unreadable") {
+      expect(code).toBe(1);
+      expect(out.join("")).toContain("Refusing to prune");
+      expect(snapshot()).toEqual(before);
+    } else {
+      expect(code).toBe(0);
+      expect(out.join("")).toContain("Pruned tool pins for 1 server");
+      expect((await readPins()).servers).toEqual({ demo: { tool: entry("b") } });
+    }
+  });
+
   test("dry run refuses, names the client, and lists no orphans (exit 1)", async () => {
     writeClaudeCode({ "server-a": { command: "node", args: ["a.js"] } });
     writeGeminiSettings(BROKEN_GEMINI);

@@ -15,6 +15,13 @@ published section (it happened to #170).
   supported local policy at configuration time and again before starting the server.
   Guard cleanup retains pins for names in the selected Codex user file.
 
+### Fixed
+
+- Bind the Codex home to the wrapper hash and recheck Codex names under
+  the pins lock. Cleanup prunes only reported names that remain orphaned.
+- Keep executable paths and raw spawn errors out of Guard diagnostics and
+  retained spawn-failure events.
+
 ## [0.54.13] - 2026-12-22
 
 ### Security
