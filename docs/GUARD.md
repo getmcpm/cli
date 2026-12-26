@@ -134,6 +134,43 @@ Note over Relay,Events: Only overall warn or block decisions log retained log_on
 
 ---
 
+## Replay tool changes locally
+
+From a [development checkout](../CONTRIBUTING.md#development-setup) on macOS
+or Linux with dependencies installed, build the CLI and capture three runs.
+
+```sh
+pnpm run build
+node scripts/tool-change-demo/run.mjs
+```
+
+Open the printed file URL in a browser. Select a change and use **Next** to
+step through the captured messages. **Reset view** returns to the first frame.
+The viewer works offline. Only the [script](../scripts/tool-change-demo/run.mjs)
+starts the built Guard relay and synthetic stdio server. Run it again for fresh
+captures. Each run prints a new URL. Delete its temporary HTML folder to discard it.
+The existing `mcpm guard demo` remains the separate prompt-injection example.
+
+Each case begins with a fresh temporary home and the same `lookup(city)`
+definition. The server sends `notifications/tools/list_changed` and the client
+requests `tools/list` again. With default policy, the runner checks these outcomes
+against the Guard event, the server’s mirrored output and the client's full trace.
+
+| Change | Comparison | Client receives |
+| --- | --- | --- |
+| Description only | Session baseline | Updated list with a `schema-drift-cosmetic` warning logged by Guard |
+| Add optional `units` | Session baseline | Error `-32099` for `schema-drift`. No changed list. |
+| Add optional `units` after restart | Stored pin | The same block on the new process’s **first** list |
+
+The runner checks the saved tool pin and integrity sidecar before restarting
+Guard in the same temporary home. It verifies that the pin stays unchanged
+and removes the homes afterwards. First observation can pin a malicious
+definition. This demo measures runtime drift only. It makes no package
+authenticity, CI or native-client claim.
+
+Run `node --test scripts/tool-change-demo/self-check.mjs` after the build
+to check the evidence and try the restart fixture without a saved pin.
+
 ## All commands
 
 ### `mcpm guard`
