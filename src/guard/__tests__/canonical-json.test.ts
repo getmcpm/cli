@@ -24,7 +24,7 @@
  */
 
 import { createHash } from "node:crypto";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { MAX_DEPTH, canonicalStringify, type JsonReplacer } from "../canonical-json.js";
 import { hashToolDefinition } from "../pins.js";
@@ -146,8 +146,8 @@ const { jsonValue } = fc.letrec((tie) => ({
 const replacerForm = fc.constantFrom<"NFC" | "NFD" | null>("NFC", "NFD", null);
 
 describe("differential fuzz: canonicalStringify(v, r) === JSON.stringify(v, r)", () => {
-  test("arbitrary JSON-shaped values, all three replacer forms", () => {
-    fc.assert(
+  test("arbitrary JSON-shaped values, all three replacer forms", async () => {
+    await fc.assert(
       fc.property(jsonValue, replacerForm, (value, form) => {
         const replacer = oracleReplacerFor(form);
         const expected = JSON.stringify(value, replacer);
@@ -158,8 +158,8 @@ describe("differential fuzz: canonicalStringify(v, r) === JSON.stringify(v, r)",
     );
   });
 
-  test("JSON.parse(fc.json()) round-trip, all three replacer forms (surfaces -0/Infinity-after-overflow shapes)", () => {
-    fc.assert(
+  test("JSON.parse(fc.json()) round-trip, all three replacer forms (surfaces -0/Infinity-after-overflow shapes)", async () => {
+    await fc.assert(
       fc.property(fc.json(), replacerForm, (text, form) => {
         const value: unknown = JSON.parse(text);
         const replacer = oracleReplacerFor(form);

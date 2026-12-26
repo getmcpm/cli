@@ -21,7 +21,7 @@
  * re-derivation of the semantics.
  */
 
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { stringArgLeaves } from "../tool-call-args-walk.js";
 
@@ -176,8 +176,8 @@ describe("stringArgLeaves — same output as the recursive walk it replaced (#10
     ),
   }));
 
-  test("every JSON value", () => {
-    fc.assert(
+  test("every JSON value", async () => {
+    await fc.assert(
       fc.property(json, (text) => {
         const v: unknown = JSON.parse(text);
         expect(leaves(v)).toEqual([...recursiveOracle(v)]);
