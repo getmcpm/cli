@@ -10,7 +10,7 @@
  * of the inputs, so a generator that stops producing matches fails loudly
  * instead of certifying nothing.
  */
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { OWASP_MCP_TOP_10 } from "../signatures.js";
 
@@ -25,9 +25,9 @@ const joined = (frag: fc.Arbitrary<string>, maxLength: number): fc.Arbitrary<str
   fc.array(frag, { maxLength }).map((parts) => parts.join(""));
 
 /** Asserts exact exec agreement; returns how many inputs the oracle matched. */
-function assertSameExec(oracle: RegExp, actual: RegExp, input: fc.Arbitrary<string>, numRuns: number): number {
+async function assertSameExec(oracle: RegExp, actual: RegExp, input: fc.Arbitrary<string>, numRuns: number): Promise<number> {
   let matched = 0;
-  fc.assert(
+  await fc.assert(
     fc.property(input, (s) => {
       const o = oracle.exec(s);
       const a = actual.exec(s);
@@ -68,8 +68,8 @@ const bearerInput = joined(
 );
 
 describe("generic-bearer-token-disclosure: shipped pattern matches the old one", () => {
-  test("same match[0] and index", () => {
-    const matched = assertSameExec(BEARER_OLD, BEARER, bearerInput, 5000);
+  test("same match[0] and index", async () => {
+    const matched = await assertSameExec(BEARER_OLD, BEARER, bearerInput, 5000);
     expect(matched).toBeGreaterThan(50);
   });
 
@@ -117,8 +117,8 @@ const tag = fc
 const rendererInput = joined(fc.oneof(tag, piece, fc.string({ unit: fc.constantFrom(..."abxyz019_-;:/()"), maxLength: 8 })), 6);
 
 describe("renderer-code-execution-in-response: attribute pattern (shape 1) matches the old one", () => {
-  test("same match[0] and index", () => {
-    const matched = assertSameExec(ATTR_OLD, ATTR, rendererInput, 5000);
+  test("same match[0] and index", async () => {
+    const matched = await assertSameExec(ATTR_OLD, ATTR, rendererInput, 5000);
     expect(matched).toBeGreaterThan(100);
   });
 });
@@ -127,10 +127,10 @@ describe("renderer-code-execution-in-response: <script> pattern (shape 2) matche
   // A bare `<script` inside a tag now ends that start's scan and a later start
   // takes over, so the reported match can START later than the old one's, and
   // then end elsewhere too (see signatures.ts). Whether it matches never changes.
-  test("same verdict; the match never starts earlier", () => {
+  test("same verdict; the match never starts earlier", async () => {
     let matched = 0;
     let laterStart = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(rendererInput, (s) => {
         const o = SCRIPT_OLD.exec(s);
         const a = SCRIPT.exec(s);
