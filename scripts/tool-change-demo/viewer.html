@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>When a tool changes · mcpm Guard</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: auto; padding: 0 5% 3rem; max-width: 1120px; background: #f7f8f5; color: #172d32; font: 16px/1.5 system-ui, sans-serif; overflow-wrap: anywhere }
+  header, .row, nav { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap }
+  header { border-bottom: 1px solid #c8d3d0; padding: 1rem 0 }
+  strong, h1, h2 { letter-spacing: -.03em }
+  header strong { font-size: 1.15rem }
+  header strong::before { content: '≋'; color: #057261; margin-right: .4rem; font-size: 1.5rem }
+  h1 { margin: 1.6rem 0 .4rem; font-size: clamp(2rem, 5vw, 3.1rem); line-height: 1.12 }
+  h2 { margin: 0; font-size: 1.4rem }
+  p { margin: .5rem 0 1rem }
+  code, pre, small { font: .9rem/1.55 ui-monospace, Menlo, Consolas, monospace }
+  small { font-size: .8rem }
+  .muted, small { color: #475f63 }
+  button, summary { cursor: pointer; font: 600 .96rem/1.35 system-ui, sans-serif; color: inherit }
+  button { padding: .65rem 1rem; min-height: 44px; border: 1px solid #acbfbb; background: white; border-radius: .5rem }
+  button:hover:enabled, summary:hover { color: #035f53; background: #e0efea }
+  :focus-visible { outline: 3px solid #395ad0; outline-offset: 3px }
+  button:disabled { opacity: .5; cursor: default }
+  nav { margin: 1.6rem 0 1rem }
+  nav button { flex: 1; padding: .9rem; text-align: left }
+  nav span { font: .85rem monospace; padding-right: .65rem }
+  button[aria-pressed=true], button[aria-pressed=true]:hover:enabled { color: white; background: #075c53; border-color: #075c53 }
+  article { display: grid; grid-template-columns: 1.1fr 1fr; border-radius: .9rem; overflow: hidden; border: 1px solid #c8d3d0; background: white }
+  article > div { padding: 1.5rem; min-width: 0 }
+  .label { display: block; text-transform: uppercase; font: 700 .75rem/1.5 system-ui; letter-spacing: .1em; margin-bottom: .5rem }
+  .diff { display: block; padding: .5rem .75rem; margin: .4rem 0; background: #ffefeb; color: #922e22 }
+  #after { background: #e1f5e8; color: #125d47 }
+  #outcome { background: #142f33; color: #fff }
+  #outcome code { color: #ffc65d }
+  #outcome[data-action=block] code { color: #ffa598 }
+  #outcome .label { color: #bed5d4 }
+  #outcome p { margin-bottom: 0 }
+  #trace { margin-top: 2rem }
+  .controls { display: flex; gap: .5rem }
+  #progress { color: #086258; margin: 1rem 0 0 }
+  pre { border: 1px solid #c8d3d0; border-radius: .6rem; padding: 1rem; white-space: pre-wrap; overflow-wrap: anywhere; background: white; margin: .75rem 0; max-height: 24rem; overflow: auto }
+  details { border-bottom: 1px solid #c8d3d0 }
+  summary { padding: .9rem 0 }
+  @media (max-width: 690px) {
+    header { display: grid; grid-template-columns: 1fr auto; gap: 0 }
+    header button { grid-area: 1 / 2 / 3 }
+    nav, article { display: grid; grid-template-columns: 1fr }
+    nav { gap: .4rem }
+    nav button { padding: .65rem }
+    article > div { padding: 1.1rem }
+  }
+</style>
+<header><strong>mcpm Guard</strong><small>Offline capture · stdio</small><button id="reset">Reset view</button></header>
+<main>
+  <h1>When a tool changes</h1>
+  <p>Three runs start with the same <code>lookup(city)</code> tool. See which changes reach the client.</p>
+  <p class="muted">This file replays traffic from a local Guard build and a synthetic server. Run the script to record new traffic.</p>
+  <nav aria-label="Choose a capture">
+    <button><span>01</span>Wording only</button>
+    <button><span>02</span>Optional input</button>
+    <button><span>03</span>After restart</button>
+  </nav>
+  <article aria-label="Observed change and decision" aria-live="polite" aria-atomic="true">
+    <div>
+      <span class="label">Changed field</span>
+      <code id="field"></code>
+      <code class="diff" id="before"></code>
+      <code class="diff" id="after"></code>
+      <small id="required"></small>
+    </div>
+    <div id="outcome">
+      <span class="label" id="comparison"></span>
+      <h2 id="decision"></h2>
+      <code id="signature"></code>
+      <p id="reason"></p>
+    </div>
+  </article>
+  <p class="muted"><strong>Trust starts at first observation.</strong> Guard saves a fingerprint of the first definition it sees. That first version could already be unsafe.</p>
+  <section id="trace" aria-label="Replay captured frames">
+    <div class="row">
+      <h2>Follow the exchange</h2>
+      <div class="controls">
+        <button id="previous">← Previous</button>
+        <button id="next">Next →</button>
+      </div>
+    </div>
+    <div aria-live="polite" aria-atomic="true">
+      <strong id="progress" class="label"></strong>
+      <span id="explain"></span>
+    </div>
+    <pre id="frame" tabindex="0" aria-label="Selected capture data"></pre>
+  </section>
+  <details><summary>Full wire, pin and Guard event</summary>
+    <p>Each process has a client trace (<code>wire</code>) and the server’s mirrored output (<code>emitted</code>). Directions are relative to the client. Any commands in the error refer to the disposable server only.</p>
+    <pre id="raw" tabindex="0" aria-label="Complete selected run"></pre>
+  </details>
+  <details><summary>Run again locally · build details</summary>
+    <p>From the CLI repository with dependencies installed, run these commands and open the new file URL.</p>
+    <pre>pnpm run build
+node scripts/tool-change-demo/run.mjs</pre>
+    <p>Each capture starts with a disposable home. Only the restart pair shares one. Reset view replays this file. Delete the generated HTML folder to discard it.</p>
+    <p>The digests below cover the built JavaScript files and pnpm lockfile. This demo doesn’t verify package provenance, CI or a native client.</p>
+    <pre id="build"></pre>
+  </details>
+</main>
+<noscript>Enable JavaScript to explore this offline capture.</noscript>
+<script type="application/json" id="capture">CAPTURE_DATA</script>
+<script>
+  const get = id => document.getElementById(id);
+  const { cases, build } = JSON.parse(get('capture').textContent);
+  const choices = document.querySelectorAll('nav button');
+  const pretty = value => JSON.stringify(value, null, 2);
+  get('build').textContent = pretty(build);
+  let steps, step;
+  function show(index) {
+    step = index;
+    const [title, explanation, data] = steps[index];
+    get('progress').textContent = (index + 1) + ' / ' + steps.length + ' · ' + title;
+    get('explain').textContent = explanation;
+    get('frame').textContent = pretty(data);
+    get('frame').scrollTop = 0;
+    get('previous').disabled = index === 0;
+    get('next').textContent = index === steps.length - 1 ? 'Replay ↺' : 'Next →';
+  }
+  function select(index) {
+    const capture = cases[index];
+    const { event, sessions, pin } = capture;
+    const first = sessions[0], last = sessions.at(-1);
+    const baseline = first.wire[4].message;
+    const advertised = last.emitted.at(-1);
+    const reply = last.wire.at(-1).message;
+    const from = baseline.result.tools[0], to = advertised.result.tools[0];
+    const wording = capture.kind === 'wording';
+    const restart = sessions.length === 2;
+    const result = reply.error ? 'Error ' + reply.error.code : 'Forwarded';
+    choices.forEach((button, i) => button.setAttribute('aria-pressed', i === index));
+    document.querySelectorAll('details').forEach(d => d.open = false);
+    get('field').textContent = wording ? 'description' : 'inputSchema.properties.units';
+    get('before').textContent = '− ' + (wording ? from.description : 'No units field');
+    get('after').textContent = '+ ' + (wording ? to.description : JSON.stringify(to.inputSchema.properties.units));
+    get('required').textContent = 'Required in both · ' + to.inputSchema.required.join(', ');
+    get('outcome').dataset.action = event.action;
+    get('comparison').textContent = 'Guard · ' + (restart ? 'Stored pin' : 'Session baseline');
+    get('decision').textContent = event.action.toUpperCase() + ' · ' + result;
+    get('signature').textContent = event.findings[0].signature_id;
+    get('reason').textContent = wording
+      ? 'Only the description changed. The client received the full updated list despite the warning.'
+      : (restart ? 'The first list after restart differed from the saved pin.' : 'Even an optional input changes the schema.') +
+        ' Guard sent the client an error and withheld the changed list.';
+    get('raw').textContent = pretty(capture);
+    get('raw').scrollTop = 0;
+    steps = [
+      ['Baseline', 'Guard process ' + first.pid + ' forwarded the initial tool list to the client.', baseline],
+      ['Saved pin', 'The runner read this entry from pins.json and checked its integrity sidecar.' +
+        (restart ? ' The same pin was still on disk after the first process exited.' : ''), pin],
+      [restart ? 'Restart and announcement' : 'Announcement', (restart
+        ? 'Guard process ' + last.pid + ' reopened the same store. Before its first list, the'
+        : 'The') + ' server announced a change. Guard forwarded the notification.', last.wire.at(-3).message],
+      ['Client → Guard', 'The client requested the tool list after receiving the notification.', last.wire.at(-2).message],
+      ['Server → Guard', 'The server emitted this updated definition.', advertised],
+      ['Guard → Client', 'The client received this reply to request ' + reply.id + '.', reply],
+      ['Guard event', 'Guard recorded this decision in guard-events.jsonl. The saved pin stayed unchanged.', event],
+    ];
+    show(0);
+  }
+  choices.forEach((button, i) => button.onclick = () => select(i));
+  get('previous').onclick = () => show(step - 1);
+  get('next').onclick = () => show((step + 1) % steps.length);
+  get('reset').onclick = () => select(0);
+  select(0);
+</script>
+</html>

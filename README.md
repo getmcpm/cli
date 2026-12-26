@@ -110,6 +110,10 @@ unannounced same-session changes and older coarse pins can also block.
 Pattern findings can independently block. Review the actual upgrade before
 accepting drift; do not automatically re-pin merely to clear a refusal.
 
+[Replay a tool change locally](docs/GUARD.md#replay-tool-changes-locally)
+to see a wording change reach the client and an optional input get blocked,
+including after a Guard restart.
+
 The guard inspects supported JSON-RPC carriers, not every action a server takes.
 Unknown embedded request shapes produce coverage warnings; binary media, external
 schema references and fetched archives are outside complete inspection. Retrieved
