@@ -100,7 +100,25 @@ _mcpm_completions() {
       info:*|list:*|outdated:*|scope:*|doctor:*|verify:*|diff:*|sync:*|why:*|publish:check|guard:inspect|guard:list-signatures|guard:doctor-confine) flags+=" --json" ;;
       remove:*|import:*|secrets:rm|secrets:remove|guard:accept-drift|guard:cleanup|guard:reset-integrity) flags+=" --yes" ;;
       init:*) flags+=" --force" ;;
-      guard:enable|guard:disable) flags+=" --dry-run --server" ;;
+      guard:enable) flags+=" --dry-run --server" ;;
+      guard:disable)
+        flags+=" --server"
+        local i option client=""
+        for ((i=3; i<COMP_CWORD; i++)); do
+          option="\${COMP_WORDS[i]}"
+          case "$option" in
+            --client=*) client="\${option#*=}" ;;
+            --client|--server)
+              # Bash can split --client=codex at the equals sign.
+              [[ "\${COMP_WORDS[i+1]}" == = ]] && ((i++))
+              ((i++))
+              [[ "$option" == --client ]] && client="\${COMP_WORDS[i]}"
+              ;;
+            --) return 0 ;;
+          esac
+        done
+        [[ "$client" == codex ]] && flags+=" --dry-run"
+        ;;
       guard:status) flags+=" --server" ;;
       up:*) flags+=" --profile --dry-run --yes" ;;
       review-artifacts:*) flags+=" --profile --json" ;;
