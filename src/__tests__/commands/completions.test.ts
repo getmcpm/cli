@@ -28,6 +28,23 @@ describe("handleCompletions", () => {
       expect(disable("--client", "codex", "--server", "demo")).toEqual(["--dry-run"]);
       expect(disable("--client=codex")).toEqual(["--dry-run"]);
       expect(disable("--client", "=", "codex")).toEqual(["--dry-run"]);
+      for (const value of ["'codex'", '"codex"']) {
+        expect(disable("--client", value)).toEqual(["--dry-run"]);
+        expect(disable("--client=" + value)).toEqual(["--dry-run"]);
+        expect(disable("--client", "=", value)).toEqual(["--dry-run"]);
+      }
+      for (const value of ["'vscode'", '"cursor"', "'codex", '"codexish"', "$(printf codex)"]) {
+        expect(disable("--client", value)).not.toContain("--dry-run");
+      }
+      for (const name of ["mcpm", "completions", "guard", "secrets"]) {
+        expect(disable("--client", "codex", "--server", name)).toEqual(["--dry-run"]);
+        expect(disable("--client", "vscode", "--server", name)).not.toContain("--dry-run");
+        expect(suggestions("guard", "enable", "--server", name, "--d")).toEqual(["--dry-run"]);
+      }
+      expect(suggestions("gu")).toContain("guard");
+      expect(suggestions("completions", "ba")).toEqual(["bash"]);
+      expect(suggestions("guard", "dis")).toEqual(["disable"]);
+      expect(suggestions("secrets", "mi")).toEqual(["migrate"]);
       expect(disable("--client", "vscode")).not.toContain("--dry-run");
       expect(disable("--client=cursor")).not.toContain("--dry-run");
       expect(disable("--client=codex", "--client", "vscode")).not.toContain("--dry-run");

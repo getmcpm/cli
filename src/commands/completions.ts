@@ -67,26 +67,26 @@ _mcpm_completions() {
       ;;
   esac
 
-  case "\${prev}" in
-    mcpm)
+  case "$COMP_CWORD:$prev" in
+    1:mcpm)
       COMPREPLY=( $(compgen -W "\${commands}" -- "\${cur}") )
       return 0
       ;;
-    --client|-c)
+    *:--client|*:-c)
       if [[ -n "$clients" && ("$prev" == --client || "$prev" == "$client_flag") ]]; then
         COMPREPLY=( $(compgen -W "$clients" -- "\${cur}") )
       fi
       return 0
       ;;
-    completions)
+    2:completions)
       COMPREPLY=( $(compgen -W "bash zsh fish" -- "\${cur}") )
       return 0
       ;;
-    guard)
+    2:guard)
       COMPREPLY=( $(compgen -W "${GUARD_SUBCOMMANDS}" -- "\${cur}") )
       return 0
       ;;
-    secrets)
+    2:secrets)
       COMPREPLY=( $(compgen -W "${SECRETS_SUBCOMMANDS}" -- "\${cur}") )
       return 0
       ;;
@@ -117,7 +117,9 @@ _mcpm_completions() {
             --) return 0 ;;
           esac
         done
-        [[ "$client" == codex ]] && flags+=" --dry-run"
+        case "$client" in
+          codex|"'codex'"|'"codex"') flags+=" --dry-run" ;;
+        esac
         ;;
       guard:status) flags+=" --server" ;;
       up:*) flags+=" --profile --dry-run --yes" ;;
