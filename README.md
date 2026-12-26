@@ -62,12 +62,15 @@ recognized wrappers in client configuration. It does not show pin state or
 prove your client loaded that configuration.
 
 Codex requires an explicit user-level [stdio selection](docs/GUARD.md#codex-user-stdio).
-For a signed-out local profile, preview one existing entry with
+On macOS or Linux with a signed-out, file-based setup, preview one existing entry with
 `mcpm guard enable --client codex --server <name> --dry-run`.
+Keep both selectors for status and disable. For Codex, Guard rejects mixed
+transports, `--allow-unguarded` and `--confine`.
 Bulk enable, disable and status skip Codex. Cleanup reads names to preserve
 pins. Stop if policy cannot be verified.
 
-The relay supports **stdio only**. Guard leaves URL-only entries unwrapped.
+The relay supports **stdio only**. For the six auto-detected clients,
+Guard leaves URL-only entries unwrapped.
 If an entry has both a `command` and a `url`, Guard can wrap the command
 while keeping the URL. Direct HTTP traffic stays outside the relay even
 when status shows a wrapper. `--allow-unguarded` acknowledges this limitation.
@@ -116,9 +119,10 @@ unannounced same-session changes and older coarse pins can also block.
 Pattern findings can independently block. Review the actual upgrade before
 accepting drift; do not automatically re-pin merely to clear a refusal.
 
-[Replay a tool change locally](docs/GUARD.md#replay-tool-changes-locally)
-to see a wording change reach the client and an optional input get blocked,
-including after a Guard restart.
+From a development checkout, [replay a tool change locally](docs/GUARD.md#replay-tool-changes-locally).
+The offline viewer shows Guard forwarding a wording change with a warning
+and blocking a new optional input, including after a restart.
+`mcpm guard demo` runs a separate prompt-injection example.
 
 The guard inspects supported JSON-RPC carriers, not every action a server takes.
 Unknown embedded request shapes produce coverage warnings; binary media, external

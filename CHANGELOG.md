@@ -8,6 +8,8 @@ _Add entries here, never under a stamped version_ — a release commit renames t
 heading, and a branch that wrote beneath it merges without conflict straight into a
 published section (it happened to #170).
 
+## [0.55.0] - 2026-12-27
+
 ### Added
 
 - [Local tool-change demo](docs/GUARD.md#replay-tool-changes-locally) with
@@ -24,6 +26,11 @@ published section (it happened to #170).
   the pins lock. Cleanup prunes only reported names that remain orphaned.
 - Keep executable paths and raw spawn errors out of Guard diagnostics and
   retained spawn-failure events.
+
+### Dependencies
+
+- Update `@inquirer/prompts` to the 10.x line. The source lockfile now
+  resolves the MCP SDK to 1.32.3 and the MCP client and server to 2.6.0.
 
 ## [0.54.13] - 2026-12-22
 

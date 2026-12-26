@@ -291,6 +291,10 @@ Bare invocation. Shows status if any servers are wrapped, otherwise prints help.
 ### `mcpm guard enable [--client <id>] [--server <name>] [--dry-run]`
 Wraps detected client configs. Use `--client` to scope to one (`claude-desktop` / `claude-code` / `cursor` / `vscode` / `windsurf` / `gemini-cli`); `--server` to scope to a single server name. `--dry-run` prints the planned changes without writing.
 
+The launcher, backup and environment rules below apply to these six clients.
+For [Codex user stdio](#codex-user-stdio), specify both `--client codex` and
+`--server <name>`. Guard resolves the script path and requires a backup before writing.
+
 Claude Code stdio writes now compare current/original and proposed launches with
 the versioned 2.1.296 file-policy projection before wrapping, backups or confine
 profile writes. Denied or unknown local policy refuses with exit 1 (dry-run too).
@@ -419,6 +423,9 @@ Removing a client entry does not revoke saved consent. A dry run of
 ### `mcpm guard disable [--client <id>] [--server <name>]`
 Reconstructs the original entry from a recognized wrap marker. Ambiguous or malformed wrappers are skipped with [repair guidance](#recovering-an-ambiguous-wrapper). Disable does not automatically restore a `.bak`. See the [wrapper recognition limits](#mcpm-guard-status).
 
+Only [Codex user stdio](#codex-user-stdio) supports a disable preview with
+`--client codex --server <name> --dry-run`.
+
 ### `mcpm guard enable [...] --confine [off]`
 Opt-in OS sandbox (macOS only, shipped in v0.16.0). The bare flag selects
 the standard tier. `--confine off` and omission both skip enrollment and
@@ -433,6 +440,9 @@ Use `mcpm guard status` for per-client wrap state.
 ### `mcpm guard status`
 Reports recognized wrappers and configuration issues by client. It does not
 list tool pins, show the active policy or confirm runtime protection.
+
+Use `mcpm guard status --client codex --server <name>` for a single Codex
+user entry. Without selectors, status skips Codex.
 
 Wrapper recognition checks the launcher and complete marker, including its original-entry hash. Bare/absolute `mcpm` (`mcpm.cmd`/`mcpm.exe` on Windows) launchers and Node scripts resolved to an installed `@getmcpm/cli` package's declared `dist/index.js` bin are supported, including npm/npx caches, global installs, development checkouts and older Node paths. Runtime arguments of another server are not proof of a guard wrapper and remain enrollable.
 
