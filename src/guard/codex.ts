@@ -27,7 +27,7 @@ const stdio = z.strictObject({
   cwd: literal.optional(), name: literal.optional(), enabled: z.boolean().optional(), required: z.boolean().optional(),
   startup_timeout_ms: z.bigint().nonnegative().optional(), startup_timeout_sec: seconds, tool_timeout_sec: seconds,
   startup_readiness: z.enum(["connection", "catalog"]).optional(),
-  supports_parallel_tool_calls: z.boolean().optional(), tool_input_schema_max_bytes: z.bigint().optional(),
+  supports_parallel_tool_calls: z.boolean().optional(), tool_input_schema_max_bytes: z.bigint().positive().optional(),
   omit_tools_from: z.array(z.enum(["code_mode", "deferred", "direct"])).optional(),
   enabled_tools: z.array(literal).optional(), disabled_tools: z.array(literal).optional(),
   tools: z.record(z.string(), z.strictObject({

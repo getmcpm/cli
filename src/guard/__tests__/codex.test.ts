@@ -129,6 +129,32 @@ test("no bulk, foreign flags, URL or backup side effects", async () => {
   expect(await readdir(home)).toEqual(["config.toml"]);
 });
 
+test.each([0, -1])("refuses tool_input_schema_max_bytes = %i before any write", async limit => {
+  const text = original.replace("enabled = false", `enabled = false\ntool_input_schema_max_bytes = ${limit}`);
+  await writeFile(file, text);
+  const { ino } = await stat(file);
+  await run("status", [], "demo", 1);
+  await run("enable", ["--dry-run"], "demo", 1);
+  await run("enable", [], "demo", 1);
+  expect(await read()).toBe(text);
+  expect((await stat(file)).ino).toBe(ino);
+  expect(await readdir(home)).toEqual(["config.toml"]);
+});
+
+test("preserves the minimum tool input schema size through enable and rollback", async () => {
+  const text = "[mcp_servers.demo]\ncommand='SECRET-bin'\ntool_input_schema_max_bytes = 1\n";
+  await writeFile(file, text);
+  await run("status");
+  await run("enable", ["--dry-run"]);
+  expect(await read()).toBe(text);
+  expect(await readdir(home)).toEqual(["config.toml"]);
+  await run("enable");
+  expect(await read()).toContain("tool_input_schema_max_bytes = 1\n");
+  expect(await readFile(file + ".guard-enable.bak", "utf8")).toBe(text);
+  await run("disable");
+  expect(await read()).toBe(text);
+});
+
 test.each([
   "command='SECRET'\nurl='SECRET'", "command = 'SECRET'\ncommand = 'SECRET'", "command = 'SECRET'\nargs = [1]",
   "command = 'SECRET'\nenv_vars = ['NODE_OPTIONS']", "command = 'SECRET'\nenv = { HOME = 'SECRET' }",
@@ -223,6 +249,11 @@ test("binds the installed package behind the mcpm symlink, argv and changed poli
     process.argv = [process.execPath, ...entry.args];
     const verify = () => verifyCodexLaunch(home, "demo");
     expect(await verify()).toBe(true);
+    const wrapped = await read();
+    for (const limit of [0, -1, 1]) {
+      await writeFile(file, wrapped + "\ntool_input_schema_max_bytes = " + limit);
+      expect(await verify()).toBe(limit === 1);
+    }
     process.argv.push("extra");
     expect(await verify()).toBe(false);
     process.argv.pop();
