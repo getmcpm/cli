@@ -8,6 +8,12 @@ _Add entries here, never under a stamped version_ — a release commit renames t
 heading, and a branch that wrote beneath it merges without conflict straight into a
 published section (it happened to #170).
 
+### Added
+
+- Preview, wrap, inspect and restore a single [Codex user stdio entry](docs/GUARD.md#codex-user-stdio)
+  with explicit `--client codex --server <name>`. Check both launches against
+  supported local policy at configuration time and again before starting the server.
+
 ## [0.54.13] - 2026-12-22
 
 ### Security

@@ -126,11 +126,12 @@ function buildWrappedArgs(
   origCommand: string,
   origArgs: readonly string[],
   envKeys: readonly string[],
-  options: { scriptPath?: string; confine?: ConfineMarker } = {},
+  options: { scriptPath?: string; confine?: ConfineMarker; codexHome?: string } = {},
 ): string[] {
   const out: string[] = [];
   if (options.scriptPath) out.push(options.scriptPath);
   out.push(...WRAP_MARKER_ARGS, WRAP_SERVER_NAME_FLAG, serverName);
+  if (options.codexHome) out.push("--codex-home", options.codexHome);
   if (envKeys.length > 0) {
     out.push(WRAP_DECLARED_ENV_JSON_FLAG, JSON.stringify(envKeys));
   }
@@ -158,6 +159,7 @@ function buildWrappedArgs(
 export interface WrapContext {
   readonly mcpmBinary: string;
   readonly scriptPath?: string;
+  readonly codexHome?: string;
 }
 
 /**
@@ -235,7 +237,7 @@ export function wrapEntry(
     entry.command,
     entry.args ?? [],
     declaredEnvKeys(entry.env),
-    { scriptPath: ctx.scriptPath, confine },
+    { scriptPath: ctx.scriptPath, codexHome: ctx.codexHome, confine },
   );
   return {
     ...entry,
@@ -318,6 +320,7 @@ function findMarkerIndex(args: readonly string[]): number {
  */
 interface ParsedMarker {
   readonly serverName: string;
+  readonly codexHome?: string;
   readonly declaredEnvKeys: string[];
   readonly origHash: string | null;
   /** F1: the --confine-profile-hash value (validated 64-hex), or null. */
@@ -340,6 +343,7 @@ function parseMarker(args: readonly string[]): ParsedMarker | null {
   i += 2;
 
   let declaredEnvKeys: string[] = [];
+  let codexHome: string | undefined;
   let origHash: string | null = null;
   let confineProfileHash: string | null = null;
   let confineRequired = false;
@@ -352,7 +356,10 @@ function parseMarker(args: readonly string[]): ParsedMarker | null {
     const value = args[i + 1];
     if (seen.has(flag!) || (flag !== WRAP_CONFINE_REQUIRED_FLAG && (value === undefined || value.startsWith("--")))) return null;
     seen.add(flag!);
-    if (flag === WRAP_DECLARED_ENV_FLAG && value !== undefined && !declaredEnvSeen) {
+    if (flag === "--codex-home" && value && isAbsolute(value)) {
+      codexHome = value;
+      i += 2;
+    } else if (flag === WRAP_DECLARED_ENV_FLAG && value !== undefined && !declaredEnvSeen) {
       declaredEnvSeen = true;
       declaredEnvKeys = value.length > 0 ? value.split(",") : [];
       i += 2;
@@ -386,6 +393,7 @@ function parseMarker(args: readonly string[]): ParsedMarker | null {
   if (args[i] !== WRAP_ARG_SEPARATOR) return null; // no separator found
   return {
     serverName,
+    codexHome,
     declaredEnvKeys,
     origHash,
     confineProfileHash,
@@ -449,7 +457,7 @@ export function rewrapEntry(wrapped: McpServerEntry, original: McpServerEntry): 
   if (marker.confineRequired && !marker.confineProfileHash) {
     throw new Error("Required confinement has no profile hash; refusing to update it");
   }
-  const next = wrapEntry(marker.serverName, original, { mcpmBinary: wrapped.command! },
+  const next = wrapEntry(marker.serverName, original, { mcpmBinary: wrapped.command!, codexHome: marker.codexHome },
     marker.confineProfileHash ? { profileHash: marker.confineProfileHash, required: marker.confineRequired } : undefined);
   return { ...next, args: [...wrapped.args!.slice(0, findMarkerIndex(wrapped.args!)), ...next.args!] };
 }

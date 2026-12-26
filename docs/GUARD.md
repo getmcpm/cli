@@ -134,6 +134,111 @@ Note over Relay,Events: Only overall warn or block decisions log retained log_on
 
 ---
 
+## Codex user stdio
+
+Use a stable installation of `@getmcpm/cli`. Its executable is `mcpm`.
+Stop the selected server before editing. Replace `demo` with one existing
+server name. None of these commands starts Codex or the configured server.
+
+```sh
+mcpm guard enable --client codex --server demo --dry-run
+mcpm guard enable --client codex --server demo
+mcpm guard status --client codex --server demo
+# To restore the original launch
+mcpm guard disable --client codex --server demo --dry-run
+mcpm guard disable --client codex --server demo
+```
+
+Restart Codex after a change. Status reports only the selected configuration.
+The separate [scope inventory](PROJECT-SCOPE.md#codex-profile---client-codex)
+stays read-only. Bulk commands, including bare status, ignore Codex.
+**Review cleanup previews carefully.** Pins use server names across clients.
+`guard cleanup` can list Codex-only tool pins as orphaned.
+
+### File and policy limits
+
+- Only `$CODEX_HOME/config.toml` (default `~/.codex/config.toml`) is edited.
+  Use an absolute, symlink-free home and a regular UTF-8 file up to 1 MiB.
+  The supported form has a dedicated `[mcp_servers.demo]` table, a single-line
+  `command` string and an optional `args` array. Inline or dotted declarations,
+  ambiguous layouts, HTTP, mixed transports, remote environments,
+  `--allow-unguarded` and `--confine` are unsupported.
+- The wrapper uses the resolved CLI script and Node executable. Keep both
+  installed. Guard prefixes the original argument list, retains the original
+  command token, and checks the full parsed result. It preserves comments,
+  disabled state, tool restrictions, working directory and environment settings.
+  Local `env_vars` and `env` names are bound to the launch. Keep secrets out
+  of argv. Unsupported loader, Guard, path and credential-placeholder settings
+  cause refusal. Never remove a protection or loosen policy to proceed.
+- Use only a signed-out, file-based local setup on macOS or Linux. The check
+  refuses detected login state, named profiles, system defaults, known macOS
+  managed preferences, alternate requirements and unsupported or unreadable
+  controls. It cannot establish cloud, embedding-host, project or session
+  overrides. Do not use it where those layers can supply policy.
+- A missing system `/etc/codex/requirements.toml` or absent `mcp_servers`
+  in a supported file adds no restriction. An empty allowlist denies every
+  server. An entry must allow **both** the original and the actual wrapper
+  under the same name. Strings match the exact configured executable.
+  Structured rules also require equal argument count, order and each exact
+  or prefix match. Adding wrapper arguments therefore fails an original-only
+  structured rule. Regex, URL rules and other unknown requirements fail closed.
+  The relay rechecks the user file, argv and policy before child startup.
+  This check cannot authenticate a launcher or prevent a user rewriting a file.
+- Before atomic replacement Guard requires a private sibling snapshot,
+  `config.toml.guard-enable.bak` or `config.toml.guard-disable.bak`.
+  It contains the whole file, including secrets. The next change of that kind
+  replaces it. If the wrapper or policy changes, stop and review a trusted
+  backup against the current policy and file before recovering just that entry.
+
+### Reproduce a native check
+
+Use a disposable offline machine with no account, external scanner, real
+profiles, keychain access or network. Build and pack the candidate with
+`pnpm run build` and `pnpm pack --pack-destination <empty-directory>`.
+Use the unpacked CLI with its frozen dependencies. In a new private directory,
+create fresh HOME, CODEX_HOME and TMPDIR directories, set
+`MCPM_DISABLE_OS_KEYCHAIN=1`, copy `scripts/native-client/peer.mjs` and create
+an empty `work` directory beside it. Use only this synthetic user config,
+substituting absolute paths.
+
+```toml
+cli_auth_credentials_store = "file"
+mcp_oauth_credentials_store = "file"
+check_for_update_on_startup = false
+[analytics]
+enabled = false
+[mcp_servers.demo]
+command = "/absolute/path/to/node"
+args = ["/absolute/path/to/peer.mjs", "1.0.0"]
+enabled_tools = ["echo"]
+disabled_tools = ["warn"]
+```
+
+Before enable, after enable and after disable, start a fresh
+`codex app-server --listen stdio://`. Send the following JSON lines in order,
+waiting for each request's response. No thread, login or model turn is required.
+
+```jsonl
+{"id":1,"method":"initialize","params":{"clientInfo":{"name":"fixture","version":"1.0.0"}}}
+{"method":"initialized"}
+{"id":2,"method":"config/read","params":{"includeLayers":true}}
+{"id":3,"method":"mcpServerStatus/list","params":{"serverName":"demo","detail":"toolsAndAuthOnly"}}
+```
+
+Check the user layer against the saved launch, then require fresh discovery
+and `tools/list` exchanges in `work/wire.jsonl` and only `echo` in the client.
+For a separate enforcement check after the guarded list has pinned the tools,
+create an empty `work/drift` file and repeat with a fresh client. Require
+`-32099`, no tools, a `schema-drift` block event and an unchanged tool pin.
+Remove the fixture flag before rollback and compare the restored TOML bytes.
+
+Checked on 2026-12-26 against the [Codex MCP guide](https://developers.openai.com/codex/mcp/),
+[managed configuration](https://developers.openai.com/codex/enterprise/managed-configuration/),
+[configuration reference](https://developers.openai.com/codex/config-file/config-reference/)
+and [app-server protocol](https://developers.openai.com/codex/app-server/).
+The offline exercise uses installed Codex CLI 0.179.0. Other versions,
+signed-in clients, approval behavior and model calls are unverified.
+
 ## All commands
 
 ### `mcpm guard`

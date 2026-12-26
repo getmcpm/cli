@@ -61,6 +61,11 @@ Use `--client <name>` or `--server <name>` to narrow enrollment. Status reports
 recognized wrappers in client configuration. It does not show pin state or
 prove your client loaded that configuration.
 
+Codex requires an explicit user-level [stdio selection](docs/GUARD.md#codex-user-stdio).
+For a signed-out local profile, preview one existing entry with
+`mcpm guard enable --client codex --server <name> --dry-run`.
+Bulk commands skip Codex. Stop if policy cannot be verified.
+
 The relay supports **stdio only**. Guard leaves URL-only entries unwrapped.
 If an entry has both a `command` and a `url`, Guard can wrap the command
 while keeping the URL. Direct HTTP traffic stays outside the relay even

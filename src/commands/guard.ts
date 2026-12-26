@@ -43,7 +43,7 @@ export function registerGuardCommand(program: Command, disconnect?: AbortSignal)
   guard
     .command("enable")
     .description("Wrap detected client configs with the inspection relay")
-    .option("--client <name>", `limit to one client (${CLIENT_IDS.join(", ")})`)
+    .option("--client <name>", `limit to one client (${CLIENT_IDS.join(", ")}, codex requires --server)`)
     .option("--server <name>", "limit to one server name")
     .option("--dry-run", "print the planned changes without writing")
     .option(
@@ -62,6 +62,10 @@ export function registerGuardCommand(program: Command, disconnect?: AbortSignal)
         allowUnguarded?: boolean;
         confine?: boolean | string;
       }) => {
+        if (rawOpts.client === "codex") {
+          const { runCodexGuard } = await import("../guard/codex.js");
+          return runCodexGuard("enable", rawOpts);
+        }
         const { runEnableCommand } = await import("../guard/cli.js");
         const opts = parseClientServer(rawOpts);
         // `--confine` (bare) / `standard` / `true` / `1` → standard; `off` → off;
@@ -96,9 +100,15 @@ export function registerGuardCommand(program: Command, disconnect?: AbortSignal)
   guard
     .command("disable")
     .description("Unwrap detected client configs (restore original entries)")
-    .option("--client <name>", `limit to one client (${CLIENT_IDS.join(", ")})`)
+    .option("--client <name>", `limit to one client (${CLIENT_IDS.join(", ")}, codex requires --server)`)
     .option("--server <name>", "limit to one server name")
-    .action(async (rawOpts: { client?: string; server?: string }) => {
+    .option("--dry-run", "preview a Codex change without writing")
+    .action(async (rawOpts: { client?: string; server?: string; dryRun?: boolean }) => {
+      if (rawOpts.client === "codex") {
+        const { runCodexGuard } = await import("../guard/codex.js");
+        return runCodexGuard("disable", rawOpts);
+      }
+      if (rawOpts.dryRun) throw new Error("Disable preview requires --client codex --server <name>.");
       const { runDisableCommand } = await import("../guard/cli.js");
       const opts = parseClientServer(rawOpts);
       await runDisableCommand({ ...opts, write: (s) => process.stdout.write(s) });
@@ -107,7 +117,14 @@ export function registerGuardCommand(program: Command, disconnect?: AbortSignal)
   guard
     .command("status")
     .description("Show which clients + servers are currently wrapped")
-    .action(async () => {
+    .addOption(new Option("--client <name>", "inspect one Codex user entry").choices(["codex"]))
+    .option("--server <name>", "required with --client codex")
+    .action(async (opts: { client?: string; server?: string }) => {
+      if (opts.client === "codex") {
+        const { runCodexGuard } = await import("../guard/codex.js");
+        return runCodexGuard("status", opts);
+      }
+      if (opts.server !== undefined) throw new Error("Status selection requires --client codex.");
       const { runStatusCommand } = await import("../guard/cli.js");
       await runStatusCommand({ write: (s) => process.stdout.write(s) });
     });
@@ -396,6 +413,7 @@ export function registerGuardCommand(program: Command, disconnect?: AbortSignal)
     .option("--server-name <name>", "server name (set by enable)")
     .option("--declared-env-json <json>", "JSON array of declared env key names (set by enable)")
     .option("--declared-env <csv>", "legacy comma-separated declared env key names")
+    .option("--codex-home <path>", "recheck the Codex user file and local policy before launch")
     .option("--orig-hash <hex>", "integrity hash of the original entry (set by enable)")
     .option("--confine-profile-hash <hex>", "F1: content hash of the confine profile (set by enable)")
     .option("--confine-required", "F1: fail closed if this server cannot be confined (set by enable)")
@@ -409,6 +427,7 @@ export function registerGuardCommand(program: Command, disconnect?: AbortSignal)
           declaredEnvJson?: string;
           declaredEnv?: string;
           origHash?: string;
+          codexHome?: string;
           confineProfileHash?: string;
           confineRequired?: boolean;
         },
@@ -459,6 +478,14 @@ export function registerGuardCommand(program: Command, disconnect?: AbortSignal)
             typeof opts.declaredEnv === "string" && opts.declaredEnv.length > 0
               ? opts.declaredEnv.split(",")
               : [];
+        }
+        if (opts.codexHome !== undefined) {
+          const { verifyCodexLaunch } = await import("../guard/codex.js");
+          if (!await verifyCodexLaunch(opts.codexHome, opts.serverName)) {
+            process.stderr.write("mcpm guard run: Codex launch or managed policy unverified. Refusing to start.\n");
+            process.exitCode = 1;
+            return;
+          }
         }
         const { runInner } = await import("../guard/run-inner.js");
         const code = await runInner({

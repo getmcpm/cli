@@ -15,10 +15,12 @@ describe("handleCompletions", () => {
     const output = vi.fn(); handleCompletions("bash", { output });
     const script = output.mock.calls[0][0] as string;
     const home = mkdtempSync(path.join(tmpdir(), "mcpm-completion-test-"));
-    const complete = (command: string) => execFileSync("/bin/bash", ["--noprofile", "--norc", "-c", `${script}\nCOMP_WORDS=(mcpm ${command} /tmp --client ''); COMP_CWORD=4; _mcpm_completions; printf '%s\\n' "\${COMPREPLY[@]}"`], { encoding: "utf8", env: { PATH: "/usr/bin:/bin", HOME: home } }).trim().split("\n");
+    const complete = (command: string) => execFileSync("/bin/bash", ["--noprofile", "--norc", "-c", `${script}\nCOMP_WORDS=(mcpm ${command} ${command.includes(" ") ? "" : "/tmp"} --client ''); COMP_CWORD=4; _mcpm_completions; printf '%s\\n' "\${COMPREPLY[@]}"`], { encoding: "utf8", env: { PATH: "/usr/bin:/bin", HOME: home } }).trim().split("\n");
     try {
       expect(complete("scope")).toEqual(["claude-code", "vscode", "codex"]);
       expect(complete("install")).toContain("claude-desktop");
+      expect(complete("install")).not.toContain("codex");
+      for (const action of ["enable", "disable", "status"]) expect(complete("guard " + action)).toContain("codex");
       expect(complete("list")).toContain("gemini-cli");
       expect(complete("info")).toEqual([""]);
       expect(complete("search")).toEqual([""]);

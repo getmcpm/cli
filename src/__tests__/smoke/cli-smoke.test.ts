@@ -1150,6 +1150,25 @@ describe("CLI smoke — Codex scope inventory", () => {
     return run(args, path.dirname(root), { CODEX_HOME: codexHome, USERPROFILE: path.dirname(root) });
   }
 
+  it("keeps Codex out of bulk Guard and requires a single user stdio entry", () => {
+    fixture((root, home, project, user) => {
+      const local = "[mcp_servers.demo]\ncommand='fixture-secret-command'";
+      const remote = "[mcp_servers.demo]\nurl='https://fixture-secret.invalid'";
+      writeFileSync(project, local);
+      writeFileSync(user, remote);
+      for (const args of [["enable"], ["disable"], ["status"], ["enable", "--client", "codex"],
+        ["enable", "--client", "codex", "--server", "demo"]]) {
+        const result = run(["guard", ...args], path.dirname(root), { CODEX_HOME: home });
+        if (args.includes("codex")) expect(result.code).toBe(1);
+        else expect(result.out).not.toMatch(/codex/i);
+        expect(result.out).not.toContain("fixture-secret");
+      }
+      expect(readFileSync(project, "utf8")).toBe(local);
+      expect(readFileSync(user, "utf8")).toBe(remote);
+      expect(existsSync(user + ".guard-enable.bak")).toBe(false);
+    });
+  });
+
   it("reports both origins and declared restrictions without exposing launch values", () => {
     fixture((root, home, project, user) => {
       writeFileSync(project, `

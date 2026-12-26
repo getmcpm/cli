@@ -61,7 +61,8 @@ _mcpm_completions() {
       ;;
     guard)
       case "\${COMP_WORDS[2]}" in
-        enable|disable) clients="${CLIENT_IDS.join(" ")}" ;;
+        enable|disable) clients="${CLIENT_IDS.join(" ")} codex" ;;
+        status) clients="codex" ;;
       esac
       ;;
   esac
@@ -99,7 +100,8 @@ _mcpm_completions() {
       info:*|list:*|outdated:*|scope:*|doctor:*|verify:*|diff:*|sync:*|why:*|publish:check|guard:inspect|guard:list-signatures|guard:doctor-confine) flags+=" --json" ;;
       remove:*|import:*|secrets:rm|secrets:remove|guard:accept-drift|guard:cleanup|guard:reset-integrity) flags+=" --yes" ;;
       init:*) flags+=" --force" ;;
-      guard:enable) flags+=" --dry-run" ;;
+      guard:enable|guard:disable) flags+=" --dry-run --server" ;;
+      guard:status) flags+=" --server" ;;
       up:*) flags+=" --profile --dry-run --yes" ;;
       review-artifacts:*) flags+=" --profile --json" ;;
       secrets:get) flags+=" --reveal" ;;
@@ -162,7 +164,8 @@ _mcpm() {
           ;;
         guard)
           case "\${words[2]}" in
-            enable|disable) _arguments '*:arg:' '--client[Target client]:client:(${CLIENT_IDS.join(" ")})' ;;
+            enable|disable) _arguments '*:arg:' '--client[Target client]:client:(${CLIENT_IDS.join(" ")} codex)' ;;
+            status) _arguments '*:arg:' '--client[Target client]:client:(codex)' ;;
             *) _values 'guard command' ${GUARD_SUBCOMMANDS} ;;
           esac
           ;;
@@ -223,7 +226,8 @@ complete -c mcpm -n '__fish_seen_subcommand_from secrets' -a '${SECRETS_SUBCOMMA
 complete -c mcpm -n 'contains -- (commandline -opc)[2] scope' -l client -x -a '${SCOPE_CLIENTS.join(" ")}' -d 'Inventory profile'
 complete -c mcpm -n 'contains -- (commandline -opc)[2] remove disable enable install import' -l client -s c -x -a '${CLIENT_IDS.join(" ")}' -d 'Target client'
 complete -c mcpm -n 'contains -- (commandline -opc)[2] list' -l client -x -a '${CLIENT_IDS.join(" ")}' -d 'Target client'
-complete -c mcpm -n 'contains -- (commandline -opc)[2] guard; and contains -- (commandline -opc)[3] enable disable' -l client -x -a '${CLIENT_IDS.join(" ")}' -d 'Target client'
+complete -c mcpm -n 'contains -- (commandline -opc)[2] guard; and contains -- (commandline -opc)[3] enable disable' -l client -x -a '${CLIENT_IDS.join(" ")} codex' -d 'Target client'
+complete -c mcpm -n 'test (commandline -opc)[2] = guard; and test (commandline -opc)[3] = status' -l client -x -a codex -d 'Inspect a Codex user entry'
 complete -c mcpm -n 'contains -- (commandline -opc)[2] search install list info audit update outdated scope review-artifacts doctor verify diff sync why' -l json -d 'Output as JSON'
 complete -c mcpm -n 'contains -- (commandline -opc)[2] guard; and contains -- (commandline -opc)[3] inspect list-signatures doctor-confine' -l json -d 'Output as JSON'
 complete -c mcpm -n 'contains -- (commandline -opc)[2] publish; and contains -- (commandline -opc)[3] check' -l json -d 'Output as JSON'
