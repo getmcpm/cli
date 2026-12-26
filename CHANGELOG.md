@@ -10,6 +10,9 @@ published section (it happened to #170).
 
 ### Added
 
+- [Local tool-change demo](docs/GUARD.md#replay-tool-changes-locally) with
+  an offline viewer for captured Guard warnings, blocks and a restart using
+  a saved pin. Run it from a repository checkout.
 - Preview, wrap, inspect and restore a single [Codex user stdio entry](docs/GUARD.md#codex-user-stdio)
   with explicit `--client codex --server <name>`. Check both launches against
   supported local policy at configuration time and again before starting the server.
