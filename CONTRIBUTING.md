@@ -13,8 +13,9 @@ CLI consumers; installing the npm package does not install contributor skills.
 
 ## Development setup
 
-Requires **Node.js `^24.15.0 || >=26.0.0`** and **pnpm 10**. The project sets
-its supported range in `package.json`. The [engine compatibility test](src/__tests__/engines-invariant.test.ts)
+Requires **Node.js `^24.15.0 || >=26.0.0`** and **pnpm 10.x (at least 10.5.1)**.
+The project sets its supported Node range in `package.json`. The
+[engine compatibility test](src/__tests__/engines-invariant.test.ts)
 checks that this range is a subset of each installed runtime dependency's
 declared Node range. The project can support fewer versions than its dependencies
 allow. For example, [v0.54.9](CHANGELOG.md#0549---2026-12-09) dropped Node 22.
@@ -35,11 +36,18 @@ pnpm test               # vitest
 pnpm run test:coverage  # with coverage
 ```
 
-CI uses `pnpm install --frozen-lockfile`. `package.json` carries `pnpm.overrides`;
-Dependabot's regenerated `pnpm-lock.yaml` drops that block, so npm bump PRs fail
-with `ERR_PNPM_LOCKFILE_CONFIG_MISMATCH` before tests run. Refresh the lockfile
-locally with `pnpm update <pkg>` (not frozen) so the overrides survive, rather than
-merging Dependabot's lockfile. GitHub Actions bumps are unaffected.
+Keep the nine dependency overrides in [pnpm-workspace.yaml](pnpm-workspace.yaml).
+[pnpm 10.5.1](https://github.com/pnpm/pnpm/releases/tag/v10.5.1) fixed workspace
+override handling. Earlier versions can drop the overrides during updates.
+[Since pnpm 11](https://github.com/pnpm/pnpm/releases/tag/v11.0.0), pnpm ignores
+the `pnpm` field in `package.json`. The workspace includes only `.` so recursive
+updates leave the npm fixtures under `scripts/` alone.
+
+For dependency PRs, check that `pnpm-lock.yaml` retains the overrides and only
+the `.` importer. Review changed resolutions even when the ranges match. If the
+lockfile drifts, regenerate the update from the clean base with pnpm 10.34.10
+and verify with `pnpm install --frozen-lockfile` and
+`pnpm test src/__tests__/release-manifest.test.ts`.
 
 `@types/node` is pinned to the engines floor (24), so a local `typecheck` only proves
 the code compiles against Node 24's API. CI re-runs it per matrix leg against that

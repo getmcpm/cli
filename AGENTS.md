@@ -88,12 +88,11 @@ runtime protection are the product. Keep changes small, deterministic and scoped
 
 ## Toolchain and delivery
 
-- Node.js `^24.15.0 || >=26.0.0`, pnpm 10; use
+- Node.js `^24.15.0 || >=26.0.0`, pnpm 10.5.1 or later in the 10.x line. Use
   `pnpm install --frozen-lockfile`. CI tests Node 24/26, with matching typings;
   local `@types/node` is pinned to the Node 24 floor.
-- Preserve all nine `pnpm.overrides` when updating dependencies/lockfiles.
-  Dependabot lock regeneration can omit them; follow CONTRIBUTING rather than
-  dropping the overrides to make installation pass.
+- Preserve all nine overrides in `pnpm-workspace.yaml` and the lockfile's
+  single root importer. Keep the npm fixtures outside the workspace.
 - `package.json` intentionally stays at placeholder `0.15.0`; release tags inject
   the published version through `.github/workflows/publish.yml`. Do not manually
   bump the tracked package version as release preparation.
