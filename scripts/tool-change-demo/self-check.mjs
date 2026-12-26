@@ -34,6 +34,10 @@ test('the built relay captures three independent changes and rejects misleading 
   assert.equal(new Set(cases.flatMap(c => c.sessions.map(s => s.pid))).size, 4);
   assert.equal(new Set(cases.map(c => c.pin.current_hash)).size, 1);
   const [wording, schema, restart] = cases;
+  assert.match(restart.sessions[1].wire.at(-1).message.error.data.remediation, /mcpm guard accept-drift .*--yes/);
+  for (const id of ['frame', 'raw']) {
+    assert.match(html, new RegExp('Do not run captured commands\\. They target your own Guard store\\.</p>\\s*<pre id="' + id + '"'));
+  }
   const rejected = (original, edit) => {
     const copy = structuredClone(original);
     edit(copy);

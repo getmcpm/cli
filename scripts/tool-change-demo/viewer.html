@@ -40,6 +40,7 @@
   #trace { margin-top: 2rem }
   .controls { display: flex; gap: .5rem }
   #progress { color: #086258; margin: 1rem 0 0 }
+  .warning { background: #fff1cf; color: #713500; border-left: 4px solid #b45309; padding: .75rem 1rem; font-weight: 700 }
   pre { border: 1px solid #c8d3d0; border-radius: .6rem; padding: 1rem; white-space: pre-wrap; overflow-wrap: anywhere; background: white; margin: .75rem 0; max-height: 24rem; overflow: auto }
   details { border-bottom: 1px solid #c8d3d0 }
   summary { padding: .9rem 0 }
@@ -90,10 +91,12 @@
       <strong id="progress" class="label"></strong>
       <span id="explain"></span>
     </div>
+    <p class="warning" id="frameWarning" aria-live="polite">Do not run captured commands. They target your own Guard store.</p>
     <pre id="frame" tabindex="0" aria-label="Selected capture data"></pre>
   </section>
   <details><summary>Full wire, pin and Guard event</summary>
-    <p>Each process has a client trace (<code>wire</code>) and the server’s mirrored output (<code>emitted</code>). Directions are relative to the client. Any commands in the error refer to the disposable server only.</p>
+    <p>Each process has a client trace (<code>wire</code>) and the server’s mirrored output (<code>emitted</code>). Directions are relative to the client.</p>
+    <p class="warning" id="rawWarning">Do not run captured commands. They target your own Guard store.</p>
     <pre id="raw" tabindex="0" aria-label="Complete selected run"></pre>
   </details>
   <details><summary>Run again locally · build details</summary>
@@ -114,13 +117,18 @@ node scripts/tool-change-demo/run.mjs</pre>
   const pretty = value => JSON.stringify(value, null, 2);
   get('build').textContent = pretty(build);
   let steps, step;
+  function showCapture(id, data) {
+    const panel = get(id);
+    panel.textContent = pretty(data);
+    panel.scrollTop = 0;
+    get(id + 'Warning').hidden = !panel.textContent.includes('mcpm guard ');
+  }
   function show(index) {
     step = index;
     const [title, explanation, data] = steps[index];
     get('progress').textContent = (index + 1) + ' / ' + steps.length + ' · ' + title;
     get('explain').textContent = explanation;
-    get('frame').textContent = pretty(data);
-    get('frame').scrollTop = 0;
+    showCapture('frame', data);
     get('previous').disabled = index === 0;
     get('next').textContent = index === steps.length - 1 ? 'Replay ↺' : 'Next →';
   }
@@ -149,8 +157,7 @@ node scripts/tool-change-demo/run.mjs</pre>
       ? 'Only the description changed. The client received the full updated list despite the warning.'
       : (restart ? 'The first list after restart differed from the saved pin.' : 'Even an optional input changes the schema.') +
         ' Guard sent the client an error and withheld the changed list.';
-    get('raw').textContent = pretty(capture);
-    get('raw').scrollTop = 0;
+    showCapture('raw', capture);
     steps = [
       ['Baseline', 'Guard process ' + first.pid + ' forwarded the initial tool list to the client.', baseline],
       ['Saved pin', 'The runner read this entry from pins.json and checked its integrity sidecar.' +
