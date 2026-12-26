@@ -71,7 +71,7 @@
     }
   },
   "dependencies": {
-    "@inquirer/prompts": "^8.8.0",
+    "@inquirer/prompts": "^10.0.1",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@modelcontextprotocol/server": "^2.5.0",
     "@sigstore/bundle": "^5.0.0",
