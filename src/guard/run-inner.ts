@@ -58,11 +58,12 @@ export interface RunInnerArgs {
   readonly declaredEnvKeys: readonly string[];
   /**
    * Issue #29 — the `--orig-hash` carried in the wrap marker (a SHA-256 over the
-   * original command + args + declared-env KEY names, computed at `mcpm guard
-   * enable` time). Verified at spawn and fails closed on mismatch. Absent for
+   * original command + args + declared-env KEY names and any Codex home,
+   * computed at enable). Verified at spawn and fails closed on mismatch. Absent for
    * pre-#29 legacy wraps, in which case the check is skipped.
    */
   readonly origHash?: string;
+  readonly codexHome?: string;
   /**
    * F1: the wrap marker's confine tokens. `confineProfileHash` is the content
    * hash of the enrolled ConfineProfile (`--confine-profile-hash`);
@@ -206,13 +207,13 @@ export async function runInner(parsed: RunInnerArgs): Promise<number> {
   // any environment values are selected or a child is spawned. An ABSENT hash is
   // a pre-#29 legacy wrap and retains its existing compatibility behavior.
   if (typeof parsed.origHash === "string" && parsed.origHash.length > 0) {
-    const recomputed = hashOriginalEntry(parsed.command, parsed.args, parsed.declaredEnvKeys);
+    const recomputed = hashOriginalEntry(parsed.command, parsed.args, parsed.declaredEnvKeys, parsed.codexHome);
     if (recomputed !== parsed.origHash) {
       const remediation = "Review ~/.mcpm/guard-events.jsonl. " +
         "VS Code variable expansion can also cause this. Use only reviewed literal commands and arguments without secrets when re-enabling. " +
         WRAP_RECOVERY_GUIDANCE;
       process.stderr.write(
-        `[mcpm-guard] ORIG-HASH-MISMATCH ${safeName}: the wrapped command/args/declared-env ` +
+        `[mcpm-guard] ORIG-HASH-MISMATCH ${safeName}: the wrapped command/args/declared-env or launch context ` +
           `no longer match the integrity hash embedded at \`mcpm guard enable\` time — the ` +
           `client config entry may have been edited or tampered with. Refusing to start. ` +
           `${remediation}\n`,
