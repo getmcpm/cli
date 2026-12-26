@@ -64,7 +64,8 @@ prove your client loaded that configuration.
 Codex requires an explicit user-level [stdio selection](docs/GUARD.md#codex-user-stdio).
 For a signed-out local profile, preview one existing entry with
 `mcpm guard enable --client codex --server <name> --dry-run`.
-Bulk commands skip Codex. Stop if policy cannot be verified.
+Bulk enable, disable and status skip Codex. Cleanup reads names to preserve
+pins. Stop if policy cannot be verified.
 
 The relay supports **stdio only**. Guard leaves URL-only entries unwrapped.
 If an entry has both a `command` and a `url`, Guard can wrap the command

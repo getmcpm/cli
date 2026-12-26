@@ -40,7 +40,7 @@ interface RunResult {
 }
 
 function withHome(fn: (home: string) => void): void {
-  const home = mkdtempSync(path.join(os.tmpdir(), "mcpm-smoke-"));
+  const home = realpathSync(mkdtempSync(path.join(os.tmpdir(), "mcpm-smoke-")));
   try {
     fn(home);
   } finally {

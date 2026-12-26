@@ -166,8 +166,9 @@ signed-out local profile, preview with
 `mcpm guard enable --client codex --server <name> --dry-run`. Keep both
 selectors for enable, status and disable. Stop on denied or unknown policy.
 Do not change credentials, managed controls or profiles to get past a refusal.
-Status describes the user file only. Bulk commands skip Codex, so review
-Codex pins separately before any cleanup.
+Status describes the user file only. Bulk enable, disable and status skip
+Codex. Cleanup reads names for pin retention. Use the same `CODEX_HOME` and
+review the preview for pins belonging to other homes before pruning.
 
 For VS Code, check the command and arguments for substitutions such as
 `${workspaceFolder}` before wrapping. Host expansion can break the launch hash

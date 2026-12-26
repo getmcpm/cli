@@ -714,7 +714,7 @@ export async function runCleanupCommand(opts: CleanupOpts): Promise<number> {
   // lists it in `servers` with `malformed: true`, so DO NOT filter on that flag
   // here (printEnableDryRun does, because it asks a different question).
   const installedServerNames = new Set<string>();
-  const unreadable: { clientId: ClientId; error: string }[] = [];
+  const unreadable: { clientId: ClientId | "codex"; error: string }[] = [];
   for (const c of status.clients) {
     for (const s of c.servers) installedServerNames.add(s.name);
     if (c.error !== undefined) unreadable.push({ clientId: c.clientId, error: c.error });
@@ -750,6 +750,16 @@ export async function runCleanupCommand(opts: CleanupOpts): Promise<number> {
     }
     return 1;
   }
+  const { codexCleanupNames } = await import("./codex.js");
+  const retainCodex = async () => {
+    const names = await codexCleanupNames();
+    if (names === null) return false;
+    for (const name of names) installedServerNames.add(name);
+    return true;
+  };
+  if (Object.keys(pins.servers).length && !await retainCodex()) {
+    unreadable.push({ clientId: "codex", error: "user TOML unreadable or malformed" });
+  }
   const orphanPinned: string[] = [];
   for (const serverName of Object.keys(pins.servers)) {
     if (!installedServerNames.has(serverName)) orphanPinned.push(serverName);
@@ -769,6 +779,10 @@ export async function runCleanupCommand(opts: CleanupOpts): Promise<number> {
   // which does not list an EACCES-hidden client at all.
   const writeUnreadable = (): void => {
     for (const u of unreadable) {
+      if (u.clientId === "codex") {
+        opts.write(`  - Codex (codex): ${u.error}\n`);
+        continue;
+      }
       opts.write(
         `  - ${CLIENT_LABELS[u.clientId]} (${u.clientId}), ${sanitize(getConfigPath(u.clientId))}: ` +
           `${sanitize(u.error)}\n`,
@@ -796,7 +810,7 @@ export async function runCleanupCommand(opts: CleanupOpts): Promise<number> {
     );
     writeUnreadable();
     if (unreadable.some((u) => /\bJSON\b/.test(u.error))) {
-      opts.write("VS Code accepts JSONC comments and trailing commas. Other supported clients require strict JSON for mcpm cleanup.\n");
+      opts.write("VS Code accepts JSONC comments and trailing commas. Other JSON clients require strict JSON for mcpm cleanup.\n");
     }
     opts.write(
       `A server configured there cannot be told apart from an orphan.\n` +
@@ -813,6 +827,11 @@ export async function runCleanupCommand(opts: CleanupOpts): Promise<number> {
     return 0;
   }
 
+  // Keep names from either snapshot if the user edits Codex during the report.
+  if (!await retainCodex()) {
+    opts.write("mcpm guard cleanup: Codex user TOML unreadable or malformed. Refusing to prune.\n");
+    return 1;
+  }
   let prunedCount = 0;
   try {
     await updatePins((fresh) => {

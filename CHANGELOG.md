@@ -13,6 +13,7 @@ published section (it happened to #170).
 - Preview, wrap, inspect and restore a single [Codex user stdio entry](docs/GUARD.md#codex-user-stdio)
   with explicit `--client codex --server <name>`. Check both launches against
   supported local policy at configuration time and again before starting the server.
+  Guard cleanup retains pins for names in the selected Codex user file.
 
 ## [0.54.13] - 2026-12-22
 

@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, test, vi, beforeEach, afterEach } from "vitest";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { _resetCachedStorePath } from "../../store/index.js";
@@ -18,13 +18,15 @@ let tmpHome: string;
 let originalHome: string | undefined;
 
 beforeEach(() => {
-  tmpHome = mkdtempSync(path.join(tmpdir(), "mcpm-guard-cleanup-test-"));
+  tmpHome = realpathSync(mkdtempSync(path.join(tmpdir(), "mcpm-guard-cleanup-test-")));
   originalHome = process.env.HOME;
   process.env.HOME = tmpHome;
+  vi.stubEnv("CODEX_HOME", undefined);
   _resetCachedStorePath();
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   if (originalHome === undefined) delete process.env.HOME;
   else process.env.HOME = originalHome;
   _resetCachedStorePath();
@@ -213,6 +215,59 @@ describe("runCleanupCommand when a client config cannot be read (#118)", () => {
     const code = await runCleanupCommand({ apply, write: (s) => out.push(s) });
     return { text: out.join(""), code };
   }
+
+  test.each([false, true])("retains raw Codex names and prunes only a true orphan (custom home %s)", async custom => {
+    const dir = path.join(tmpHome, custom ? "selected" : ".codex");
+    if (custom) vi.stubEnv("CODEX_HOME", dir);
+    mkdirSync(dir);
+    const file = path.join(dir, "config.toml");
+    const text = "[mcp_servers.live]\ncommand='SECRET'\nargs=['guard','run','--inner']\n" +
+      "[mcp_servers.'disabled.name']\nenabled=false\nurl='https://SECRET.invalid'\n";
+    writeFileSync(file, text);
+    await seedPins("live", "disabled.name", "gone");
+    const before = snapshot();
+    const preview = await cleanup(false);
+    expect(preview.code).toBe(0);
+    expect(preview.text).toContain("  - gone");
+    expect(preview.text).not.toMatch(/live|disabled.name|SECRET/);
+    expect(snapshot()).toEqual(before);
+    expect((await cleanup(true)).code).toBe(0);
+    expect(Object.keys((await readPins()).servers).sort()).toEqual(["disabled.name", "live"]);
+    expect((await cleanup(false)).text).toContain("nothing to prune");
+    expect(readFileSync(file, "utf8")).toBe(text);
+  });
+
+  test.each(["invalid", "shape", "oversized", "link", "utf8"])("refuses both cleanup paths for %s Codex input", async kind => {
+    const dir = path.join(tmpHome, "SECRET");
+    vi.stubEnv("CODEX_HOME", dir);
+    mkdirSync(dir);
+    const file = path.join(dir, "config.toml");
+    if (kind === "link") symlinkSync(path.join(tmpHome, "missing"), file);
+    else writeFileSync(file, kind === "oversized" ? Buffer.alloc(1024 * 1024 + 1) :
+      kind === "utf8" ? Buffer.from([255]) : kind === "shape" ? "mcp_servers = []" : "[SECRET");
+    await seedPins("live", "gone");
+    const before = snapshot();
+    for (const apply of [false, true]) {
+      const result = await cleanup(apply);
+      expect(result.code).toBe(1);
+      expect(result.text).toContain("Codex");
+      expect(result.text).not.toMatch(/SECRET|live|gone|Pruned/);
+      expect(snapshot()).toEqual(before);
+    }
+  });
+
+  test.each(["[mcp_servers.live]\ncommand='fixture'", "[broken"])("rechecks Codex before pruning (%#)", async text => {
+    const { runCleanupCommand } = await import("../cli.js");
+    await seedPins("live");
+    const before = snapshot();
+    const code = await runCleanupCommand({ apply: true, write: line => {
+      if (!line.includes("Found orphaned")) return;
+      mkdirSync(path.join(tmpHome, ".codex"));
+      writeFileSync(path.join(tmpHome, ".codex/config.toml"), text);
+    } });
+    expect(code).toBe(text === "[broken" ? 1 : 0);
+    expect(snapshot()).toEqual(before);
+  });
 
   test("dry run refuses, names the client, and lists no orphans (exit 1)", async () => {
     writeClaudeCode({ "server-a": { command: "node", args: ["a.js"] } });

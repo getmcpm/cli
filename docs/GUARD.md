@@ -151,9 +151,8 @@ mcpm guard disable --client codex --server demo
 
 Restart Codex after a change. Status reports only the selected configuration.
 The separate [scope inventory](PROJECT-SCOPE.md#codex-profile---client-codex)
-stays read-only. Bulk commands, including bare status, ignore Codex.
-**Review cleanup previews carefully.** Pins use server names across clients.
-`guard cleanup` can list Codex-only tool pins as orphaned.
+stays read-only. Bulk enable, disable and status ignore Codex.
+For [pin cleanup](#mcpm-guard-cleanup---yes), use the same Codex home.
 
 ### File and policy limits
 
@@ -468,7 +467,20 @@ per server name. Pass `--yes` to prune those entries from `pins.servers`.
 Cleanup preserves `pins.handshakes` even for the same names. It does not
 detect or remove orphan wrappers.
 
-A server whose config entry is malformed still counts as installed, so its pin is kept. A detected client's config that **cannot be read** (unparseable — VS Code permits JSONC comments/trailing commas, while the other clients use strict JSON — or a permission error, including on the directory that holds it) holds servers cleanup cannot see. So if any pin is held by no readable config, cleanup refuses — in the dry run and with `--yes` alike — names each unreadable client, its config path and the error, prunes nothing, and exits `1`: that pin cannot be told apart from one belonging to a live server there, and pruning it would erase the server's rug-pull baseline. Fix the config and re-run. If every pin is held by a readable config, the unreadable one cannot change the result: cleanup reports nothing to prune, notes the unreadable config, and exits `0`. A client with no config file at all is not an error. A refusal because `pins.json` fails its integrity check also exits `1`.
+For pin retention only, cleanup also reads raw server names from the selected
+Codex user TOML, including disabled and URL entries. It never starts Codex,
+resolves a launcher or edits the config. Use the same `CODEX_HOME` as the
+server. Other homes and projects are outside this check. Review the preview
+before pruning. A server name shared across clients keeps the tool pins.
+
+A malformed entry with a known name still retains its pins. An unreadable
+config can hide other names. If any pin lacks a match in readable configs,
+both preview and `--yes` refuse to prune and exit `1`. This includes invalid
+TOML, an invalid server table, unsafe links and oversized Codex files.
+Cleanup identifies the client and withholds Codex paths and parser details.
+Fix the input and retry. If readable configs account for every pin, cleanup
+reports nothing to prune and exits `0`. A missing config is fine.
+Failure of the `pins.json` integrity check exits `1`.
 
 ### `mcpm guard inspect [file] [--json]`
 

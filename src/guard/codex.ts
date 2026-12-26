@@ -41,6 +41,23 @@ function requireSafe(ok: unknown): asserts ok {
   if (!ok) throw new Error("Unsupported Codex configuration");
 }
 
+const codexHome = () => process.env.CODEX_HOME ?? join(homedir(), ".codex");
+
+// Pin retention only. Never resolve a launcher, inspect policy or run Codex.
+export async function codexCleanupNames(): Promise<string[] | null> {
+  try {
+    const home = codexHome();
+    requireSafe(isAbsolute(home) && normalize(home) === home);
+    const { state, bytes } = await readBoundedBytes(join(home, "config.toml"));
+    if (state === "missing") return [];
+    requireSafe(bytes && isUtf8(bytes));
+    const servers = parseToml(bytes.toString("utf8")).mcp_servers;
+    if (servers === undefined) return [];
+    requireSafe(Object.getPrototypeOf(servers) === null);
+    return Object.keys(servers);
+  } catch { return null; }
+}
+
 function hasMarker(args: string[] = []): boolean {
   return args.some((v, i) => v === "guard" && args[i + 1] === "run") ||
     args.includes("--inner") || args.includes("--orig-hash") || args.includes("--codex-home");
@@ -165,7 +182,7 @@ export async function runCodexGuard(action: Action, opts: {
   server?: string; dryRun?: boolean; allowUnguarded?: boolean; confine?: boolean | string;
 }): Promise<void> {
   const name = opts.server;
-  const home = process.env.CODEX_HOME ?? join(homedir(), ".codex");
+  const home = codexHome();
   const write = (s: string) => process.stdout.write("Codex user config: " + s + "\n");
   if (!name || opts.allowUnguarded || opts.confine !== undefined) {
     write("select one --server without --confine or --allow-unguarded.");
