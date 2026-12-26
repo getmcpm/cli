@@ -29,7 +29,7 @@
  * Both run at fast-check's default 100 cases; a failure prints the seed and the
  * shrunk counterexample, which is the whole point over a fixed fixture list.
  */
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
 import { normalizeForMatch } from "../patterns.js";
@@ -105,8 +105,8 @@ function disguise(c: { ch: string; form: string; pick: number }): string {
 }
 
 describe("normalizeForMatch — evasion-invariance", () => {
-  test("breaker interleaving + look-alike substitution normalize to the plain ASCII string", () => {
-    fc.assert(
+  test("breaker interleaving + look-alike substitution normalize to the plain ASCII string", async () => {
+    await fc.assert(
       fc.property(
         fc.array(disguisedChar, { minLength: 1, maxLength: 64 }),
         fc.array(fc.constantFrom(...BREAKERS), { maxLength: 2 }),
@@ -119,8 +119,8 @@ describe("normalizeForMatch — evasion-invariance", () => {
     );
   });
 
-  test("plain printable ASCII is a fixed point", () => {
-    fc.assert(
+  test("plain printable ASCII is a fixed point", async () => {
+    await fc.assert(
       fc.property(fc.string({ unit: fc.constantFrom(...PRINTABLE_ASCII) }), (s) => {
         expect(normalizeForMatch(s)).toBe(s);
       }),
@@ -179,8 +179,8 @@ const frame: fc.Arbitrary<JSONRPCMessage> = fc.oneof(
 ) as fc.Arbitrary<JSONRPCMessage>;
 
 describe("inspectFrame — total over arbitrary frames", () => {
-  test("returns a verdict, never throws", () => {
-    fc.assert(
+  test("returns a verdict, never throws", async () => {
+    await fc.assert(
       fc.property(frame, (msg) => {
         const r = inspectFrame(msg);
         expect(["pass", "warn", "block"]).toContain(r.action);
