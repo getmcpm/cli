@@ -2,7 +2,7 @@
 name: mcpm
 description: Discover, assess, verify and manage MCP servers with the @getmcpm/cli package. Use when working with mcpm evidence, project locks or AI client MCP configuration.
 metadata:
-  version: "1.3.10"
+  version: "1.3.11"
   evidence-contract: "mcpm_search, mcpm_info, advertised mcpm_doctor, verify --json and advertised mcpm_audit_report/audit --report-json schemaVersion 1"
 ---
 
@@ -160,6 +160,15 @@ HTTP/SSE servers do not get the stdio guard's runtime protection. A skill helps
 agents follow a workflow; the CLI and guard enforce policy.
 
 ## Native policy before wrapping
+
+For one explicitly authorized Codex user stdio entry, check help first. In a
+signed-out local profile, preview with
+`mcpm guard enable --client codex --server <name> --dry-run`. Keep both
+selectors for enable, status and disable. Stop on denied or unknown policy.
+Do not change credentials, managed controls or profiles to get past a refusal.
+Status describes the user file only. Bulk enable, disable and status skip
+Codex. Cleanup reads names for pin retention. Use the same `CODEX_HOME` and
+review the preview for pins belonging to other homes before pruning.
 
 For VS Code, check the command and arguments for substitutions such as
 `${workspaceFolder}` before wrapping. Host expansion can break the launch hash

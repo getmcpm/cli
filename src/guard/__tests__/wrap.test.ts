@@ -54,6 +54,8 @@ describe("wrapEntry", () => {
 
   test("wraps a server with no args", () => {
     const wrapped = wrapEntry("bare", { command: "my-server" }, ctx);
+    // The ordinary wrapper hash predates the Codex home binding.
+    expect(hashOriginalEntry("my-server", [], [])).toBe("3540ecad379ed523f4d24e3bd19e11101739e4e2f128e5b8c2860b3fcc1ba509");
     expect(wrapped.args).toEqual([
       ctx.scriptPath!,
       "guard", "run", "--inner",
@@ -62,6 +64,19 @@ describe("wrapEntry", () => {
       "--",
       "my-server",
     ]);
+  });
+
+  test("refuses to unwrap when the bound Codex home changes or disappears", () => {
+    const original = { command: "my-server" };
+    const wrapped = wrapEntry("bare", original, { ...ctx, codexHome: packageRoot });
+    expect(unwrapEntry(wrapped)).toEqual(original);
+    const args = [...wrapped.args!];
+    const index = args.indexOf("--codex-home");
+    expect(index).toBeGreaterThan(0);
+    args[index + 1] = join(packageRoot, "other");
+    expect(unwrapEntry({ ...wrapped, args })).toBeNull();
+    args.splice(index, 2);
+    expect(unwrapEntry({ ...wrapped, args })).toBeNull();
   });
 
   test("omits declared-env markers when the original entry has no env (issue #20)", () => {
