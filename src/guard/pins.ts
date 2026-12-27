@@ -607,7 +607,8 @@ async function readPinsUnlocked(): Promise<PinsFile> {
  * writer's commit whenever one landed in between: 50% of first-session pins at
  * 2 guards launching at once, ~88% at 16.
  *
- * `fn` must be pure and fast (it runs holding the lock). Returning the SAME
+ * `fn` runs under the lock. Keep it fast, with only bounded local reads
+ * when revalidating cleanup candidates. Returning the SAME
  * reference skips the write. Resolves to what is now on disk. Propagates a
  * PinsIntegrityError (tamper), a corrupt-file error, or an fs error — ELOCKED
  * once PINS_LOCK's retries (~1.75 s of backoff) are exhausted.
@@ -616,7 +617,7 @@ async function readPinsUnlocked(): Promise<PinsFile> {
  * through. The lock needs the file to exist, so a missing pins.json is first
  * seeded with an empty, valid placeholder (never 0 bytes — see touchIfAbsent).
  */
-export async function updatePins(fn: (current: PinsFile) => PinsFile): Promise<PinsFile> {
+export async function updatePins(fn: (current: PinsFile) => PinsFile | Promise<PinsFile>): Promise<PinsFile> {
   const filePath = await pinsPath();
   const sidecarPath = await integrityPath();
   await touchIfAbsent(filePath, `${JSON.stringify(emptyPinsFile(), null, 2)}\n`);
@@ -625,7 +626,7 @@ export async function updatePins(fn: (current: PinsFile) => PinsFile): Promise<P
   try {
     // Under the lock no writer is mid-rename, so a mismatch here is genuine.
     const current = await readPinsUnlocked();
-    const next = fn(current);
+    const next = await fn(current);
     if (next === current) return current;
     const serialized = `${JSON.stringify(next, null, 2)}\n`;
     await writeFileAtomic(filePath, serialized, "pins");

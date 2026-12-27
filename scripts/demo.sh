@@ -1,66 +1,34 @@
 #!/usr/bin/env bash
-# Demo script for mcpm CLI
-#
-# Build first:  npm run build
-# Record:       asciinema rec assets/demo.cast --command="./scripts/demo.sh" --overwrite
-# Convert GIF:  agg assets/demo.cast assets/demo.gif --theme monokai
+# Put Node and the published @getmcpm/cli bin on PATH before recording.
+# asciinema rec --window-size 44x10 --capture-env TERM --return \
+#   -c './scripts/demo.sh' --overwrite assets/demo.cast
+# agg --theme github-dark --font-size 24 --line-height 1.32 --no-loop \
+#   --select 'event:0..' --last-frame-duration 5 assets/demo.cast assets/demo.gif
 
-set -e
-export NODE_NO_WARNINGS=1
+set -euo pipefail
 
-MCPM="$(cd "$(dirname "$0")/.." && pwd)/dist/index.js"
+demo_dir=$(mktemp -d)
+trap 'rm -rf -- "$demo_dir"' EXIT
+mkdir "$demo_dir"/{home,tmp,codex}
+cd "$demo_dir"
 
-slow_type() {
-  local cmd="$1"
-  shift
-  printf "\n\033[1;32m❯\033[0m "
-  for ((i=0; i<${#cmd}; i++)); do
-    printf "%s" "${cmd:$i:1}"
-    sleep 0.04
-  done
-  echo ""
-  sleep 0.3
-  "$@"
-  sleep 2
+run_mcpm() {
+  env -i PATH="$PATH" HOME="$demo_dir/home" TMPDIR="$demo_dir/tmp" \
+    CODEX_HOME="$demo_dir/codex" MCPM_DISABLE_OS_KEYCHAIN=1 mcpm "$@"
 }
 
-clear
-echo ""
-echo -e "  \033[1;36mmcpm\033[0m — MCP security guard and package manager"
-echo -e "  \033[2mopen source · local trust assessment · stdio guard\033[0m"
-echo ""
-sleep 2
+version=$(run_mcpm --version)
+printf '\033[1;96m$\033[0m mcpm --version\n%s\n\n\033[1;96m$\033[0m mcpm guard demo\n' "$version"
+output=$(run_mcpm guard demo)
 
-# Search and inspect
-slow_type "mcpm search filesystem" node "$MCPM" search filesystem
-slow_type "mcpm info io.github.domdomegg/filesystem-mcp" node "$MCPM" info io.github.domdomegg/filesystem-mcp
-
-# Current state
-slow_type "mcpm doctor" node "$MCPM" doctor || true
-slow_type "mcpm list" node "$MCPM" list
-
-# Stack files — v0.3 feature
-echo ""
-echo -e "  \033[1;33m── Stack files\033[0m  \033[2mdocker-compose for MCP servers\033[0m"
-echo ""
-sleep 2
-
-# Export writes mcpm.yaml to a temp dir; lock + diff default to mcpm.yaml in cwd
-DEMO_DIR="$(mktemp -d)"
-trap 'rm -rf "$DEMO_DIR"' EXIT
-cd "$DEMO_DIR"
-
-slow_type "mcpm export --output mcpm.yaml" node "$MCPM" export --output mcpm.yaml
-slow_type "mcpm lock" node "$MCPM" lock || true
-slow_type "mcpm diff" node "$MCPM" diff
-
-echo ""
-echo -e "  \033[1;36mmcpm serve\033[0m — run mcpm as an MCP server"
-echo -e "  \033[2mAI agents can search, install, and audit servers\033[0m"
-echo ""
-sleep 2
-
-echo -e "  \033[1mInstall:\033[0m npm install -g @getmcpm/cli"
-echo -e "  \033[1mGitHub:\033[0m github.com/getmcpm/cli"
-echo ""
-sleep 2
+# Show the fixture response and decision without the injected payload.
+response=$(sed -n '/^Step 3: send tools\/call  → /p' <<< "$output")
+block=$(sed -n '/^✗ BLOCKED by mcpm-guard$/p' <<< "$output")
+if [[ -z "$response" || -z "$block" ]]; then
+  printf 'Expected the fixture response and block in mcpm guard demo output.\n' >&2
+  exit 1
+fi
+sleep 1.3
+printf '\n%s\n  → %s\n' "${response%%  → *}" "${response#*  → }"
+sleep 1.6
+printf '\n\033[1;31m%s\033[0m\n' "$block"

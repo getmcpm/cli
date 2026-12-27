@@ -15,6 +15,7 @@
  */
 
 import { spawn } from "node:child_process";
+import { constants } from "node:os";
 import type { ChildProcess } from "node:child_process";
 import type { Readable, Writable } from "node:stream";
 import { ReadBuffer, serializeMessage } from "@modelcontextprotocol/sdk/shared/stdio.js";
@@ -221,7 +222,7 @@ export interface RelayOptions {
 }
 
 export interface RelayHandle {
-  readonly child: ChildProcess;
+  readonly child: ChildProcess | undefined;
   readonly exit: Promise<number>;
   /** Whether the output deadline expired before exit settled. */
   readonly outputTimedOut: boolean;
@@ -236,12 +237,41 @@ export interface GuardEvent {
 
 export function startRelay(opts: RelayOptions): RelayHandle {
   const env = opts.env ?? buildSafeEnv();
-  const child = opts.spawnChild
-    ? opts.spawnChild(opts.command, opts.args, env)
-    : spawn(opts.command, [...opts.args], {
-        env,
-        stdio: ["pipe", "pipe", "inherit"], // stderr passthrough — preserves IDE diagnostics
-      });
+  function reportSpawnFailure(error: unknown): void {
+    // Both the command and Node's error message can contain launch secrets.
+    const errno = (error as NodeJS.ErrnoException | null)?.code;
+    const code = typeof errno === "string" && Object.hasOwn(constants.errno, errno) ? errno : "UNKNOWN";
+    opts.onEvent?.({
+      ts: new Date().toISOString(),
+      direction: "child->parent",
+      action: "block",
+      findings: [
+        {
+          signature_id: "spawn-failure",
+          category: "RELAY",
+          severity: "critical",
+          target: "tool_response",
+          matched_text_excerpt: code,
+          remediation:
+            "The wrapped MCP server binary failed to start. Verify the command exists and is executable.",
+        },
+      ],
+    });
+    process.stderr.write(`[mcpm-guard] SPAWN-FAILED ${code}\n`);
+  }
+
+  let child: ChildProcess;
+  try {
+    child = opts.spawnChild
+      ? opts.spawnChild(opts.command, opts.args, env)
+      : spawn(opts.command, [...opts.args], {
+          env,
+          stdio: ["pipe", "pipe", "inherit"], // stderr passthrough — preserves IDE diagnostics
+        });
+  } catch (error) {
+    reportSpawnFailure(error);
+    return { child: undefined, exit: Promise.resolve(1), outputTimedOut: false };
+  }
 
   // Signal forwarding handlers are removed both on a clean exit and on a
   // spawn-failure ('error'); hoist them so both settle paths can detach.
@@ -269,30 +299,7 @@ export function startRelay(opts: RelayOptions): RelayHandle {
     settled = true;
     process.off("SIGTERM", forwardSignal);
     process.off("SIGINT", forwardSignal);
-    // Forensics: record WHY the channel closed (ENOENT/EACCES + message), so an
-    // operator triaging guard-events.jsonl can tell a missing-binary spawn
-    // failure apart from a content-level block. The finding carries the cause in
-    // a valid InspectFinding shape (no type change to GuardEvent).
-    const code = err.code ?? "SPAWN-FAILED";
-    opts.onEvent?.({
-      ts: new Date().toISOString(),
-      direction: "child->parent",
-      action: "block",
-      findings: [
-        {
-          signature_id: "spawn-failure",
-          category: "RELAY",
-          severity: "critical",
-          target: "tool_response",
-          matched_text_excerpt: `${code}: ${err.message}`,
-          remediation:
-            "The wrapped MCP server binary failed to start. Verify the command exists and is executable.",
-        },
-      ],
-    });
-    // Attributable stderr line so the closed channel reads as guard-intercepted
-    // rather than an opaque crash (mirrors the PINS-READ-ERROR pattern).
-    process.stderr.write(`[mcpm-guard] SPAWN-FAILED ${opts.command}: ${code}\n`);
+    reportSpawnFailure(err);
     // Defensive: detach/destroy the child streams so no late data listener (e.g.
     // a wrapper that prints then dies, or a late-resolving symlink) can forward
     // uninspected bytes to parentOut after settlement. Matches the buffer-cap

@@ -21,6 +21,7 @@ import { chmodSync, mkdtempSync, rmSync, existsSync, mkdirSync, readFileSync, re
 import path from "node:path";
 import os from "node:os";
 import { parse as parseYaml } from "yaml";
+import { parse as parseToml } from "smol-toml";
 import { CLIENT_IDS } from "../../config/paths.js";
 
 const BIN = path.resolve(process.cwd(), "dist/index.js");
@@ -40,7 +41,7 @@ interface RunResult {
 }
 
 function withHome(fn: (home: string) => void): void {
-  const home = mkdtempSync(path.join(os.tmpdir(), "mcpm-smoke-"));
+  const home = realpathSync(mkdtempSync(path.join(os.tmpdir(), "mcpm-smoke-")));
   try {
     fn(home);
   } finally {
@@ -1131,6 +1132,103 @@ describe("CLI smoke — export preflight", () => {
   });
 });
 
+describe("CLI smoke — Codex Guard dispatch", () => {
+  function demoEntry(text: string) {
+    return (parseToml(text).mcp_servers as { demo: { command: string; args: string[] } }).demo;
+  }
+
+  function enable(home: string, command: string, args: string[]) {
+    const codex = path.join(home, "codex");
+    const file = path.join(codex, "config.toml");
+    const machine = path.join(home, "machine");
+    const preload = path.join(home, "policy.cjs");
+    mkdirSync(codex);
+    mkdirSync(machine);
+    // Redirect machine policy probes in the built CLI, including parent components.
+    writeFileSync(preload, `
+      const fs = require("node:fs/promises"), path = require("node:path");
+      const machine = path.join(__dirname, "machine");
+      function fixture(p) {
+        if (typeof p !== "string") return p;
+        if (["/private/etc", "/private/etc/codex", "/etc", "/etc/codex", "/Library", "/Users"].includes(p)) return machine;
+        if (p.startsWith("/private/etc/codex/") || p.startsWith("/etc/codex/")) return path.join(machine, path.basename(p));
+        if (p.startsWith("/Library/") || p.startsWith("/Users/")) return path.join(machine, "unused", p);
+        return p;
+      }
+      for (const key of ["lstat", "open", "access"]) {
+        const original = fs[key];
+        fs[key] = (p, ...rest) => original(fixture(p), ...rest);
+      }
+      require("node:module").syncBuiltinESMExports();
+    `);
+    const env = { HOME: home, PATH: process.env.PATH, TMPDIR: home, MCPM_DISABLE_OS_KEYCHAIN: "1", NODE_OPTIONS: `--require="${preload}"` };
+    writeFileSync(file, `[mcp_servers.demo]\ncommand=${JSON.stringify(command)}\nargs=${JSON.stringify(args)}\nenv={DEMO='SECRET-env'}\n`);
+    const result = run(["guard", "enable", "--client", "codex", "--server", "demo"], home, { ...env, CODEX_HOME: codex });
+    expect(result.code, result.out).toBe(0);
+    const saved = readFileSync(file, "utf8");
+    const entry = demoEntry(saved);
+    const launch = (argv: string[]) => spawnSync(entry.command, argv, {
+      cwd: home, env: { ...env, DEMO: "SECRET-env" }, input: "", encoding: "utf8", timeout: 8000,
+    });
+    return { saved, entry, launch, file, codex, policy: path.join(machine, "requirements.toml") };
+  }
+
+  it("rechecks numeric limits before starting a saved Codex wrapper", () => {
+    withHome(home => {
+      const marker = path.join(home, "started");
+      const { saved, entry, launch, file } = enable(home, process.execPath,
+        ["-e", "require('node:fs').writeFileSync('started', 'ok')"]);
+      for (const limit of ["tool_input_schema_max_bytes = 9223372036854775808", "tool_timeout_sec = 1.8446744073709552e19"]) {
+        writeFileSync(file, saved + limit + "\n");
+        expect(launch(entry.args).status).toBe(1);
+        expect(existsSync(marker)).toBe(false);
+      }
+      writeFileSync(file, saved + "tool_input_schema_max_bytes = 9223372036854775807\n");
+      expect(launch(entry.args).status).toBe(0);
+      expect(readFileSync(marker, "utf8")).toBe("ok");
+    });
+  });
+
+  it("refuses a stripped Codex home with the original hash and a wrapper-only policy", () => {
+    withHome(home => {
+      const start = path.join(home, "started");
+      const peer = path.join(home, "peer.cjs");
+      writeFileSync(peer, "require('node:fs').writeFileSync('started', 'ok')");
+      const { saved, entry, launch, file, codex, policy } = enable(home, process.execPath, [peer, "serve"]);
+      expect(launch(entry.args).status).toBe(0);
+      expect(readFileSync(start, "utf8")).toBe("ok");
+      rmSync(start);
+      const withoutHome = saved.replace(`"--codex-home", ${JSON.stringify(codex)}, `, "");
+      expect(withoutHome).not.toBe(saved);
+      for (const text of [saved, withoutHome]) {
+        writeFileSync(file, text);
+        const { args } = demoEntry(text);
+        expect(args[args.indexOf("--orig-hash") + 1]).toBe(entry.args[entry.args.indexOf("--orig-hash") + 1]);
+        const rules = args.map(v => `{match="exact",value=${JSON.stringify(v)}}`);
+        writeFileSync(policy, `[mcp_servers.demo.identity]\ncommand={executable=${JSON.stringify(entry.command)},args=[${rules.join(",")}]}\n`);
+        const result = launch(args);
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain(text === saved ? "managed policy unverified" : "ORIG-HASH-MISMATCH");
+        expect(existsSync(start)).toBe(false);
+      }
+    });
+  }, 15_000);
+
+  it("redacts the missing executable and launch values from output and events", () => {
+    withHome(home => {
+      const { entry, launch } = enable(home, path.join(home, "SECRET-command"), ["SECRET-arg"]);
+      const result = launch(entry.args);
+      const events = readFileSync(path.join(home, ".mcpm/guard-events.jsonl"), "utf8");
+      expect(result.status).toBe(1);
+      expect(result.stdout).toBe("");
+      expect(result.stderr).toContain("ENOENT");
+      expect(JSON.parse(events)).toMatchObject({ server_name: "demo", action: "block",
+        findings: [{ signature_id: "spawn-failure", matched_text_excerpt: "ENOENT" }] });
+      expect(result.stderr + events).not.toContain("SECRET");
+    });
+  });
+});
+
 describe("CLI smoke — Codex scope inventory", () => {
   function fixture(fn: (root: string, home: string, project: string, user: string) => void) {
     withHome((temporary) => {
@@ -1149,6 +1247,25 @@ describe("CLI smoke — Codex scope inventory", () => {
     if (json) args.push("--json");
     return run(args, path.dirname(root), { CODEX_HOME: codexHome, USERPROFILE: path.dirname(root) });
   }
+
+  it("keeps Codex out of bulk Guard and requires a single user stdio entry", () => {
+    fixture((root, home, project, user) => {
+      const local = "[mcp_servers.demo]\ncommand='fixture-secret-command'";
+      const remote = "[mcp_servers.demo]\nurl='https://fixture-secret.invalid'";
+      writeFileSync(project, local);
+      writeFileSync(user, remote);
+      for (const args of [["enable"], ["disable"], ["status"], ["enable", "--client", "codex"],
+        ["enable", "--client", "codex", "--server", "demo"]]) {
+        const result = run(["guard", ...args], path.dirname(root), { CODEX_HOME: home });
+        if (args.includes("codex")) expect(result.code).toBe(1);
+        else expect(result.out).not.toMatch(/codex/i);
+        expect(result.out).not.toContain("fixture-secret");
+      }
+      expect(readFileSync(project, "utf8")).toBe(local);
+      expect(readFileSync(user, "utf8")).toBe(remote);
+      expect(existsSync(user + ".guard-enable.bak")).toBe(false);
+    });
+  });
 
   it("reports both origins and declared restrictions without exposing launch values", () => {
     fixture((root, home, project, user) => {

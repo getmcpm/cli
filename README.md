@@ -1,8 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./assets/banner-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="./assets/banner-light.svg">
-    <img alt="mcpm — MCP security guard and package manager" src="./assets/banner-light.svg" width="680">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/getmcpm/cli/d01c9dbbc664928bb09fd18ab1fb448036e01a9e/assets/banner-dark.svg">
+    <img alt="" src="https://raw.githubusercontent.com/getmcpm/cli/d01c9dbbc664928bb09fd18ab1fb448036e01a9e/assets/banner-light.svg" width="480">
   </picture>
 </p>
 
@@ -13,9 +12,19 @@ wrapped stdio traffic for known attack patterns on your machine.** mcpm combines
 client configuration, trust evidence, tool-definition drift detection and an
 opt-in macOS confinement profile in one CLI.
 
+**[Try the Guard replay in your browser](https://getmcpm.github.io/guard-playground/replay/)**
+with no install. Step through captured runs to see Guard warn on a tool
+description edit and block an added optional input, including after a restart.
+
 [![npm version](https://img.shields.io/npm/v/@getmcpm/cli)](https://www.npmjs.com/package/@getmcpm/cli)
 [![license](https://img.shields.io/github/license/getmcpm/cli)](./LICENSE)
 [![tests](https://img.shields.io/github/actions/workflow/status/getmcpm/cli/ci.yml?label=tests)](https://github.com/getmcpm/cli/actions)
+
+![Terminal recording of the mcpm v0.55.0 prompt-injection demo](https://raw.githubusercontent.com/getmcpm/cli/d01c9dbbc664928bb09fd18ab1fb448036e01a9e/assets/demo.gif)
+
+The recording shows selected output from `mcpm guard demo` in
+`@getmcpm/cli@0.55.0`. The synthetic `echo-bot` returns a poisoned tool
+response and the demo prints `✗ BLOCKED by mcpm-guard`.
 
 The default assessment and guard path is deterministic and local: no account,
 model subscription, mcpm backend or telemetry. Registry resolution and package
@@ -23,21 +32,29 @@ record checks contact the public MCP registry and npm; server launchers may
 fetch packages independently. An external scanner runs only if you explicitly
 name an already-installed executable.
 
-<p align="center">
-  <img src="./assets/demo.gif" alt="Historical mcpm v0.3.2 CLI demonstration" width="680">
-  <br>Historical v0.3.2 recording. See the current client list and commands below.
-</p>
+Use the [hosted Guard inspector](https://getmcpm.github.io/guard-playground/)
+to check individual MCP messages with stateless signatures.
 
 Visit the [project homepage](https://mcpm.m1ngshum.com/), or
 [preview and deploy it locally](website/README.md).
 
 ## Quick start
 
-Requires **Node `^24.15.0 || >=26.0.0`**: Node 24.15.0+ or 26+. Other versions,
-including 22, 23 and 25, are outside the supported range.
+Install **`@getmcpm/cli`** for the `mcpm` command. The Homebrew `mcpm` formula
+belongs to a different project. See [other install methods](docs/DISTRIBUTION.md).
+
+Requires **Node.js `^24.15.0 || >=26.0.0`** (Node 24.15.0 through 24.x, or
+Node 26.0.0 and later).
 
 ```bash
 npm install -g @getmcpm/cli
+mcpm guard demo
+```
+
+The installed demo runs a built-in prompt-injection fixture in process.
+To evaluate a server from the public registry, start with:
+
+```bash
 mcpm search filesystem
 mcpm info io.github.domdomegg/filesystem-mcp
 mcpm why io.github.domdomegg/filesystem-mcp
@@ -61,7 +78,16 @@ Use `--client <name>` or `--server <name>` to narrow enrollment. Status reports
 recognized wrappers in client configuration. It does not show pin state or
 prove your client loaded that configuration.
 
-The relay supports **stdio only**. Guard leaves URL-only entries unwrapped.
+Codex requires an explicit user-level [stdio selection](docs/GUARD.md#codex-user-stdio).
+On macOS or Linux with a signed-out, file-based setup, preview one existing entry with
+`mcpm guard enable --client codex --server <name> --dry-run`.
+Keep both selectors for status and disable. For Codex, Guard rejects mixed
+transports, `--allow-unguarded` and `--confine`.
+Bulk enable, disable and status skip Codex. Cleanup reads names to preserve
+pins. Stop if policy cannot be verified.
+
+The relay supports **stdio only**. For the six auto-detected clients,
+Guard leaves URL-only entries unwrapped.
 If an entry has both a `command` and a `url`, Guard can wrap the command
 while keeping the URL. Direct HTTP traffic stays outside the relay even
 when status shows a wrapper. `--allow-unguarded` acknowledges this limitation.
@@ -74,10 +100,6 @@ notifications receive no response.
 Optional `guard enable --confine` adds bounded macOS process restrictions;
 network-enabled launchers can still send accessible data, including configured
 credentials. See [guard coverage and confinement](docs/GUARD.md).
-
-The binary is `mcpm`; the package is **`@getmcpm/cli`**. The Homebrew formula
-`mcpm` belongs to a different project. Use this scoped npm package or the
-[pnpm, npx and mise alternatives](docs/DISTRIBUTION.md).
 
 ## What it does
 
@@ -109,6 +131,11 @@ comparison warns on description-only changes and blocks schema/annotation change
 unannounced same-session changes and older coarse pins can also block.
 Pattern findings can independently block. Review the actual upgrade before
 accepting drift; do not automatically re-pin merely to clear a refusal.
+
+From a development checkout, [replay a tool change locally](docs/GUARD.md#replay-tool-changes-locally).
+The offline viewer shows Guard forwarding a wording change with a warning
+and blocking a new optional input, including after a restart.
+`mcpm guard demo` runs a separate prompt-injection example.
 
 The guard inspects supported JSON-RPC carriers, not every action a server takes.
 Unknown embedded request shapes produce coverage warnings; binary media, external

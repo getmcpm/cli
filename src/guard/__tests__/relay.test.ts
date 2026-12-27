@@ -525,27 +525,31 @@ describe("startRelay — child-spawn failure fails closed (H9 B.2)", () => {
     expect(events.some((e) => e.action === "block")).toBe(true);
   });
 
-  test("the block event carries the spawn-failure cause (code + message), not an empty finding", async () => {
+  test.each(["async", "sync", "unknown"])("spawn failure retains only a safe error code (%s)", async mode => {
     const fakeChild = makeFakeChild();
     const events: GuardEvent[] = [];
-    const handle = startRelay({
-      command: "definitely-not-a-real-binary-xyz",
-      args: [],
-      parentIn: new PassThrough(),
-      parentOut: new PassThrough(),
-      onEvent: (e) => events.push(e),
-      spawnChild: () => fakeChild,
-    });
+    const error = Object.assign(new Error("spawn SECRET-error"), { code: mode === "unknown" ? "SECRET_CODE" : "ENOENT" });
+    const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    try {
+      const handle = startRelay({
+        command: "SECRET-command",
+        args: ["SECRET-argument"],
+        parentIn: new PassThrough(),
+        parentOut: new PassThrough(),
+        onEvent: (e) => events.push(e),
+        spawnChild: () => {
+          if (mode === "sync") throw error;
+          return fakeChild;
+        },
+      });
 
-    fakeChild.emitError(Object.assign(new Error("spawn ENOENT"), { code: "ENOENT" }));
-    await handle.exit;
-
-    const blockEvent = events.find((e) => e.action === "block");
-    const finding = blockEvent?.findings[0];
-    expect(finding?.signature_id).toBe("spawn-failure");
-    // The cause is attributable: ENOENT code + the error message are recorded.
-    expect(finding?.matched_text_excerpt).toContain("ENOENT");
-    expect(finding?.matched_text_excerpt).toContain("spawn ENOENT");
+      if (mode !== "sync") fakeChild.emitError(error);
+      expect(await handle.exit).toBe(1);
+      const code = mode === "unknown" ? "UNKNOWN" : "ENOENT";
+      expect(events).toMatchObject([{ action: "block", findings: [{ signature_id: "spawn-failure", matched_text_excerpt: code }] }]);
+      expect(stderr.mock.calls.flat().join("")).toContain(code);
+      expect(JSON.stringify([events, stderr.mock.calls])).not.toContain("SECRET");
+    } finally { stderr.mockRestore(); }
   });
 
   test("a malformed / non-JSON-RPC line on child stdout does NOT crash the guard (Finding #5)", async () => {

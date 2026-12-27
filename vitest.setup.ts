@@ -26,3 +26,5 @@ import path from "node:path";
 const testHome = mkdtempSync(path.join(tmpdir(), "mcpm-test-home-"));
 process.env.HOME = testHome;
 process.env.USERPROFILE = testHome;
+// Cleanup also checks the selected Codex user file for names that retain pins.
+delete process.env.CODEX_HOME;
