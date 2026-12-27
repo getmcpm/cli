@@ -4,7 +4,9 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { checkPluginLifecycle } from './plugin-lifecycle-checks.mjs';
 
-const original = JSON.parse(readFileSync(new URL('./plugin-lifecycle-fixtures/unit-capture.json', import.meta.url)));
+const capture = JSON.parse(readFileSync(new URL('./plugin-lifecycle-fixtures/unit-capture.json', import.meta.url)));
+// The historical unit projection has no Node observation. Supply it only for synthetic checks.
+const original = { ...capture, node: 'v' + JSON.parse(readFileSync(new URL('./pins.json', import.meta.url))).node.version };
 const fromNative = row => row.direction === 'from-native';
 test('native plugin predicate derives all phases from raw traffic, not copied summaries', () => {
   const report = structuredClone(original);
@@ -43,6 +45,7 @@ test('owned completion arriving after the next probe fails the phase boundary', 
   assert.throws(() => checkPluginLifecycle(report), /unassigned hook/);
 });
 const mutations = {
+  'wrong Node version': r => { r.node = 'v0.0.0'; },
   'missing entire phase': r => { const uuid = r.wire.find(w => w.message.type === 'user').message.uuid; r.wire = r.wire.filter(w => w.message.uuid !== uuid && w.message.user_message_uuid !== uuid); },
   'stale executed marker': r => { r.markers.find(m => m.component === 'v2' && m.input.prompt).component = 'v1'; },
   'duplicate marker': r => r.markers.push(structuredClone(r.markers[0])),

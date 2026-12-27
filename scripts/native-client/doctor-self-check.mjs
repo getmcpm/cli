@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { assertDoctorObservation, doctorCases, validateReport } from './checks.mjs';
 import { gateway } from './gateway.mjs';
 
@@ -110,10 +111,11 @@ test('doctor recorder forwards exact frames, isolates env and exits when child c
 });
 
 test('doctor report rejects unknown suites, partial failures and missing evidence', () => {
-  const pins = { vscode: { version: '1' }, claudeCode: '2', mcpm: '0.49.0', node: { version: '26.11.1' } };
+  const { node } = JSON.parse(readFileSync(new URL('./pins.json', import.meta.url)));
+  const pins = { vscode: { version: '1' }, claudeCode: '2', mcpm: '0.49.0', node };
   for (const client of ['vscode', 'claude-code']) {
     const report = { schemaVersion: 1, suite: 'doctor', client, clientVersion: client === 'vscode' ? '1' : '2',
-      cliVersion: pins.mcpm, node: 'v26.11.1', platform: 'darwin', arch: 'arm64', hashes: {},
+      cliVersion: pins.mcpm, node: 'v' + pins.node.version, platform: 'darwin', arch: 'arm64', hashes: {},
       boundary: { model: 'VirtualMac2,1', mounts: '', pfStatus: 'Status: Enabled', pfRules: 'block drop all' },
       syntheticRegistryAndLauncher: false, syntheticModelGateway: client === 'claude-code',
       cases: doctorCases.map((id, i) => ({ id, status: 'pass', evidence: [`${i}.json`] })), counts: { pass: 8, fail: 0 },

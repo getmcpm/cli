@@ -278,7 +278,7 @@ now pin Node **26.15.1**
 The published CLI **0.47.0**, SDK v1 **1.32.1**, SDK v2 client/server
 **2.3.1**, Inspector **2.11.0**, `scripts/protocol-sandbox/package-lock.json`,
 and historical evidence above remain unchanged. Separate plugin lifecycle,
-VS Code scope, and native client pins remain **26.11.1**.
+VS Code scope, and native client pins remained **26.11.1** at this checkpoint.
 
 Official Node **26.15.1** release archives matched signed checksums, and the
 image index matched its `linux/amd64` and `linux/arm64` child manifests. The

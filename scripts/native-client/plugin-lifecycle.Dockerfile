@@ -1,4 +1,4 @@
-FROM node:26.11.1-bookworm-slim@sha256:86f07bc9c5dce4578cf37e5a418b7bfc7f817cda25cde66e2b66e95ed86c4567
+FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
 COPY native /opt/claude
 RUN chmod 0755 /opt/claude && mkdir /evidence && chown 1000:1000 /evidence
 COPY plugin-lifecycle-run.mjs plugin-lifecycle-checks.mjs plugin-lifecycle-pins.json inputs.json /probe/

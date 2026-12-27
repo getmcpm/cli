@@ -22,6 +22,8 @@ function checkSnapshots(snapshot, expected) {
 }
 export function checkReport(report) {
   assert.equal(report.schemaVersion, 1);
+  assert.equal(report.node, 'v26.15.1', 'unexpected VS Code scope Node version');
+  assert.equal(report.platform, 'linux'); assert.equal(report.arch, 'arm64');
   assert.equal(report.boundary.uid, 1000); assert.equal(report.boundary.gid, 1000); assert.match(report.boundary.capEff, /^0+$/);
   assert.equal(report.boundary.noNewPrivs, '1'); assert.deepEqual(report.boundary.interfaces, ['lo']); assert.equal(report.boundary.rootWriteError, 'EROFS');
   assert.equal(report.sentinelControl.status, 0); assert.equal(report.sentinelControl.signal, null);

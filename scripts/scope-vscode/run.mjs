@@ -65,7 +65,7 @@ if (process.argv[2] === '--prepare') {
 }
 const cli = '/app/node_modules/@getmcpm/cli/dist/index.js';
 const base = '/work/scope-cli', home = `${base}/home`, project = `${base}/project`;
-const report = { schemaVersion: 1, cli: [], bindings: {} };
+const report = { schemaVersion: 1, node: process.version, platform: process.platform, arch: process.arch, cli: [], bindings: {} };
 for (const file of ['/app/candidate.tgz', '/app/candidate.json', '/app/inputs.json', '/app/package-lock.json', '/app/run.mjs', '/app/check.mjs', '/app/extension.cjs', '/opt/vscode/code', '/opt/vscode/resources/app/product.json']) report.bindings[file] = sha(await fs.readFile(file));
 assertScopeLockBinding(await readJSON('/app/inputs.json'), report.bindings['/app/package-lock.json']);
 await fs.copyFile('/app/inputs.json', '/evidence/inputs.json');

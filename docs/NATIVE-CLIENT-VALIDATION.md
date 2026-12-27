@@ -51,11 +51,17 @@ no VM is booted during prewarm. Guest and test deadlines remain unchanged.
 
 The private npm manifest/lockfile pins published mcpm 0.47.1 and Claude Code
 2.1.296, including transitive dependencies. VS Code 1.141.0 (commit
-`2a59476c9bfcb90b3ddc372c36762471b7dfad1c`), Node 26.11.1, Tart and the public
+`2a59476c9bfcb90b3ddc372c36762471b7dfad1c`), Node 26.15.1, Tart and the public
 Cirrus macOS image are pinned by version/digest. The preparation step verifies
 archive hashes and installs npm dependencies with lifecycle scripts disabled.
 Claude Code's reviewed, pinned native-binary installer runs inside the offline
 guest to connect its preloaded platform binary to the CLI entry point.
+
+For Node 26.15.1, prepare a fresh payload directory. The runner checks the
+Darwin arm64 archive against its [pinned SHA-256](https://nodejs.org/dist/v26.15.1/SHASUMS256.txt)
+and requires the guest to report `v26.15.1`. Earlier VM
+receipts below cover their original runtime only. The new pin needs a fresh
+VM run before drawing conclusions about native behavior.
 
 ### Native fixture dependency refresh — 2026-11-06
 
