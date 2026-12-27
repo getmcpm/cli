@@ -23,6 +23,22 @@ import { vscodeTrustButton } from './trust-vscode.mjs';
 import { claudeProjectTrust, interactiveClaudeTrust } from './trust-claude.mjs';
 import { clickFixtureDialog } from './vscode-cdp.mjs';
 
+const pins = JSON.parse(readFileSync(new URL('./pins.json', import.meta.url)));
+
+test('native fixtures pin the Darwin archive and both Linux images to the same Node release', () => {
+  const { version, url, sha256 } = pins.node;
+  assert.equal(url, `https://nodejs.org/dist/v${version}/node-v${version}-darwin-arm64.tar.gz`);
+  assert.match(sha256, /^[a-f0-9]{64}$/);
+  const bases = file => [...readFileSync(new URL(file, import.meta.url), 'utf8')
+    .matchAll(/^[ \t]*FROM[ \t]+(\S+)/gim)].map(match => match[1]);
+  const plugin = bases('./plugin-lifecycle.Dockerfile');
+  assert.equal(plugin.length, 1);
+  const [base] = plugin;
+  assert.match(base, /@sha256:[a-f0-9]{64}$/);
+  assert.equal(base.split('@')[0], `node:${version}-bookworm-slim`);
+  assert.deepEqual(bases('../scope-vscode/Dockerfile'), plugin);
+});
+
 test('VS Code scope requires the exact prepared npm lock', () => {
   const prepared = 'a'.repeat(64);
   const inputs = { helpers: { 'package-lock.json': prepared } };
@@ -79,7 +95,8 @@ function vscodeScopeProjection() {
     return { id, command: '/usr/local/bin/node', args: ['/app/node_modules/@getmcpm/cli/dist/index.js', 'scope', root, ...options], cwd: '/work/scope-cli/project', env: vscodeScopeEnv, status: success ? 0 : 1, signal: null, stdout: id === 'vscode-human' ? 'VS Code scope inventory:' : id === 'bad-client' ? '' : JSON.stringify(model), stderr: '', before: snapshot, after: structuredClone(snapshot), markerExists: false, marker: { path: '/work/scope-cli/EXECUTION_MARKER', state: 'missing', code: 'ENOENT' } };
   });
   const nativeBefore = Object.fromEntries(vscodeNativeFiles.map(name => [name, file(originalText)]));
-  return { schemaVersion: 1, boundary: { uid: 1000, gid: 1000, capEff: '0000000000000000', noNewPrivs: '1', interfaces: ['lo'], rootWriteError: 'EROFS' }, cli, sentinelControl: { status: 0, signal: null, markerContents: 'SCOPE_SECRET_EXEC', removed: true }, productCommit: '2a59476c9bfcb90b3ddc372c36762471b7dfad1c', nativeBefore, nativeAfter: structuredClone(nativeBefore),
+  return { schemaVersion: 1, node: 'v' + pins.node.version, platform: 'linux', arch: 'arm64',
+    boundary: { uid: 1000, gid: 1000, capEff: '0000000000000000', noNewPrivs: '1', interfaces: ['lo'], rootWriteError: 'EROFS' }, cli, sentinelControl: { status: 0, signal: null, markerContents: 'SCOPE_SECRET_EXEC', removed: true }, productCommit: '2a59476c9bfcb90b3ddc372c36762471b7dfad1c', nativeBefore, nativeAfter: structuredClone(nativeBefore),
     nativeProcess: { status: 0, signal: null, command: '/opt/vscode/bin/code', args: ['--no-sandbox'], env: { HOME: '/home/node' } },
     native: { status: 'pass', version: '1.141.0', commands: ['workbench.mcp.openUserMcpJson'], configPath: '/home/node/.config/Code/User/mcp.json', projectPath: '/work/native-project/.vscode/mcp.json', languageId: 'jsonc', initialVersion: 1, initialDiagnosticsKind: 'snapshot', initialDiagnostics: [], invalidDiagnostics: [{ severity: 0 }], restoredDiagnostics: [], originalText, originalSha256: sha(originalText), restoredSha256: sha(originalText), transitions: [{ version: 2, text: '{"servers":', sha256: sha('{"servers":') }, { version: 3, text: originalText, sha256: sha(originalText) }], diagnosticEvents: [{ path: '/work/native-project/.vscode/mcp.json', version: 2, sha256: sha('{"servers":'), diagnostics: [{ severity: 0 }] }, { path: '/work/native-project/.vscode/mcp.json', version: 3, sha256: sha(originalText), diagnostics: [] }] } };
 }
@@ -87,6 +104,9 @@ test('VS Code scope receipt checks require all actual observations and preserve 
   assert.equal(checkVSCodeScopeReport(vscodeScopeProjection()).status, 'pass');
 });
 for (const [name, change] of [
+  ['wrong Node version', r => { r.node = 'v0.0.0'; }],
+  ['wrong platform', r => { r.platform = 'darwin'; }],
+  ['wrong architecture', r => { r.arch = 'x64'; }],
   ['lost CLI case', r => r.cli.pop()], ['executed marker', r => { r.cli[0].markerExists = true; }],
   ['changed config', r => { r.cli[0].after[vscodeScopeFiles[0]].sha256 = 'b'.repeat(64); }],
   ['secret output', r => { r.cli[0].stderr = 'SCOPE_SECRET'; }],
@@ -351,7 +371,7 @@ test('trust proof rejects launch before trust and requires persisted restart evi
   }
   const files = Object.fromEntries(observations.map((obs, i) => [`trust-${i}.json`, obs]));
   const groups = [[0], [1], [2, 3], [4, 5]];
-  const pins = { vscode: { version: '1.141.0' }, claudeCode: '2.1.296', mcpm: '0.47.1', node: { version: '26.11.1' } }, hashes = { 'fixture.mjs': 'sha256-fixture' };
+  const hashes = { 'fixture.mjs': 'sha256-fixture' };
   const report = { schemaVersion: 1, suite: 'trust', client: 'vscode', clientVersion: pins.vscode.version, cliVersion: pins.mcpm, node: 'v' + pins.node.version,
     platform: 'darwin', arch: 'arm64', hashes, boundary: { model: 'VirtualMac2,1', mounts: '', pfStatus: 'Status: Enabled', pfRules: 'block drop all' },
     cases: trustCases.map((id, i) => ({ id, status: 'pass', evidence: groups[i].map(n => `trust-${n}.json`) })), counts: { pass: 4, fail: 0 } };
@@ -457,7 +477,6 @@ test('guest export refuses traversal, wrong shapes, and empty success reports', 
   assert.throws(() => evidenceFiles(Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`${i}.json`, { text: 'a'.repeat(3 * 1024 * 1024) }]))), /total evidence budget/);
 });
 test('complete reports require matching versions, all named cases and independent exported observations', () => {
-  const pins = { vscode: { version: '1.141.0' }, claudeCode: '2.1.296', mcpm: '0.47.1', node: { version: '26.11.1' } };
   const hashes = { 'fixture.mjs': 'sha256-fixture' };
   const ids = ['install-and-native-echo', 'enable-and-native-block-recovery', 'warn-and-forward', 'cancel-and-recover',
     'restart-without-cached-result', 'update-preserves-wrap-and-settings', 'schema-drift-and-recovery', 'disable-restores-launch-and-remove-preserves-settings'];
@@ -466,7 +485,7 @@ test('complete reports require matching versions, all named cases and independen
     cases: ids.map((id, i) => ({ id, status: 'pass', evidence: [`${i}.json`] })), counts: { pass: 8, fail: 0 } };
   const evidence = Object.fromEntries(report.cases.map(c => [c.evidence[0], {}]));
   validateReport(report, 'vscode', pins, hashes, evidence);
-  for (const change of [{ cases: [] }, { cases: report.cases.slice(1) }, { hashes: {} }, { cliVersion: '0.0.0' },
+  for (const change of [{ cases: [] }, { cases: report.cases.slice(1) }, { hashes: {} }, { cliVersion: '0.0.0' }, { node: 'v0.0.0' },
     { cases: report.cases.map(c => ({ ...c, evidence: ['0.json'] })) }]) {
     assert.throws(() => validateReport({ ...report, ...change }, 'vscode', pins, hashes, evidence));
   }

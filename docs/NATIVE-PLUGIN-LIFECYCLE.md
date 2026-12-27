@@ -73,7 +73,10 @@ the same gate. Unkeyed hashes detect mismatches; they are not report authenticat
 ## Run and retain
 
 Obtain the exact public archive named in the pin file without running its installer.
-With the pinned Node container base available locally, run:
+The current [container base](../scripts/native-client/plugin-lifecycle.Dockerfile)
+pins Node 26.15.1. The receipt must report that version on Linux arm64.
+The validation checkpoint below predates this refresh. With the pinned base
+available locally, run:
 
 ```sh
 bash scripts/dogfood-plugin-lifecycle.sh /tmp/fresh-plugin-evidence /tmp/claude-native-2.1.296.tgz

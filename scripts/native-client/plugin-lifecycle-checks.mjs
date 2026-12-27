@@ -14,6 +14,7 @@ const pins = JSON.parse(readFileSync(new URL('./plugin-lifecycle-pins.json', imp
 export function checkPluginLifecycle(report) {
   assert.ok(Buffer.byteLength(JSON.stringify(report)) <= 8 * 1024 * 1024, 'report budget');
   assert.equal(report.schemaVersion, 1); assert.equal(report.platform, 'linux'); assert.equal(report.arch, 'arm64');
+  assert.equal(report.node, 'v26.15.1', 'unexpected plugin lifecycle Node version');
   assert.ok(typeof report.runId === 'string' && report.runId.length > 0);
   assert.ok(Array.isArray(report.api)); assert.equal(report.api.length, 0, 'API attempt');
   assert.ok(!report.error && !report.failure && !report.unframedStdout, 'incomplete runner');

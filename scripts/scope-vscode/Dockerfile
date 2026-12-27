@@ -1,4 +1,4 @@
-FROM node:26.11.1-bookworm-slim@sha256:86f07bc9c5dce4578cf37e5a418b7bfc7f817cda25cde66e2b66e95ed86c4567
+FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
 RUN apt-get update && apt-get install -y --no-install-recommends \
     xvfb libgtk-3-0 libnss3 libasound2 libxss1 libgbm1 libx11-xcb1 \
     libatk-bridge2.0-0 libxkbcommon0 libdrm2 fonts-dejavu-core \

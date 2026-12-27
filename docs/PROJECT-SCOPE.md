@@ -240,8 +240,10 @@ docker create --platform linux/arm64 --network none --read-only --user 1000:1000
 
 Retain the returned container ID. No host
 bind mounts, Docker socket, host network, real profiles or extra extensions are
-permitted. The base and Node are pinned in the Dockerfile; build-time public
-package provisioning is separate from offline execution.
+permitted. The [Dockerfile](../scripts/scope-vscode/Dockerfile) pins Node
+26.15.1. The receipt now requires the harness process to report `v26.15.1`,
+`linux` and `arm64`. Earlier measurements retain their original inputs.
+Build-time public package provisioning is separate from offline execution.
 
 Bound `docker start -a <container>` to 180 seconds (for example with Node's
 `spawnSync` timeout). On timeout, kill the container before copying evidence.
