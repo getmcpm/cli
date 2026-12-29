@@ -4,6 +4,7 @@
  */
 
 import { describe, expect, test, beforeEach, afterEach, vi } from "vitest";
+import * as fc from "fast-check";
 import {
   mkdirSync,
   mkdtempSync,
@@ -113,6 +114,39 @@ describe("fieldHashesOf (H4)", () => {
     const a = fieldHashesOf({ description: "x", schema: { a: 1, b: 2 } });
     const b = fieldHashesOf({ description: "x", schema: { b: 2, a: 1 } });
     expect(a).toEqual(b);
+  });
+
+  test("nested key order preserves pins and each edit changes only its field and the whole pin", async () => {
+    await fc.assert(
+      fc.property(fc.jsonValue({ maxDepth: 3 }), fc.boolean(), (value, readOnlyHint) => {
+        const schema = { examples: [{ value, count: 1 }] };
+        const annotations = { readOnlyHint, title: "Sample" };
+        const tool = { description: "Sample", schema, annotations };
+        const whole = hashToolDefinition(tool);
+        const fields = fieldHashesOf(tool);
+        const reordered = {
+          ...tool,
+          schema: { examples: [{ count: 1, value }] },
+          annotations: { title: "Sample", readOnlyHint },
+        };
+        expect(hashToolDefinition(reordered)).toBe(whole);
+        expect(fieldHashesOf(reordered)).toEqual(fields);
+
+        const edits = {
+          description: "Updated sample",
+          schema: { examples: [{ value, count: 2 }] },
+          annotations: { ...annotations, readOnlyHint: !readOnlyHint },
+        };
+        for (const field of ["description", "schema", "annotations"] as const) {
+          const changed = { ...tool, [field]: edits[field] };
+          expect(hashToolDefinition(changed)).not.toBe(whole);
+          const next = fieldHashesOf(changed);
+          expect(next[field]).not.toBe(fields[field]);
+          expect(next).toEqual({ ...fields, [field]: next[field] });
+        }
+      }),
+      { seed: 42, numRuns: 64 },
+    );
   });
 
   test("null/undefined fields collapse to the empty/null canonical form", () => {
