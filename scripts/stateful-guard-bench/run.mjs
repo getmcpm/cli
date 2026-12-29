@@ -107,9 +107,10 @@ function checkTrace(name, { sessions, pin }) {
     const reply = session.wire.at(-1).message;
     assert.deepEqual(session.wire, [...wire, list(id), received(reply)]);
     if (isDeepStrictEqual(reply, offered)) return 'forward';
-    assert.deepEqual(reply, { jsonrpc: '2.0', id, error: reply.error });
-    assert.equal(reply.error.code, -32099);
-    assert.equal(reply.error.message, 'BLOCKED by mcpm-guard');
+    assert.deepEqual(reply, {
+      jsonrpc: '2.0', id,
+      error: { code: -32099, message: 'BLOCKED by mcpm-guard', data: reply.error.data },
+    });
     return 'error';
   }
 }
@@ -134,6 +135,7 @@ function observe({ sessions, event }, client) {
 // Check corroborating evidence separately so a bad diagnostic cannot hide a verdict mismatch.
 function checkEvent(name, { sessions, event }, client) {
   if (event === null) return;
+  assert.equal(client, event.action === 'block' ? 'error' : 'forward');
   const { diagnostics, wire } = sessions.at(-1);
   const ids = event.findings.map(f => f.signature_id);
   assert.deepEqual(diagnostics, ['[mcpm-guard] ' + event.action.toUpperCase() + ' weather ' + ids.join(',')]);

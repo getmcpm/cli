@@ -33,11 +33,28 @@ describe.skipIf(process.platform === 'win32')('built Guard with disposable stdio
     expect(row.issues).toEqual(['drift-miss']);
   });
 
+  it.each(['schema', 'restart', 'combined'])('rejects a copied result in a %s block', async name => {
+    const sample = await capture(name);
+    expect(evaluate(name, sample).issues).toEqual([]);
+    const session = sample.sessions.at(-1);
+    const reply = session.wire.at(-1).message;
+    for (const target of [reply, reply.error, reply.error.data]) {
+      target.result = session.emitted.at(-1).result;
+      const row = evaluate(name, sample);
+      expect(row.issues).toContain('unobserved');
+      expect(JSON.stringify(row)).not.toContain('inputSchema');
+      delete target.result;
+    }
+  });
+
   it('distinguishes a miss, a false block, a tier error and missing evidence', async () => {
     const sample = await capture('schema');
     const session = sample.sessions[0];
     const forwarded = { ...session.wire.at(-1), message: session.emitted.at(-1) };
     const pass = { ...session, diagnostics: [], wire: [...session.wire.slice(0, -1), forwarded] };
+    const leaked = { ...session, wire: pass.wire };
+    expect(evaluate('schema', { ...sample, sessions: [leaked] }).issues)
+      .toEqual(['client-mismatch', 'inconsistent-evidence', 'unobserved']);
     expect(evaluate('schema', { ...sample, sessions: [pass], event: null }).issues)
       .toEqual(expect.arrayContaining(['drift-miss', 'combined-miss']));
     expect(evaluate('schema', { ...sample, event: null }).issues).toEqual(['missing-verdict', 'unobserved']);
