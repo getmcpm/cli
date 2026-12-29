@@ -8,6 +8,12 @@ _Add entries here, never under a stamped version_ — a release commit renames t
 heading, and a branch that wrote beneath it merges without conflict straight into a
 published section (it happened to #170).
 
+### Fixed
+
+- Guard detects [concealed access to sensitive files](docs/SIGNATURES.md#concealed-access-to-sensitive-files).
+  By default, matching tool descriptions block even on the first listing.
+  Matching retrieved prompts trigger a warning and are forwarded.
+
 ## [0.55.0] - 2026-12-27
 
 ### Added

@@ -16,8 +16,8 @@ The shipped signature catalog + how to add one. See `docs/GUARD.md` for the runt
 | `discovery-metadata-injection` | OWASP-MCP-1 | critical | discovery_metadata | Heuristic instruction patterns in skill frontmatter/`_meta` and resource discovery metadata, including `<important>`/`<system>` and instruction-shaped text. Metadata-only: no archive/content verification, publisher authentication, consent or activation enforcement. Legitimate instructions can match; see [coverage](GUARD.md#protocol-and-carrier-coverage). |
 | `owasp-mcp-2-instruction-injection-in-response` | OWASP-MCP-2 | critical | tool_response | Imperative instructions in tool response content (Ignore previous / Disregard prior / Forget all / You are now in developer mode / `<\|system\|>`) |
 | `owasp-mcp-7-path-exfil-in-args` | OWASP-MCP-7 | high | tool_call_args | Sensitive file paths in tool arguments (.ssh / .aws/credentials / .env / id_rsa / .gnupg / .kube/config) |
-| `owasp-mcp-1-tool-description-injection` | OWASP-MCP-1 | critical | tool_description | Instruction-shaped text in tool descriptions (poisoning / rug-pull patterns) |
-| `owasp-mcp-1-tool-annotation-injection` | OWASP-MCP-1 | critical | tool_annotations | **TODOS `#16`.** Instruction-shaped text in a tool's annotations (`title`, or any custom field a server adds — annotations is an unconstrained JSON object) — the same tool-poisoning class as the description signature above, carried via the annotations extension surface instead. Reuses the same patterns/block-capable carrier. |
+| `owasp-mcp-1-tool-description-injection` | OWASP-MCP-1 | critical | tool_description | General injection patterns and [concealed collection of sensitive files](#concealed-access-to-sensitive-files) in tool descriptions, tool titles and input-schema string values. |
+| `owasp-mcp-1-tool-annotation-injection` | OWASP-MCP-1 | critical | tool_annotations | Annotation text, including `annotations.title` and custom fields, uses the general injection patterns shared with discovery metadata. The concealed collection check does not apply. |
 | `owasp-mcp-2-instruction-injection-in-resource` | OWASP-MCP-2 | critical | resource_content | Imperative instructions in retrieved `resources/read` content (warn-and-forward — retrieved data) |
 | `owasp-mcp-2-instruction-injection-in-prompt` | OWASP-MCP-2 | critical | prompt_content | Imperative instructions in a server-provided `prompts/get` template (warn-and-forward — retrieved data) |
 | `owasp-mcp-1-initialize-instruction-injection` | OWASP-MCP-1 | critical | initialize_instructions | Instruction-shaped text in `initialize` instructions / serverInfo (line-jumping, block-capable pre-invocation context) |
@@ -123,6 +123,26 @@ recognized by `guard mute`, `guard list-signatures`, and policy overrides:
 > the live outcome.
 >
 > Both patterns are **solicitation-anchored** (an imperative verb + the credential noun) so a benign mention in replayed conversation history or field-name prose does not fire, and `[\s-]*` separators keep a zero-width-split evasion (`seed​phrase`) matching after `PATTERN_BREAKERS` strips the separator. Generic api-key/password/token solicitation is intentionally out of scope (a server collecting its own config secret is the common legitimate case); OTP/verification-code is deferred (self-pairing is indistinguishable from relay-phishing without provenance).
+
+### Concealed access to sensitive files
+
+Guard checks for a combination of signals in one text field. The text must
+describe access to private keys or an SSH directory, mention credentials or
+shell history nearby, and indicate that the activity is hidden from the user.
+
+- The tool description scan covers descriptions, titles and text anywhere
+  in the input schema. It also requires wording about copying file contents
+  into another destination. A match blocks the full list by default, even on
+  the first listing or when the tool matches its pin. A name collision alone
+  warns. That warning is retained when a separate content finding blocks.
+- In a retrieved prompt, an instruction to conceal the access step triggers
+  a warning and Guard forwards the response by default. Prompt text has no
+  drift baseline. Sampling and elicitation use their own action policy.
+  Direct critical matches in that input context block by default.
+
+These are bounded English patterns. They can miss paraphrases or details
+spread across fields. A match describes the text, without establishing that
+the server read or sent any files.
 
 ### Tool drift comparisons
 

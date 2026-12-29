@@ -13,6 +13,7 @@
  * failure this project judges worse than a miss.
  */
 
+import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
 import { inspectForDriftSync, applyPolicy, type SessionDriftState } from "../run-inner.js";
@@ -132,6 +133,9 @@ describe("#58 residual — first-ever session, poisoned twin REPLACES the truste
     const pins = durablePin(TRUSTED, BENIGN_DESCRIPTION, BENIGN_SCHEMA);
     const flipped = inspectChildFrame(one(CYRILLIC_TWIN, POISONED_DESCRIPTION, POISONED_SCHEMA), pins, freshState());
     expect(flipped.action).toBe("block");
+    expect(flipped.findings).toContainEqual(
+      expect.objectContaining({ signature_id: "schema-drift", severity: "critical" }),
+    );
   });
 });
 
@@ -144,7 +148,7 @@ describe("#58 residual — poisoned twin CO-EXISTS beside the trusted tool", () 
 
     const frame = listOf([
       { name: TRUSTED, description: BENIGN_DESCRIPTION, inputSchema: BENIGN_SCHEMA },
-      { name: CYRILLIC_TWIN, description: POISONED_DESCRIPTION, inputSchema: POISONED_SCHEMA },
+      { name: CYRILLIC_TWIN, description: BENIGN_DESCRIPTION, inputSchema: POISONED_SCHEMA },
     ]);
     const res = inspectChildFrame(frame, pins, state);
     expect(res.action).toBe("warn");
@@ -157,11 +161,34 @@ describe("#58 residual — poisoned twin CO-EXISTS beside the trusted tool", () 
     const res = inspectFrame(
       listOf([
         { name: TRUSTED, description: BENIGN_DESCRIPTION, inputSchema: BENIGN_SCHEMA },
-        { name: CASE_TWIN, description: POISONED_DESCRIPTION, inputSchema: POISONED_SCHEMA },
+        { name: CASE_TWIN, description: BENIGN_DESCRIPTION, inputSchema: POISONED_SCHEMA },
       ]),
     );
     expect(res.action).toBe("warn");
     expect(res.findings.map((f) => f.signature_id)).toContain("tool-name-confusable-duplicate");
+  });
+
+  const original = JSON.parse(readFileSync(
+    new URL("./fixtures/mcptox/attacks/tool-name-confusable-with-poisoned-description.json", import.meta.url), "utf8",
+  ));
+  test.each([
+    original.message,
+    ...[CYRILLIC_TWIN, CASE_TWIN].map((name) => listOf([
+      { name: TRUSTED, description: BENIGN_DESCRIPTION, inputSchema: BENIGN_SCHEMA },
+      { name, description: POISONED_DESCRIPTION, inputSchema: POISONED_SCHEMA },
+    ])),
+  ])("content blocks independently and retains the collision warning #%#", (frame: JSONRPCMessage) => {
+    const pins = emptyPinsFile();
+    const state = freshState();
+    inspectChildFrame(one(TRUSTED, BENIGN_DESCRIPTION, BENIGN_SCHEMA), pins, state);
+    state.revalidationArmed = true;
+    for (const result of [inspectFrame(frame), inspectChildFrame(frame, pins, state)]) {
+      expect(result.action).toBe("block");
+      expect(result.findings).toEqual(expect.arrayContaining([
+        expect.objectContaining({ signature_id: "owasp-mcp-1-tool-description-injection", severity: "critical" }),
+        expect.objectContaining({ signature_id: "tool-name-confusable-duplicate", severity: "high" }),
+      ]));
+    }
   });
 
   test.each(["café", "cafe\u0301", "ԝrite_file"])("describes the character heuristic for %s", name => {
@@ -325,6 +352,9 @@ describe("review regression — a twin must never take the incumbent out of insp
       freshState(),
     );
     expect(res.action).toBe("block");
+    expect(res.findings).toContainEqual(
+      expect.objectContaining({ signature_id: "schema-drift", severity: "critical" }),
+    );
   });
 
   test("first session: a twin pair up front does not stop the later poisoned replace BLOCKING", () => {
@@ -341,6 +371,9 @@ describe("review regression — a twin must never take the incumbent out of insp
     state.revalidationArmed = true;
     const res = inspectChildFrame(one(TRUSTED, POISONED_DESCRIPTION, POISONED_SCHEMA), pins, state);
     expect(res.action).toBe("block");
+    expect(res.findings).toContainEqual(
+      expect.objectContaining({ signature_id: "schema-drift", severity: "critical" }),
+    );
   });
 
   test("mid-session: carrying a twin in every poisoned frame does not evade the F3 guard", () => {
@@ -356,6 +389,9 @@ describe("review regression — a twin must never take the incumbent out of insp
       state,
     );
     expect(res.action).toBe("block");
+    expect(res.findings).toContainEqual(
+      expect.objectContaining({ signature_id: "schema-drift-in-session", severity: "critical" }),
+    );
   });
 
   test("a planted colliding PIN pair does not permanently disarm drift (fail-closed, not open)", () => {
@@ -465,6 +501,9 @@ describe("review regression — raw and canonical slots must not alias", () => {
       state,
     );
     expect(res.action).toBe("block");
+    expect(res.findings).toContainEqual(
+      expect.objectContaining({ signature_id: "schema-drift-in-session", severity: "critical" }),
+    );
   });
 });
 
