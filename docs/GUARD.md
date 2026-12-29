@@ -36,6 +36,12 @@ Detection is layered:
 | **Field-level drift tiering (H4)** | A changed tool in `tools/list` | An announced change first uses the retained session baseline when available. Otherwise the stored pin can supply the comparison. Description-only drift warns by default. Schema, annotation and coarse hash changes block by default. See [drift comparisons](SIGNATURES.md#tool-drift-comparisons). |
 | **Policy overrides** | Startup snapshot applied to messages | `~/.mcpm/guard-policy.yaml` signature overrides (ignore / warn / block / log_only) and global pause state (paused_until) |
 
+Guard checks content even on a tool's first listing. For example, the
+[concealed file access rule](SIGNATURES.md#concealed-access-to-sensitive-files)
+can block a list even when the only change is a description edit that
+would otherwise trigger a drift warning. A matching retrieved prompt
+warns and is forwarded by default.
+
 ### Protocol and carrier coverage
 
 The stdio relay inspects message content; it does not negotiate versions or
@@ -56,7 +62,7 @@ and [MRTR contract](https://modelcontextprotocol.io/specification/2026-07-28/bas
 | `roots/list` input requests | No model or user prompt content to scan. The client remains responsible for directory authorization. |
 | `requestState` and retries | Opaque retry state is preserved without decoding or inspecting it. Retry correlation and the authorization of returned input are responsibilities of the client/server. |
 | Skills and resource discovery metadata (v0.48.1) | `skills/list` entries and `skills/get` entry frontmatter/`_meta`, plus resource listing name/title/description/annotations/`_meta`, reach the shared metadata patterns and concealment/budget checks under `discovery_metadata`. Critical instruction matches block; ordinary `resources/read` file text stays warn-and-forward. Directory reads and `resources/list` share a reply shape, so both resource listing surfaces are inspected regardless of URI scheme. |
-| Ordinary tool/resource/prompt results | Existing field-scoped detectors and retrieved-data warn clamp remain unchanged, including results that omit `resultType`. |
+| Ordinary tool/resource/prompt results | Field-specific checks also cover results that omit `resultType`. Findings in retrieved prompt and resource content warn by default. |
 | External schema references, skill archives, binary media | No external `$ref` resolution, archive fetching/extraction, image/audio understanding, or complete extension validation. Existing in-frame string scanning does not establish coverage of these contents. |
 | HTTP transports | No relay inspection, even when the same entry has a wrapped command. New CLI URL installations require consent. |
 
