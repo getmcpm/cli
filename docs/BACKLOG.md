@@ -281,14 +281,14 @@ or universal containment claim. [Hook kinds and lifecycle](https://code.claude.c
   remain unchanged. This does not close broad audit,
   native/client discovery, installed-byte or project-ownership coverage.
 - `#150`: export preflight shipped in #378 (v0.54.6); #308 fixed earlier named import/export slices. Project ownership and transactional writes remain open.
-- `#112`/`#124`/`#125`/`#126`/`#127`: [PR #410](https://github.com/getmcpm/cli/pull/410)
-  fixed concurrent CLI mute, unmute and pause edits on main after v0.54.10.
-  [PR #409](https://github.com/getmcpm/cli/pull/409) separately hardened snapshot
-  and lockfile writes and MCP `mcpm_up` workspace handling. Neither closes project
-  transactions. [PR #411](https://github.com/getmcpm/cli/pull/411) fixed the
-  final-reply and reader-disconnect case on main. The fix remains unreleased
-  and is separate from the ordinary relay exchange above. Reproduce
-  remaining pin and confinement cases individually before scheduling fixes.
+- `#112`/`#124`/`#125`/`#126`/`#127`: v0.54.11 included the fixes for
+  [concurrent policy edits](https://github.com/getmcpm/cli/pull/410),
+  [snapshot and lockfile writes and MCP workspace handling](https://github.com/getmcpm/cli/pull/409)
+  and [final relay replies on reader disconnect](https://github.com/getmcpm/cli/pull/411).
+  Concurrent first-use and canonical tool pin checks found no pin loss or
+  hash disagreement. Concurrent confinement enrollment did lose profiles.
+  The unreleased fix serializes profile updates and binds markers to the saved
+  profiles. Project ownership and multi-client transactions remain separate.
 - `#142`: the [extension index](https://modelcontextprotocol.io/extensions/overview)
   lists Skills and Server Cards as Beta. The [Skills working group](https://github.com/modelcontextprotocol/ext-skills/blob/c040fe23ec084fbb540390f994a50c8c75e72f7b/README.md)
   distinguishes a Final proposal from a Beta extension. The [Server Cards repository](https://github.com/modelcontextprotocol/ext-server-card/blob/28db12c9b4a379489d46e49bf1bd4a991f05c9b7/README.md)

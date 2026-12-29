@@ -8,6 +8,11 @@ _Add entries here, never under a stamped version_ — a release commit renames t
 heading, and a branch that wrote beneath it merges without conflict straight into a
 published section (it happened to #170).
 
+### Fixed
+
+- Concurrent `mcpm guard enable --confine` commands keep both servers' profiles.
+  When they enroll the same server, both use the saved profile's marker.
+
 ## [0.57.0] - 2026-12-30
 
 ### Added

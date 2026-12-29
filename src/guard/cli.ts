@@ -8,6 +8,7 @@
 import chalk from "chalk";
 import { describeClaudePolicyPlan } from "../config/claude-policy.js";
 import { access } from "node:fs/promises";
+import { isDeepStrictEqual } from "node:util";
 import type { ClientId } from "../config/paths.js";
 import { CLIENT_IDS, getConfigPath } from "../config/paths.js";
 import { detectInstalledClients } from "../config/detector.js";
@@ -27,7 +28,8 @@ import { GuardLaunchVariableError, defaultWrapContext, isWrapped, classifyWrap, 
 import { deriveDefaultProfile } from "./confine/derive.js";
 import {
   readConfineStore,
-  writeConfineStore,
+  ConfineIntegrityError,
+  updateConfineStore,
   withProfile,
   confineSandboxRoot,
 } from "./confine/store.js";
@@ -240,21 +242,33 @@ export async function computeConfineMarkers(
   const targets = await collectConfineTargets(opts);
   if (targets.size === 0) return new Map();
 
-  let store: ConfineStore;
+  let store: ConfineStore | undefined;
   try {
     store = await readConfineStore();
   } catch (err) {
-    throw new Error(
-      `Refusing to enroll. Cannot read ~/.mcpm/guard-confine.yaml: ${(err as Error).message}`,
-    );
+    // An overlapping writer may be between its two renames. Confirm under its lock.
+    if (opts.dryRun || !(err instanceof ConfineIntegrityError)) {
+      throw new Error(`Refusing to enroll. Cannot read ~/.mcpm/guard-confine.yaml: ${(err as Error).message}`);
+    }
   }
 
-  const { markers, storeToWrite } = await resolveConfineMarkers(targets, store, opts);
-  const plans = await previewEnableAcrossClients(buildDeps({ confineMarkers: markers }), opts);
-  const policyRefusal = plans.flatMap(plan => plan.skipped).find(skip => skip.reason.startsWith("Claude Code file policy"));
-  if (policyRefusal) throw new Error(policyRefusal.reason);
-  if (storeToWrite !== null && !opts.dryRun) await writeConfineStore(storeToWrite);
-  return markers;
+  const preview = async (confineMarkers: Map<string, ConfineMarker>) => {
+    const plans = await previewEnableAcrossClients(buildDeps({ confineMarkers }), opts);
+    const policyRefusal = plans.flatMap(plan => plan.skipped).find(skip => skip.reason.startsWith("Claude Code file policy"));
+    if (policyRefusal) throw new Error(policyRefusal.reason);
+  };
+  const initial = store && await resolveConfineMarkers(targets, store);
+  if (initial) {
+    await preview(initial.markers);
+    if (opts.dryRun || initial.storeToWrite === null) return initial.markers;
+  }
+
+  return updateConfineStore(async (current) => {
+    const { markers, storeToWrite } = await resolveConfineMarkers(targets, current);
+    // A competing enrollment can change the exact wrapper checked by file policy.
+    if (!isDeepStrictEqual(markers, initial?.markers)) await preview(markers);
+    return { storeToWrite, result: markers };
+  });
 }
 
 /**
@@ -265,7 +279,6 @@ export async function computeConfineMarkers(
 async function resolveConfineMarkers(
   targets: Map<string, ConfineTarget>,
   store: ConfineStore,
-  opts: ConfineComputeOpts,
 ): Promise<{ markers: Map<string, ConfineMarker>; storeToWrite: ConfineStore | null }> {
   const markers = new Map<string, ConfineMarker>();
   const home = os.homedir();

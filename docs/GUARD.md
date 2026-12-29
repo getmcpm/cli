@@ -721,6 +721,8 @@ mcpm guard enable --confine off             # same as omitting: no enrollment
 both fields can be enrolled and have its command wrapped while keeping its URL.
 Profiles are keyed by server name across clients. An existing profile is
 reused. For a new name, the first selected command determines the profile.
+Concurrent enrollments keep each server's profile. If two commands enroll
+the same name, both use the profile saved first and its required flag.
 
 Outside a dry run, mcpm saves new profiles **before** writing client
 configurations. A failed write can leave a server enrolled with its original
