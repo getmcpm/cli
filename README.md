@@ -81,7 +81,9 @@ prove your client loaded that configuration.
 Codex requires an explicit user-level [stdio selection](docs/GUARD.md#codex-user-stdio).
 On macOS or Linux with a signed-out, file-based setup, preview one existing entry with
 `mcpm guard enable --client codex --server <name> --dry-run`.
-Keep both selectors for status and disable. For Codex, Guard rejects mixed
+Keep both selectors for single-server status and disable. To review all declarations
+in the selected user file, run [`mcpm guard status --client codex --coverage`](docs/GUARD.md#codex-guard-coverage).
+For Codex, Guard rejects mixed
 transports, `--allow-unguarded` and `--confine`.
 Bulk enable, disable and status skip Codex. Cleanup reads names to preserve
 pins. Stop if policy cannot be verified.

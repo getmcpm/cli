@@ -33,6 +33,17 @@ authorization. Keep broad remaining scope separate from verified bounded slices.
 
 Broader audit coverage (backlog IDs `#131`/`#149`) needs one named consumer, source and decision beyond the store report. The evidence and ACP ingestion proposals retain their consumer gates, and the measured hook confinement decision still applies.
 
+## Selected slice — Codex Guard coverage
+
+A Codex developer needs to identify which servers in one user file require
+independent Guard verification even when the store inventory is empty.
+The [read-only status report](GUARD.md#codex-guard-coverage) must match
+independent labels and counts for plain stdio, recognized wrappers, disabled,
+unsupported and unknown entries. Distinguish empty, partial and unavailable
+sources. Require zero false protected labels and no enrollment, writes or
+launches. Loading and enforcement require separate evidence for the same
+server and session. Broader audit coverage remains open.
+
 ## Previously selected work
 
 | Order | ID | Scope/status | Dependency |

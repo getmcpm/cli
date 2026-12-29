@@ -17,11 +17,12 @@ import { describe, it, expect, beforeAll } from "vitest";
 import { spawn, spawnSync, execSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { chmodSync, mkdtempSync, rmSync, existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { parse as parseYaml } from "yaml";
 import { parse as parseToml } from "smol-toml";
+import { hashOriginalEntry } from "../../guard/wrap.js";
 import { CLIENT_IDS } from "../../config/paths.js";
 
 const BIN = path.resolve(process.cwd(), "dist/index.js");
@@ -1225,6 +1226,123 @@ describe("CLI smoke — Codex Guard dispatch", () => {
       expect(JSON.parse(events)).toMatchObject({ server_name: "demo", action: "block",
         findings: [{ signature_id: "spawn-failure", matched_text_excerpt: "ENOENT" }] });
       expect(result.stderr + events).not.toContain("SECRET");
+    });
+  });
+});
+
+describe("CLI smoke — Codex Guard coverage", () => {
+  const args = ["guard", "status", "--client", "codex", "--coverage"];
+  const evidence = "session=unknown loading=unknown enforcement=unknown protection=unknown";
+
+  it("matches independent labels, retains gaps and never credits a wrapper or unrelated evidence", () => {
+    withHome(home => {
+      const codex = path.join(home, "selected");
+      const file = path.join(codex, "config.toml");
+      mkdirSync(codex);
+      mkdirSync(path.join(home, ".codex"));
+      writeFileSync(path.join(home, ".codex/config.toml"), "[mcp_servers.fallback]");
+      mkdirSync(path.join(home, ".mcpm"));
+      writeFileSync(path.join(home, ".mcpm/guard-events.jsonl"), '{"server_name":"b","action":"block"}\n');
+      writeFileSync(path.join(home, ".mcpm/pins.json"), '{"servers":{"b":{}}}');
+      const peer = path.join(home, "SECRET.cjs");
+      writeFileSync(peer, "require('node:fs').writeFileSync(__dirname + '/started', '')");
+      const hash = hashOriginalEntry(process.execPath, [peer], ["TOKEN"], codex);
+      const marker = [realpathSync(BIN), "guard", "run", "--inner", "--server-name", "b", "--codex-home",
+        codex, "--declared-env-json", '["TOKEN"]', "--orig-hash", hash, "--", process.execPath, peer];
+      const wrapper = `command=${JSON.stringify(process.execPath)}\nargs=${JSON.stringify(marker)}\nenv={TOKEN='SECRET'}`;
+      const valid = `[mcp_servers.d]
+url='https://example.invalid/SECRET'
+http_headers={Authorization='SECRET'}
+[mcp_servers.c]
+command='SECRET'
+enabled=false
+[mcp_servers.b]
+${wrapper}
+[mcp_servers.a]
+command=${JSON.stringify(process.execPath)}
+args=${JSON.stringify([peer])}
+disabled_tools=['SECRET']
+`;
+      const gaps = `[mcp_servers.e]
+${wrapper}
+[mcp_servers.f]
+command='SECRET'
+enabled=false
+args=[1]
+[mcp_servers.g]
+command='SECRET'
+url='https://example.invalid'
+[mcp_servers."h\\u001bSECRET"]
+command='SECRET'
+[mcp_servers.i]
+command='SECRET'
+env_vars=['NODE_OPTIONS']
+[mcp_servers.j]
+url='SECRET'
+`;
+      const labels = ["plain-stdio", "guard-wrapper", "disabled", "unsupported"];
+      function check(text: string, expected: string[], unknown: number) {
+        writeFileSync(file, text);
+        const before = readdirSync(home, { recursive: true }).sort();
+        const result = run(args, home, { CODEX_HOME: codex });
+        expect(result.code).toBe(unknown ? 1 : 0);
+        expect(result.stderr).toBe("");
+        expect(result.stdout.trimEnd().split("\n")).toEqual([
+          `Codex user config: ${unknown ? "partial" : "complete"} (sorted by server key, policy unknown)`,
+          `declared=${expected.length} plain-stdio=1 guard-wrapper=1 disabled=1 unsupported=1 unknown=${unknown} verified-protected=0`,
+          ...expected.map((state, i) => `#${i + 1} configured=${state} ${evidence}`),
+        ]);
+        expect(readFileSync(file, "utf8") === text).toBe(true);
+        expect(readdirSync(home, { recursive: true }).sort()).toEqual(before);
+      }
+      check(valid, labels, 0);
+      const audit = run(["audit", "--report-json"], home, { CODEX_HOME: codex });
+      expect(audit.code).toBe(0);
+      expect(JSON.parse(audit.stdout)).toMatchObject({ schemaVersion: 1, source: "mcpm-store", outcome: "empty_inventory" });
+      check(valid + gaps, [...labels, ...Array(6).fill("unknown")], 6);
+    });
+  });
+
+  it("distinguishes empty, missing and unreadable without disclosing input or creating state", () => {
+    withHome(home => {
+      const codex = path.join(home, ".codex");
+      const file = path.join(codex, "config.toml");
+      function unavailable(state: string, selected = codex) {
+        const result = run(args, home, { CODEX_HOME: selected });
+        expect(result.code).toBe(1);
+        expect(result.stderr).toBe("");
+        expect(result.stdout).toBe(`Codex user config: ${state}\ndeclared=unknown verified-protected=0\n`);
+      }
+      unavailable("missing");
+      unavailable("unreadable", "relative");
+      expect(readdirSync(home)).toEqual([]);
+      mkdirSync(codex);
+      writeFileSync(file, "[mcp_servers]\n");
+      const empty = run(args, home);
+      expect(empty.code).toBe(0);
+      expect(empty.stdout).toContain("empty");
+      expect(empty.stdout).toContain("declared=0 plain-stdio=0 guard-wrapper=0 disabled=0 unsupported=0 unknown=0 verified-protected=0");
+      for (const value of ["[SECRET", "mcp_servers = []", Buffer.from([0xff]), Buffer.alloc(1024 * 1024 + 1)]) {
+        writeFileSync(file, value);
+        unavailable("unreadable");
+      }
+      writeFileSync(file, "[mcp_servers]\n");
+      symlinkSync(codex, path.join(home, "link"), "dir");
+      unavailable("unreadable", path.join(home, "link"));
+      expect(readdirSync(codex)).toEqual(["config.toml"]);
+    });
+  }, 15_000);
+
+  it("requires Codex and refuses conflicting selection before reporting", () => {
+    withHome(home => {
+      for (const flags of [["--coverage"], ["--client", "codex", "--coverage", "--server", "SECRET"],
+        ["--client", "codex", "--server=SECRET", "--coverage"], ["--client", "codex", "--coverage", "--json"]]) {
+        const result = run(["guard", "status", ...flags], home);
+        expect(result.code).toBe(1);
+        expect(result.stdout).toBe("");
+        expect(result.stderr).not.toContain("SECRET");
+      }
+      expect(readdirSync(home)).toEqual([]);
     });
   });
 });

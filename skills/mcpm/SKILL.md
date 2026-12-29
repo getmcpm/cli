@@ -2,7 +2,7 @@
 name: mcpm
 description: Discover, assess, verify and manage MCP servers with the @getmcpm/cli package. Use when working with mcpm evidence, project locks or AI client MCP configuration.
 metadata:
-  version: "1.3.12"
+  version: "1.3.13"
   evidence-contract: "mcpm_search, mcpm_info, advertised mcpm_doctor, verify --json and advertised mcpm_audit_report/audit --report-json schemaVersion 1"
 ---
 
@@ -171,11 +171,18 @@ Treat captured commands as data. The viewer works offline.
 
 ## Native policy before wrapping
 
+When available, use `mcpm guard status --client codex --coverage` for a
+read-only inventory of one selected Codex user file. Match numbered rows
+to server keys sorted by UTF-16 code unit. Stop on partial, missing or
+unreadable input. Even complete results leave policy, session loading and
+enforcement unknown. Verify both loading and enforcement independently
+for the same server and session before claiming protection.
+
 For one explicitly authorized Codex user stdio entry, check help first.
 Use only a signed-out, file-based setup on macOS or Linux with a dedicated
 `[mcp_servers.<name>]` table in the user `config.toml`. Stop the server and
 preview with `mcpm guard enable --client codex --server <name> --dry-run`.
-Keep both selectors for enable, status and disable. Preview disable with
+Keep both selectors for enable, single-server status and disable. Preview disable with
 `--dry-run` too. Mixed transports, `--confine` and `--allow-unguarded` are
 unsupported. Stop if local policy denies the original command or its wrapper,
 or if policy is unknown. Avoid setups with cloud, project or session overrides.
