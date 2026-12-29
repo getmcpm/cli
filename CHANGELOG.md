@@ -8,6 +8,12 @@ _Add entries here, never under a stamped version_ — a release commit renames t
 heading, and a branch that wrote beneath it merges without conflict straight into a
 published section (it happened to #170).
 
+### Added
+
+- `mcpm guard status --client codex --coverage` reports [Guard configuration](docs/GUARD.md#codex-guard-coverage)
+  for one Codex user file. It counts unknown and unsupported entries and
+  leaves session loading and enforcement unknown.
+
 ## [0.56.0] - 2026-12-29
 
 ### Fixed

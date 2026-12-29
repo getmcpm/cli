@@ -12,7 +12,7 @@ import { readBoundedBytes } from "../config/read-bounded-json.js";
 import { assertNotSymlink, stageFile, writeFileAtomic } from "../utils/fs.js";
 import { isChildOnlyEnvKey } from "./child-env.js";
 import { codexPolicyAllows, parseToml } from "./codex-policy.js";
-import { defaultWrapContext, unwrapEntry, wrapEntry } from "./wrap.js";
+import { defaultWrapContext, unwrapEntry, wrapEntry, type WrapContext } from "./wrap.js";
 
 const literal = z.string().refine(s => !s.includes("\0"));
 const key = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/).refine(k =>
@@ -63,24 +63,37 @@ function hasMarker(args: string[] = []): boolean {
     args.includes("--inner") || args.includes("--orig-hash") || args.includes("--codex-home");
 }
 
-async function readLaunch(home: string, name: string) {
-  requireSafe(isAbsolute(home) && normalize(home) === home && /^[A-Za-z0-9_][A-Za-z0-9_-]*$/.test(name));
+const serverName = /^[A-Za-z0-9_][A-Za-z0-9_-]*$/;
+
+async function readUserConfig(home: string) {
+  requireSafe(isAbsolute(home) && normalize(home) === home);
   const file = join(home, "config.toml");
-  const { bytes, identity } = await readBoundedBytes(file);
+  const { state, bytes, identity } = await readBoundedBytes(file);
+  if (state === "missing") return;
   requireSafe(bytes && isUtf8(bytes));
   const source = bytes.toString("utf8");
   const config = parseToml(source);
-  const servers = config.mcp_servers as TomlTable;
-  requireSafe(servers && Object.getPrototypeOf(servers) === null && Object.hasOwn(servers, name));
-  const raw = servers[name] as TomlTable;
+  const servers = (config.mcp_servers ?? Object.create(null)) as TomlTable;
+  requireSafe(Object.getPrototypeOf(servers) === null);
+  return { file, source, identity, config, servers };
+}
+
+function parseStdio(raw: unknown) {
   const entry = stdio.parse(raw);
   const keys = [...Object.keys(entry.env ?? {}), ...(entry.env_vars ?? []).map(v => typeof v === "string" ? v : v.name)];
   requireSafe(new Set(keys).size === keys.length);
   // Only key names go in the marker. Never resolve or rewrite an env value.
   const env = Object.fromEntries(keys.map(k => [k, ""]));
   const current = { command: entry.command, args: entry.args, env };
-  const ctx = defaultWrapContext([process.execPath, await realpath(process.argv[1])]);
-  const args = entry.args ?? [];
+  return { current, keys };
+}
+
+async function wrapContext() {
+  return defaultWrapContext([process.execPath, await realpath(process.argv[1])]);
+}
+
+function inspectLaunch(home: string, name: string, current: McpServerEntry, ctx: WrapContext) {
+  const args = current.args ?? [];
   const wrapped = hasMarker(args);
   // Do not probe a package path supplied by an arbitrary server.
   if (wrapped) requireSafe(current.command === ctx.mcpmBinary && (!ctx.scriptPath || args[0] === ctx.scriptPath));
@@ -89,7 +102,64 @@ async function readLaunch(home: string, name: string) {
   const wrapper = wrapEntry(name, original, { ...ctx, codexHome: home });
   requireSafe(unwrapEntry(wrapper));
   if (wrapped) requireSafe(isDeepStrictEqual(wrapper.args, args));
-  return { file, source, identity, config, raw, original, wrapper, wrapped, keys };
+  return { original, wrapper, wrapped };
+}
+
+async function readLaunch(home: string, name: string) {
+  requireSafe(serverName.test(name));
+  const snapshot = await readUserConfig(home);
+  requireSafe(snapshot && Object.hasOwn(snapshot.servers, name));
+  const raw = snapshot.servers[name] as TomlTable;
+  const { current, keys } = parseStdio(raw);
+  return { ...snapshot, raw, keys, ...inspectLaunch(home, name, current, await wrapContext()) };
+}
+
+const remote = stdio.omit({ command: true, args: true, env: true, env_vars: true, cwd: true }).extend({
+  url: literal.refine(s => /^https?:\/\/[^\s/\\]\S*$/i.test(s) && URL.canParse(s)),
+  http_headers: z.record(literal, literal).optional(),
+  env_http_headers: z.record(literal, literal).optional(),
+  bearer_token_env_var: literal.optional(),
+});
+
+// One snapshot. Never probe policy, accounts or runtime state to fill evidence gaps.
+export async function runCodexCoverage(): Promise<void> {
+  const home = codexHome();
+  const snapshot = await readUserConfig(home).catch(() => null);
+  if (!snapshot) {
+    process.stdout.write(`Codex user config: ${snapshot === null ? "unreadable" : "missing"}\ndeclared=unknown verified-protected=0\n`);
+    process.exitCode = 1;
+    return;
+  }
+  const ctx = await wrapContext().catch(() => null);
+  const counts = { "plain-stdio": 0, "guard-wrapper": 0, disabled: 0, unsupported: 0, unknown: 0 };
+  const rows = Object.keys(snapshot.servers).sort().map((name, i) => {
+    let state: keyof typeof counts;
+    try {
+      requireSafe(serverName.test(name));
+      const raw = snapshot.servers[name] as TomlTable;
+      if (raw.url !== undefined) {
+        state = remote.parse(raw).enabled === false ? "disabled" : "unsupported";
+      } else {
+        const { current } = parseStdio(raw);
+        const wrapped = hasMarker(current.args);
+        if (wrapped) {
+          requireSafe(ctx);
+          inspectLaunch(home, name, current, ctx);
+        }
+        state = raw.enabled === false ? "disabled" : wrapped ? "guard-wrapper" : "plain-stdio";
+      }
+    } catch { state = "unknown"; }
+    counts[state]++;
+    return `#${i + 1} configured=${state} session=unknown loading=unknown enforcement=unknown protection=unknown`;
+  });
+  const completeness = counts.unknown ? "partial" : rows.length ? "complete" : "empty";
+  const summary = Object.entries(counts).map(([key, count]) => `${key}=${count}`).join(" ");
+  process.stdout.write([
+    `Codex user config: ${completeness} (row numbers follow sorted server keys, names withheld, policy unknown)`,
+    `declared=${rows.length} ${summary} verified-protected=0`,
+    ...rows, "",
+  ].join("\n"));
+  if (counts.unknown) process.exitCode = 1;
 }
 
 type Launch = Awaited<ReturnType<typeof readLaunch>>;

@@ -117,14 +117,16 @@ export function registerGuardCommand(program: Command, disconnect?: AbortSignal)
   guard
     .command("status")
     .description("Show which clients + servers are currently wrapped")
-    .addOption(new Option("--client <name>", "inspect one Codex user entry").choices(["codex"]))
-    .option("--server <name>", "required with --client codex")
-    .action(async (opts: { client?: string; server?: string }) => {
+    .addOption(new Option("--client <name>", "inspect Codex user configuration").choices(["codex"]))
+    .option("--server <name>", "inspect one entry with --client codex")
+    .addOption(new Option("--coverage", "report declarations in one Codex user file (requires --client codex)").conflicts("server"))
+    .action(async (opts: { client?: string; server?: string; coverage?: boolean }) => {
       if (opts.client === "codex") {
-        const { runCodexGuard } = await import("../guard/codex.js");
+        const { runCodexGuard, runCodexCoverage } = await import("../guard/codex.js");
+        if (opts.coverage) return runCodexCoverage();
         return runCodexGuard("status", opts);
       }
-      if (opts.server !== undefined) throw new Error("Status selection requires --client codex.");
+      if (opts.server !== undefined || opts.coverage) throw new Error("Status selection requires --client codex.");
       const { runStatusCommand } = await import("../guard/cli.js");
       await runStatusCommand({ write: (s) => process.stdout.write(s) });
     });

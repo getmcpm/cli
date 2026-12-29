@@ -79,6 +79,26 @@ async function run(action: string, extra: string[] = [], server = "demo", code =
   }
 }
 
+test("coverage reads one user snapshot and leaves policy to single-server status", async () => {
+  await run("enable");
+  const saved = await read();
+  await writeFile(requirements, "mcp_servers = {}");
+  const reader = await import("../../config/read-bounded-json.js");
+  const inspect = vi.spyOn(reader, "inspect");
+  const readBytes = vi.spyOn(reader, "readBoundedBytes");
+  const report = () => run("status", ["--coverage"], "");
+  expect(await report()).toContain("disabled=1 unsupported=1 unknown=0 verified-protected=0");
+  expect(readBytes.mock.calls).toEqual([[file]]);
+  expect(inspect).not.toHaveBeenCalled();
+  expect(await run("status", [], "demo", 1)).toMatch(/policy/);
+  for (const changed of [saved.replace("SECRET-arg", "changed"), saved.replace("API_KEY", "NEW_KEY"),
+    saved.replace(home, root)]) {
+    expect(changed === saved).toBe(false);
+    await writeFile(file, changed);
+    expect(await run("status", ["--coverage"], "", 1)).toContain("disabled=0 unsupported=1 unknown=1");
+  }
+});
+
 test("explicit one-server preview, private snapshots, atomic replacement, idempotence and byte-exact rollback", async () => {
   expect(CLIENT_IDS).not.toContain("codex");
   expect(await run("enable", ["--dry-run"])).toMatch(/- .*stdio.*\n\+ .*guard/i);

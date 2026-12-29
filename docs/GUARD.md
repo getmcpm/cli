@@ -495,11 +495,49 @@ Reports recognized wrappers and configuration issues by client. It does not
 list tool pins, show the active policy or confirm runtime protection.
 
 Use `mcpm guard status --client codex --server <name>` for a single Codex
-user entry. Without selectors, status skips Codex.
+user entry or [`--coverage`](#codex-guard-coverage) for the selected user file.
+Without selectors, status skips Codex.
 
 Wrapper recognition checks the launcher and complete marker, including its original-entry hash. Bare/absolute `mcpm` (`mcpm.cmd`/`mcpm.exe` on Windows) launchers and Node scripts resolved to an installed `@getmcpm/cli` package's declared `dist/index.js` bin are supported, including npm/npx caches, global installs, development checkouts and older Node paths. Runtime arguments of another server are not proof of a guard wrapper and remain enrollable.
 
 Malformed markers, missing package paths and pre-hash legacy wrappers are ambiguous: status/doctor report them without counting them guarded, and enable/disable/update refuse to rewrite them. Recognition is static configuration evidence: it does not authenticate binary bytes or forged package metadata, prove an old Node still exists, or prove the client loaded the wrapper. A moved script with an arbitrary alias may need manual recovery because its former identity cannot be inferred.
+
+### Codex Guard coverage
+
+Run `mcpm guard status --client codex --coverage` to decide which declarations
+need independent verification. For example, [store audit](AUDIT-REPORT.md)
+can report an empty inventory while the selected user file declares both a
+plain server and a Guard wrapper. Neither has verified protection from this check.
+
+The report reads one bounded UTF-8 snapshot of `$CODEX_HOME/config.toml`
+(default `~/.codex/config.toml`, maximum 1 MiB, no symlink components).
+It skips project files, other profiles, policy, accounts, pins and logs.
+It never starts a client, server or scanner, contacts the registry or writes
+state. Use `--server` separately for the existing single-entry policy check.
+
+Match row numbers starting at 1 to the keys under `mcp_servers` sorted by
+UTF-16 code unit, case sensitive. Names and values are withheld. Each row
+counts once, including any malformed declaration.
+
+| Configured state | What the file establishes |
+| --- | --- |
+| `plain-stdio` | A supported stdio declaration without a Guard marker |
+| `guard-wrapper` | The wrapper matches this installation, server key, home, original launch and declared environment keys |
+| `disabled` | An otherwise recognized declaration has `enabled = false` |
+| `unsupported` | An HTTP(S) URL declaration outside the stdio relay |
+| `unknown` | Invalid name, ambiguous wrapper, mixed transports or fields outside the validated shapes, even if disabled |
+
+**Complete** and **empty** exit 0. Review every row before relying on Guard.
+**Partial** exits 1 and retains valid siblings. Resolve unknown entries before
+relying on the inventory. **Missing** and **unreadable** (including malformed
+TOML or an unsafe source) exit 1 with an unknown total. Check the selected
+home and file before retrying.
+
+Configuration does not establish edit eligibility, effective policy or
+runtime behavior. Session, observed loading, enforcement and protection stay
+unknown for every row. `verified-protected=0` counts confirmed protections only.
+Require independent loading and enforcement evidence for the same server
+and session before claiming protection.
 
 ### Recovering an ambiguous wrapper
 
