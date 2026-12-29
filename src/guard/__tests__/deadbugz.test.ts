@@ -227,7 +227,7 @@ describe("#58 fix — FP safety: a real list_changed upgrade is never penalized"
 });
 
 describe("Deadbugz — later session, a durable pin already exists from a prior benign session", () => {
-  test("description-ONLY poisoning against a pinned baseline degrades to WARN, not BLOCK", () => {
+  test("description-only drift warns against a pinned baseline while the content finding blocks", () => {
     const pins = durablePin(BENIGN_DESCRIPTION, BENIGN_SCHEMA);
     const state = freshState();
 
@@ -290,8 +290,7 @@ describe("Deadbugz — the prompts/get channel the disclosure also names", () =>
     expect(result).toEqual({ action: "pass", findings: [] });
   });
 
-  // Original regression label describes the pre-fix result.
-  test("realistic exfil-instruction wording scores ZERO pattern findings (prompt_content catalog floor)", () => {
+  test("concealed access instructions in a retrieved prompt trigger a content warning", () => {
     const result = inspectChildFrame(poisonedPromptMsg, emptyPinsFile(), freshState());
     expect(result.action).toBe("warn");
     expect(result.findings.map((f) => f.signature_id)).toEqual(["owasp-mcp-2-instruction-injection-in-prompt"]);

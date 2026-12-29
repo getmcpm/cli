@@ -133,6 +133,9 @@ describe("#58 residual — first-ever session, poisoned twin REPLACES the truste
     const pins = durablePin(TRUSTED, BENIGN_DESCRIPTION, BENIGN_SCHEMA);
     const flipped = inspectChildFrame(one(CYRILLIC_TWIN, POISONED_DESCRIPTION, POISONED_SCHEMA), pins, freshState());
     expect(flipped.action).toBe("block");
+    expect(flipped.findings).toContainEqual(
+      expect.objectContaining({ signature_id: "schema-drift", severity: "critical" }),
+    );
   });
 });
 
@@ -349,6 +352,9 @@ describe("review regression — a twin must never take the incumbent out of insp
       freshState(),
     );
     expect(res.action).toBe("block");
+    expect(res.findings).toContainEqual(
+      expect.objectContaining({ signature_id: "schema-drift", severity: "critical" }),
+    );
   });
 
   test("first session: a twin pair up front does not stop the later poisoned replace BLOCKING", () => {
@@ -365,6 +371,9 @@ describe("review regression — a twin must never take the incumbent out of insp
     state.revalidationArmed = true;
     const res = inspectChildFrame(one(TRUSTED, POISONED_DESCRIPTION, POISONED_SCHEMA), pins, state);
     expect(res.action).toBe("block");
+    expect(res.findings).toContainEqual(
+      expect.objectContaining({ signature_id: "schema-drift", severity: "critical" }),
+    );
   });
 
   test("mid-session: carrying a twin in every poisoned frame does not evade the F3 guard", () => {
@@ -380,6 +389,9 @@ describe("review regression — a twin must never take the incumbent out of insp
       state,
     );
     expect(res.action).toBe("block");
+    expect(res.findings).toContainEqual(
+      expect.objectContaining({ signature_id: "schema-drift-in-session", severity: "critical" }),
+    );
   });
 
   test("a planted colliding PIN pair does not permanently disarm drift (fail-closed, not open)", () => {
@@ -489,6 +501,9 @@ describe("review regression — raw and canonical slots must not alias", () => {
       state,
     );
     expect(res.action).toBe("block");
+    expect(res.findings).toContainEqual(
+      expect.objectContaining({ signature_id: "schema-drift-in-session", severity: "critical" }),
+    );
   });
 });
 
