@@ -182,6 +182,53 @@ authenticity, CI or native-client claim.
 Run `node --test scripts/tool-change-demo/self-check.mjs` after the build
 to check the evidence and try the restart fixture without a saved pin.
 
+### Benchmark stateful tool changes
+
+From the same development checkout on macOS or Linux, run the benchmark
+and its regression tests. This uses the local build and synthetic stdio
+peers only. The scripts stay outside the npm package.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run build
+node scripts/stateful-guard-bench/run.mjs
+pnpm test scripts/stateful-guard-bench --maxWorkers=2
+```
+
+Each row starts in a new temporary home with default policy. The
+[expected labels](../scripts/stateful-guard-bench/cases.mjs) are fixed
+before capture. All relists follow a `notifications/tools/list_changed`
+notification. Restart and reset receive the same notification and changed
+offer on their first list in a new process.
+
+| Row | Available baseline at measured list | Expected evidence |
+| --- | --- | --- |
+| first | None | Forward and pin `lookup(city)` |
+| unchanged | Session | Forward the identical list without a finding |
+| wording | Session | Warn on cosmetic drift and forward the edit |
+| schema | Session | Block added optional `units` |
+| restart | Original pin from a completed seed session | Block the same addition |
+| reset | None | Forward and pin the expanded definition |
+| combined | Session | Block with both the inert description marker finding and critical schema drift |
+
+The runner checks the server's mirrored offer, complete client trace, pin
+hashes and integrity sidecar, diagnostics and Guard events. A pass requires
+exact forwarding and no event or diagnostic. A block requires a matching
+`-32099` error. Only the first finding appears in that error, so the combined
+row checks both findings in the event. The baseline column describes what
+was available. Schema-only errors also identify the comparison Guard used.
+First observation establishes a local reference and can pin an unsafe tool.
+
+JSON on stdout separates content and drift signature IDs, combined action
+and client outcome. Check every row's `issues` for misses, false blocks,
+warning/block substitutions, other mismatches or evidence gaps. Unsupported
+platforms and unobserved or inconsistent evidence fail the run, as does any
+mismatch. Exit 0 requires seven complete matches. Compare only runs with
+equivalent inputs, starting state, protocol, policy, capabilities and
+observation points. Record the Node version, build, lockfile and harness
+digests alongside the checkout revision. The source version is a placeholder.
+Keep these results separate from the 57-case stateless benchmark.
+
 ## Codex user stdio
 
 Use a stable installation of `@getmcpm/cli`. Its executable is `mcpm`.

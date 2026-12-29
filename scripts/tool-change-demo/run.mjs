@@ -14,9 +14,9 @@ const server = join(import.meta.dirname, 'server.mjs');
 const read = path => readFileSync(path, 'utf8');
 const sha = text => 'sha256:' + createHash('sha256').update(text).digest('hex');
 const notice = { jsonrpc: '2.0', method: 'notifications/tools/list_changed' };
-const initParams = { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'demo', version: '1' } };
+export const initParams = { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'demo', version: '1' } };
 
-function readPin(home) {
+export function readPin(home) {
   const path = join(home, '.mcpm/pins.json');
   const pins = read(path);
   assert.equal(read(path + '.integrity').trim(), sha(pins));
