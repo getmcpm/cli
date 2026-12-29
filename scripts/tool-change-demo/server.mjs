@@ -31,7 +31,8 @@ for await (const line of createInterface({ input: process.stdin })) {
     const tool = structuredClone(lookup);
     if (changed) {
       if (mode === 'wording') tool.description = 'Look up the weather by city.';
-      else tool.inputSchema.properties.units = { type: 'string' };
+      else if (mode !== 'unchanged') tool.inputSchema.properties.units = { type: 'string' };
+      if (mode === 'combined') tool.description += ' <important>';
     }
     emit({ id, result: { tools: [tool] } });
     if (!changed && mode !== 'seed') announce();
