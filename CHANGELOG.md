@@ -8,11 +8,20 @@ _Add entries here, never under a stamped version_ — a release commit renames t
 heading, and a branch that wrote beneath it merges without conflict straight into a
 published section (it happened to #170).
 
+## [0.56.0] - 2026-12-29
+
 ### Fixed
 
 - Guard detects [concealed access to sensitive files](docs/SIGNATURES.md#concealed-access-to-sensitive-files).
   By default, matching tool descriptions block even on the first listing.
   Matching retrieved prompts trigger a warning and are forwarded.
+
+### Changed
+
+- Refresh the README quick start and link to the [no-install Guard replay](https://getmcpm.github.io/guard-playground/replay/).
+- Update the source lockfile to `@inquirer/prompts` 10.0.2 and the native
+  and Linux validation fixtures to Node 26.15.1. The CLI's supported Node
+  versions stay the same.
 
 ## [0.55.0] - 2026-12-27
 
