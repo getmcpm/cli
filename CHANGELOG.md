@@ -8,11 +8,18 @@ _Add entries here, never under a stamped version_ — a release commit renames t
 heading, and a branch that wrote beneath it merges without conflict straight into a
 published section (it happened to #170).
 
+## [0.57.0] - 2026-12-30
+
 ### Added
 
 - `mcpm guard status --client codex --coverage` reports [Guard configuration](docs/GUARD.md#codex-guard-coverage)
   for one Codex user file. It counts unknown and unsupported entries and
   leaves session loading and enforcement unknown.
+- Bash completion offers compatible selectors for Codex Guard status.
+- The [stateful Guard benchmark](docs/GUARD.md#benchmark-stateful-tool-changes)
+  checks seven synthetic sequences, including restart with a saved pin
+  and reset without one. Run it from a source checkout. Its results are
+  separate from the 57-case stateless benchmark.
 
 ## [0.56.0] - 2026-12-29
 
