@@ -64,6 +64,33 @@ _mcpm_completions() {
         enable|disable) clients="${CLIENT_IDS.join(" ")} codex" ;;
         status) clients="codex" ;;
       esac
+      if [[ "\${COMP_WORDS[2]}" == disable || "\${COMP_WORDS[2]}" == status ]]; then
+        local i option client="" selected=""
+        for ((i=3; i<COMP_CWORD; i++)); do
+          option="\${COMP_WORDS[i]}"
+          case "$option" in
+            --client=*) client="\${option#*=}" ;;
+            --coverage|--server=*) selected=1 ;;
+            --client|--server)
+              # Bash can split --client=codex at the equals sign.
+              [[ "\${COMP_WORDS[i+1]}" == = ]] && ((i++))
+              ((i++))
+              if [[ "$option" == --client ]]; then
+                client="\${COMP_WORDS[i]}"
+              else
+                selected=1
+                # A server value can look like a flag, including --client.
+                ((i >= COMP_CWORD)) && return 0
+                ((i == COMP_CWORD-1)) && prev=""
+              fi
+              ;;
+            --) return 0 ;;
+          esac
+        done
+        case "$client" in
+          "'codex'"|'"codex"') client=codex ;;
+        esac
+      fi
       ;;
   esac
 
@@ -103,25 +130,14 @@ _mcpm_completions() {
       guard:enable) flags+=" --dry-run --server" ;;
       guard:disable)
         flags+=" --server"
-        local i option client=""
-        for ((i=3; i<COMP_CWORD; i++)); do
-          option="\${COMP_WORDS[i]}"
-          case "$option" in
-            --client=*) client="\${option#*=}" ;;
-            --client|--server)
-              # Bash can split --client=codex at the equals sign.
-              [[ "\${COMP_WORDS[i+1]}" == = ]] && ((i++))
-              ((i++))
-              [[ "$option" == --client ]] && client="\${COMP_WORDS[i]}"
-              ;;
-            --) return 0 ;;
-          esac
-        done
-        case "$client" in
-          codex|"'codex'"|'"codex"') flags+=" --dry-run" ;;
-        esac
+        [[ "$client" == codex ]] && flags+=" --dry-run"
         ;;
-      guard:status) flags+=" --server" ;;
+      guard:status)
+        if [[ -z "$selected" ]]; then
+          flags+=" --server"
+          [[ "$client" == codex ]] && flags+=" --coverage"
+        fi
+        ;;
       up:*) flags+=" --profile --dry-run --yes" ;;
       review-artifacts:*) flags+=" --profile --json" ;;
       secrets:get) flags+=" --reveal" ;;

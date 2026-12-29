@@ -1288,7 +1288,7 @@ url='SECRET'
         expect(result.code).toBe(unknown ? 1 : 0);
         expect(result.stderr).toBe("");
         expect(result.stdout.trimEnd().split("\n")).toEqual([
-          `Codex user config: ${unknown ? "partial" : "complete"} (sorted by server key, policy unknown)`,
+          `Codex user config: ${unknown ? "partial" : "complete"} (row numbers follow sorted server keys, names withheld, policy unknown)`,
           `declared=${expected.length} plain-stdio=1 guard-wrapper=1 disabled=1 unsupported=1 unknown=${unknown} verified-protected=0`,
           ...expected.map((state, i) => `#${i + 1} configured=${state} ${evidence}`),
         ]);

@@ -24,6 +24,25 @@ describe("handleCompletions", () => {
       expect(complete("install")).toContain("claude-desktop");
       expect(complete("install")).not.toContain("codex");
       for (const action of ["enable", "disable", "status"]) expect(suggestions("guard", action, "--client", "")).toContain("codex");
+      const status = (...args: string[]) => suggestions("guard", "status", ...args);
+      expect(status("--client", "codex", "--co")).toEqual(["--coverage"]);
+      expect(status("--client", "codex", "--coverage", "--s")).toEqual([""]);
+      expect(status("--client", "codex", "--server", "demo", "--co")).toEqual([""]);
+      for (const value of ["codex", "'codex'", '"codex"']) {
+        for (const client of [["--client", value], ["--client=" + value], ["--client", "=", value]]) {
+          expect(status(...client, "--")).toEqual(expect.arrayContaining(["--server", "--coverage"]));
+        }
+      }
+      for (const selected of [["--coverage"], ["--server=demo"], ["--server", "=", "'demo'"], ["--server", "--client=codex"]]) {
+        const flags = status(...selected, "--client", "codex", "--");
+        expect(flags).not.toContain("--coverage");
+        expect(flags).not.toContain("--server");
+      }
+      expect(status("--co")).toEqual([""]);
+      expect(status("--client=codex", "--client", "vscode", "--co")).toEqual([""]);
+      expect(status("--server", "--client", "")).toEqual([""]);
+      expect(status("--client=codex", "--server", "--")).toEqual([""]);
+      expect(status("--client=codex", "--", "--")).toEqual([""]);
       const disable = (...args: string[]) => suggestions("guard", "disable", ...args, "--d");
       expect(disable("--client", "codex", "--server", "demo")).toEqual(["--dry-run"]);
       expect(disable("--client=codex")).toEqual(["--dry-run"]);

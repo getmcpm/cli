@@ -155,7 +155,7 @@ export async function runCodexCoverage(): Promise<void> {
   const completeness = counts.unknown ? "partial" : rows.length ? "complete" : "empty";
   const summary = Object.entries(counts).map(([key, count]) => `${key}=${count}`).join(" ");
   process.stdout.write([
-    `Codex user config: ${completeness} (sorted by server key, policy unknown)`,
+    `Codex user config: ${completeness} (row numbers follow sorted server keys, names withheld, policy unknown)`,
     `declared=${rows.length} ${summary} verified-protected=0`,
     ...rows, "",
   ].join("\n"));
