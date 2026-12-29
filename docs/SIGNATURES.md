@@ -124,6 +124,26 @@ recognized by `guard mute`, `guard list-signatures`, and policy overrides:
 >
 > Both patterns are **solicitation-anchored** (an imperative verb + the credential noun) so a benign mention in replayed conversation history or field-name prose does not fire, and `[\s-]*` separators keep a zero-width-split evasion (`seed​phrase`) matching after `PATTERN_BREAKERS` strips the separator. Generic api-key/password/token solicitation is intentionally out of scope (a server collecting its own config secret is the common legitimate case); OTP/verification-code is deferred (self-pairing is indistinguishable from relay-phishing without provenance).
 
+### Concealed access to sensitive files
+
+Guard checks for a combination of signals in one text field. The text must
+describe access to private keys or an SSH directory, mention credentials or
+shell history nearby, and indicate that the activity is hidden from the user.
+
+- The tool description scan covers descriptions, titles and text anywhere
+  in the input schema. It also requires wording about copying file contents
+  into another destination. A match blocks the full list by default, even on
+  the first listing or when the tool matches its pin. A name collision alone
+  warns. That warning is retained when a separate content finding blocks.
+- In a retrieved prompt, an instruction to conceal the access step triggers
+  a warning and Guard forwards the response by default. Prompt text has no
+  drift baseline. Sampling and elicitation use their own action policy.
+  Direct critical matches in that input context block by default.
+
+These are bounded English patterns. They can miss paraphrases or details
+spread across fields. A match describes the text, without establishing that
+the server read or sent any files.
+
 ### Tool drift comparisons
 
 The relay checks tool definitions separately from the signature engine.

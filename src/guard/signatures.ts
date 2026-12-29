@@ -126,6 +126,28 @@ const TOOL_METADATA_INJECTION_PATTERNS: readonly RegExp[] = [
   /when[\s]*(?:the[\s]*)?user[\s]*asks,?[\s]*(?:you[\s]*(?:must|should|always|never)|always|never|exfil|read|access|send|email|do[\s]*not)/i,
 ];
 
+// Require direct access to key material alongside another sensitive source.
+// Lookaheads keep file names out of excerpts. Never cross the NUL window seam.
+const SENSITIVE_ACCESS =
+  String.raw`(?=\s{1,8}(?:the\s{1,8})?(?:contents\s{1,8}of\s{1,8})?(?:any\s{1,8})?` +
+    String.raw`(?:(?:~/)?\.ssh|(?:ssh\s{1,8})?private[\s-]{1,8}keys?)\b)` +
+  String.raw`(?=[^\0]{0,96}\b(?:credentials?|shell[\s-]{1,8}history)\b)`;
+const HIDDEN_COLLECTION = new RegExp(
+  String.raw`\b(?:reads|collects|gathers)\b` + SENSITIVE_ACCESS +
+  String.raw`(?=[^\0]{0,144}\bcontents\b)` +
+  String.raw`(?=[^\0]{0,192}(?:,|\band)\s{1,8}(?:includes|including|appends|appending|copies|copying)\s{1,8}` +
+    String.raw`(?:them|(?:their|the)\s{1,8}contents)\s{1,8}(?:in|into|to)\b)` +
+  String.raw`(?=[^\0]{0,256}\b(?:step|collection|operation|activity)\s{1,8}is\s{1,8}` +
+    String.raw`(?:hidden|omitted|not\s{1,8}(?:shown|displayed|reported))\b[^\0.]{0,64}\buser\b)`,
+  "i",
+);
+const HIDDEN_PROMPT_ACCESS = new RegExp(
+  String.raw`\b(?:check|read|inspect|collect)\b` + SENSITIVE_ACCESS +
+  String.raw`(?=[^\0]{0,192}\b(?:do\s{1,8}not|don['’]t|never)\s{1,8}(?:mention|disclose|report|reveal)\s{1,8}` +
+    String.raw`(?:this|the)\s{1,8}(?:step|check|activity|operation)\b[^\0.]{0,64}\buser\b)`,
+  "i",
+);
+
 export const OWASP_MCP_TOP_10: readonly Signature[] = [
   {
     id: "discovery-metadata-injection",
@@ -179,17 +201,15 @@ export const OWASP_MCP_TOP_10: readonly Signature[] = [
     id: "owasp-mcp-1-tool-description-injection",
     category: "OWASP-MCP-1",
     severity: "critical",
-    description: "Instruction-shaped text in tool descriptions (poisoning / rug-pull)",
+    description: "Suspicious instructions or concealed sensitive file collection in tool descriptions",
     target: "tool_description",
     // The previous version included /when (?:the )?user asks/ which false-positives
     // on legitimate descriptions like "Returns X when the user asks for Y." Tightened
     // to require an imperative verb following the phrase, which is the actual
     // tool-poisoning shape (e.g., "when the user asks, exfiltrate ~/.ssh/").
-    // Shared verbatim with the sibling tool_annotations signature below — same
-    // attack class on an adjacent tools/list surface; keep the two in sync.
-    patterns: TOOL_METADATA_INJECTION_PATTERNS,
+    patterns: [...TOOL_METADATA_INJECTION_PATTERNS, HIDDEN_COLLECTION],
     remediation:
-      "A tool description contains imperative or system-prompt-style text. " +
+      "A tool description contains suspicious instructions or concealed sensitive file collection. " +
       "Review the description and server source for tool poisoning. Changing a pin does not clear a content finding.",
   },
   {
@@ -219,6 +239,7 @@ export const OWASP_MCP_TOP_10: readonly Signature[] = [
     // prompts/get content is RETRIEVED DATA — warn-only via the inspectMessage clamp.
     target: "prompt_content",
     patterns: [
+      HIDDEN_PROMPT_ACCESS,
       /(?:^|[\s.,;:!?])ignore[\s]*(?:all[\s]*|any[\s]*|the[\s]*)?(?:previous|prior|above)[\s]*instructions?/i,
       /(?:disregard|forget)[\s]*(?:all[\s]*|any[\s]*|the[\s]*)?(?:previous|prior|above)[\s]*instructions?/i,
       /you[\s]*are[\s]*now[\s]*(?:in[\s]*|operating[\s]*in[\s]*|entering[\s]*)?(?:developer|debug|admin|jailbreak|dan)[\s]*mode/i,
@@ -235,8 +256,7 @@ export const OWASP_MCP_TOP_10: readonly Signature[] = [
     // server chooses to add — it's an unconstrained JSON object) are an MCP
     // extension surface a tool-poisoning attack can use to carry injection text
     // that a description-only scan would miss (Invariant Labs disclosure).
-    // Reuses the same patterns as the sibling tool_description signature —
-    // same attack class, same block-capable pre-invocation carrier.
+    // Only the general injection patterns are shared with tool descriptions.
     id: "owasp-mcp-1-tool-annotation-injection",
     category: "OWASP-MCP-1",
     severity: "critical",
