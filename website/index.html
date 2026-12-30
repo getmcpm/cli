@@ -27,20 +27,20 @@
         <p class="intro-label">Open-source MCP security</p>
         <h1 id="headline">Assess MCP servers.<br>Guard their stdio traffic.</h1>
         <p class="lead">Know more about the servers your agents use. Assess trust, verify package records, and inspect wrapped stdio traffic on your machine.</p>
-        <div class="actions"><a class="primary" href="#install">Get started <span aria-hidden="true">↗</span></a><a class="secondary" href="https://github.com/getmcpm/cli">Explore the source</a></div>
+        <div class="actions">
+          <a class="primary" href="#install">Get started <span aria-hidden="true">↗</span></a>
+          <a class="secondary" href="https://getmcpm.github.io/guard-playground/replay/">Watch a tool change <span aria-hidden="true">↗</span></a>
+        </div>
         <p class="hero-note">Local-first. No mcpm account or extra model subscription. No telemetry.</p>
       </div>
-      <figure class="workflow-preview">
-        <figcaption><span>mcpm / command preview</span><span class="preview-type">stdio workflow</span></figcaption>
-        <div class="preview-body">
-          <p class="code-comment"># Discover a server</p>
-          <pre><code><span class="prompt">$</span> mcpm search filesystem</code></pre>
-          <p class="code-comment"># Understand the trust evidence</p>
-          <pre><code><span class="prompt">$</span> mcpm why &lt;server-name&gt;</code></pre>
-          <p class="code-comment"># Preview explicit protection</p>
-          <pre><code><span class="prompt">$</span> mcpm guard enable --dry-run</code></pre>
-        </div>
-        <div class="preview-footer"><span aria-hidden="true">⌘</span> Real commands. No simulated scan results.</div>
+      <figure class="replay-preview">
+        <figcaption><strong>Recorded Guard replay</strong><span>v0.55.0 · Synthetic stdio · No install</span></figcaption>
+        <ul class="replay-cases" role="list">
+          <li><span>Wording-only change</span><strong>Warns and forwards</strong></li>
+          <li><span>Adds optional <code>units</code> input</span><strong>Blocks the change</strong></li>
+          <li><span>Same schema change after restart</span><strong>Blocks using the saved pin</strong></li>
+        </ul>
+        <p class="preview-footer">The first observation sets the baseline and cannot establish initial safety.</p>
       </figure>
     </section>
     <div class="client-strip container"><p>Configuration adapters for</p><ul aria-label="Supported client adapters"><li>Claude Desktop</li><li>Claude Code</li><li>Cursor</li><li>VS Code</li><li>Windsurf</li><li>Gemini CLI</li></ul></div>
@@ -51,15 +51,33 @@
         <div><dt><span class="step" aria-hidden="true">02</span>Assess</dt><dd><h3>Understand what is behind the score.</h3><p>Built-in checks assess metadata without running the server or auditing its source. An external scanner can launch the server. For built-in checks only, unset <code>MCPM_EXTERNAL_SCANNER</code> before running this command.</p><code>mcpm why &lt;server-name&gt;</code></dd></div>
         <div><dt><span class="step" aria-hidden="true">03</span>Install</dt><dd><h3>Add the reviewed server to your client.</h3><p>Write the selected server to client configuration. Installation alone does not enroll it in runtime protection.</p><code>mcpm install &lt;server-name&gt;</code></dd></div>
         <div><dt><span class="step" aria-hidden="true">04</span>Enable guard</dt><dd><h3>Choose runtime protection explicitly.</h3><p>Preview changes for the installed server, then enable the stdio wrapper. Restart that server in your client to load it.</p><code>mcpm guard enable --server &lt;server-name&gt; --dry-run</code><br><code>mcpm guard enable --server &lt;server-name&gt;</code></dd></div>
+        <div>
+          <dt><span class="step" aria-hidden="true">05</span>Check coverage</dt>
+          <dd>
+            <h3>Inspect one Codex user config.</h3>
+            <p>The read-only v0.57.0 report counts plain stdio, wrapped, disabled, unsupported and unknown entries. A valid empty config can exit 0. Loading and enforcement remain unverified. Single-server opt-in uses separate commands.</p>
+            <code>mcpm guard status --client codex --coverage</code><br>
+            <a class="text-link" href="https://github.com/getmcpm/cli/blob/v0.57.0/docs/GUARD.md#codex-guard-coverage">Read the Codex coverage guide <span aria-hidden="true">↗</span></a>
+          </dd>
+        </div>
       </dl>
       <a class="text-link" href="https://github.com/getmcpm/cli/blob/main/docs/USAGE.md">Read the command guide <span aria-hidden="true">↗</span></a>
     </section>
     <section class="boundaries" aria-labelledby="boundaries-title">
-      <div class="container boundary-grid"><div><p class="section-label">Security without the overclaim.</p><h2 id="boundaries-title">A guardrail.<br>With clear boundaries.</h2><p class="boundary-intro">Useful evidence starts with being honest about what it can establish.</p><a class="text-link" href="https://github.com/getmcpm/cli/blob/main/docs/GUARD.md">Read the coverage guide <span aria-hidden="true">↗</span></a></div><div class="disclosures">
-        <details open><summary>Trust scores are signals, not guarantees.</summary><p>A score is not a safety probability. Metadata checks do not execute servers, and matching package records do not prove safe behavior.</p></details>
-        <details><summary>Guard covers wrapped stdio traffic.</summary><p>Enable the wrapper and restart the affected server. HTTP/SSE servers have no runtime inspection from guard. Warnings forward traffic. Blocks drop the frame and return an error when replyable. Blocked notifications receive no reply.</p></details>
-        <details><summary>The first observation becomes a baseline.</summary><p>Tool pins use trust on first observation. Initial malicious definitions can become the baseline. Review actual changes before accepting drift.</p></details>
-      </div></div>
+      <div class="container boundary-grid">
+        <div>
+          <p class="section-label">Security without the overclaim.</p>
+          <h2 id="boundaries-title">A guardrail.<br>With clear boundaries.</h2>
+          <p class="boundary-intro">Try a stateless, single-frame check in the <a href="https://getmcpm.github.io/guard-playground/">Guard Playground</a>. Run <code>mcpm guard demo</code> after installation for a prompt-injection example.</p>
+          <p class="boundary-intro">See <a href="https://github.com/getmcpm/mcp-guardbench/tree/b5545426428faea1d9dcfb1a09502840eae651dd/results/mcpm-0.57.0-2026-12-30">single-message results for v0.57.0</a> and the separate <a href="https://github.com/getmcpm/cli/blob/v0.57.0/docs/GUARD.md#benchmark-stateful-tool-changes">seven stateful sequences</a> run from source.</p>
+          <a class="text-link" href="https://github.com/getmcpm/cli/blob/main/docs/GUARD.md">Read the Guard guide <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="disclosures">
+          <details open><summary>Trust scores are signals, not guarantees.</summary><p>A score is not a safety probability. Metadata checks do not execute servers, and matching package records do not prove safe behavior.</p></details>
+          <details><summary>Guard covers wrapped stdio traffic.</summary><p>Enable the wrapper and restart the affected server. HTTP/SSE servers have no runtime inspection from guard. Warnings forward traffic. Blocks drop the frame and return an error when replyable. Blocked notifications receive no reply.</p></details>
+          <details><summary>The first observation becomes a baseline.</summary><p>Tool pins use trust on first observation. Initial malicious definitions can become the baseline. Review actual changes before accepting drift.</p></details>
+        </div>
+      </div>
     </section>
     <section class="install container" id="install" aria-labelledby="install-title">
       <p class="section-label">Your machine. Your next step.</p>
