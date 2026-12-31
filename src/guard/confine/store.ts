@@ -17,12 +17,12 @@
  * not the IDE config" case.
  */
 
-import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, unlink } from "node:fs/promises";
 import path from "node:path";
 import lockfile from "proper-lockfile";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import os from "node:os";
-import { fileSha, writeFileAtomic } from "../store-integrity.js";
+import { assertNotSymlink, fileSha, writeFileAtomic } from "../store-integrity.js";
 import {
   CONFINE_FORMAT_VERSION,
   ConfineStoreSchema,
@@ -111,28 +111,35 @@ export async function readConfineStore(): Promise<ConfineStore> {
   return parsed;
 }
 
-/** Write the confine store + refresh the integrity sidecar (atomic, lock-serialized). */
-export async function writeConfineStore(store: ConfineStore): Promise<void> {
+/** Resolve against the latest verified store and return the result of that same update. */
+export async function updateConfineStore<T>(
+  update: (current: ConfineStore) => Promise<{ storeToWrite: ConfineStore | null; result: T }>,
+): Promise<T> {
   const filePath = await confinePath();
   const sidecarPath = await integrityPath();
   await mkdir(path.dirname(filePath), { recursive: true, mode: 0o700 });
 
-  try {
-    await writeFile(filePath, "", { flag: "wx", mode: 0o600 });
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
-  }
+  await assertNotSymlink(filePath, "confine");
+  await assertNotSymlink(filePath + ".lock", "confine");
   const release = await lockfile.lock(filePath, {
+    realpath: false, // Lock before first enrollment without creating an invalid empty store.
     retries: { retries: 5, minTimeout: 10, maxTimeout: 200 },
     stale: 5_000,
   });
   try {
-    const serialized = stringifyYaml(store);
+    const { storeToWrite, result } = await update(await readConfineStore());
+    if (storeToWrite === null) return result;
+    const serialized = stringifyYaml(storeToWrite);
     await writeFileAtomic(filePath, serialized, "confine");
     await writeFileAtomic(sidecarPath, fileSha(serialized), "confine");
+    return result;
   } finally {
     await release();
   }
+}
+
+export async function writeConfineStore(store: ConfineStore): Promise<void> {
+  await updateConfineStore(async () => ({ storeToWrite: store, result: undefined }));
 }
 
 /**

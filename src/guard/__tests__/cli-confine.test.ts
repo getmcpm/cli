@@ -9,6 +9,7 @@ import { describe, expect, test, beforeEach, afterEach, vi } from "vitest";
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import lockfile from "proper-lockfile";
 import { _resetCachedStorePath } from "../../store/index.js";
 import { getConfigPath } from "../../config/paths.js";
 import {
@@ -16,7 +17,7 @@ import {
   runEnableCommand,
   runDoctorConfineCommand,
 } from "../cli.js";
-import { readConfineStore } from "../confine/store.js";
+import { readConfineStore, withProfile, writeConfineStore } from "../confine/store.js";
 import { hashConfineProfile } from "../confine/profile.js";
 
 let tmpHome: string;
@@ -53,6 +54,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   _resetCachedStorePath();
   rmSync(tmpHome, { recursive: true, force: true });
@@ -123,17 +125,78 @@ describe("computeConfineMarkers", () => {
     expect(store.servers["fs-mcp"]?.tier).toBe("standard");
   });
 
-  test("--server filter narrows to one server; merges into an existing store", async () => {
+  test.each(["sequential", "concurrent"])("%s enrollment keeps both filtered servers and their markers", async (mode) => {
     writeCursor({
+      existing: { command: "node" },
       alpha: { command: "node", args: ["a.js"] },
       beta: { command: "node", args: ["b.js"] },
     });
-    await computeConfineMarkers({ server: "alpha", write: collect().write });
-    // Second run enrolls beta; alpha must survive (merge, not clobber).
-    const markers = await computeConfineMarkers({ server: "beta", write: collect().write });
-    expect([...markers.keys()]).toEqual(["beta"]);
+    const enroll = (server: string) => computeConfineMarkers({ client: "cursor", server, write: collect().write });
+    await enroll("existing");
+    const existing = (await readConfineStore()).servers.existing;
+    if (mode === "concurrent") {
+      // Both writers must reach the lock before either acquires it.
+      const lock = lockfile.lock;
+      const ready = Promise.withResolvers<void>();
+      vi.spyOn(lockfile, "lock")
+        .mockImplementationOnce(async (...args) => { await ready.promise; return lock(...args); })
+        .mockImplementationOnce((...args) => { ready.resolve(); return lock(...args); });
+    }
+    const [alpha, beta] = mode === "concurrent"
+      ? await Promise.all([enroll("alpha"), enroll("beta")])
+      : [await enroll("alpha"), await enroll("beta")];
+    expect([...alpha.keys()]).toEqual(["alpha"]);
+    expect([...beta.keys()]).toEqual(["beta"]);
+    expect(alpha.get("alpha")!.profileHash).not.toBe(beta.get("beta")!.profileHash);
+    const { servers } = await readConfineStore();
+    expect(servers.existing).toEqual(existing);
+    expect(Object.keys(servers).sort()).toEqual(["alpha", "beta", "existing"]);
+    for (const [name, marker] of [...alpha, ...beta]) {
+      const profile = servers[name];
+      expect(marker).toEqual({
+        profileHash: hashConfineProfile(profile),
+        required: profile.require_confine,
+      });
+    }
+  });
+
+  test("uses a required profile enrolled for the same name while waiting for the lock", async () => {
+    writeCursor({ existing: { command: "node" }, probe: { command: "node" } });
+    const enroll = (server: string) => computeConfineMarkers({ client: "cursor", server, write: collect().write });
+    await enroll("existing");
     const store = await readConfineStore();
-    expect(Object.keys(store.servers).sort()).toEqual(["alpha", "beta"]);
+    const required = { ...store.servers.existing, require_confine: true };
+    const lock = lockfile.lock;
+    vi.spyOn(lockfile, "lock").mockImplementationOnce(async (...args) => {
+      await writeConfineStore(withProfile(store, "probe", required));
+      return lock(...args);
+    });
+    const markers = await enroll("probe");
+    expect(markers.get("probe")).toEqual({ profileHash: hashConfineProfile(required), required: true });
+    expect((await readConfineStore()).servers.probe).toEqual(required);
+  });
+
+  test("refuses a sidecar mismatch introduced before lock acquisition", async () => {
+    writeCursor({ existing: { command: "node" }, probe: { command: "node" } });
+    await computeConfineMarkers({ client: "cursor", server: "existing", write: collect().write });
+    const file = path.join(tmpHome, ".mcpm", "guard-confine.yaml");
+    const before = readFileSync(file);
+    const lock = lockfile.lock;
+    vi.spyOn(lockfile, "lock").mockImplementationOnce((...args) => {
+      writeFileSync(file + ".integrity", "mismatch");
+      return lock(...args);
+    });
+    await expect(computeConfineMarkers({ client: "cursor", server: "probe", write: collect().write }))
+      .rejects.toThrow(/integrity check failed/);
+    expect(readFileSync(file)).toEqual(before);
+    expect(readFileSync(file + ".integrity", "utf8")).toBe("mismatch");
+  });
+
+  test("dry-run returns a marker without creating a store", async () => {
+    writeCursor({ probe: { command: "node" } });
+    const markers = await computeConfineMarkers({ client: "cursor", dryRun: true, write: collect().write });
+    expect(markers.has("probe")).toBe(true);
+    expect(existsSync(path.join(tmpHome, ".mcpm"))).toBe(false);
   });
 
   test("no wrappable stdio servers → empty map, no store write", async () => {
