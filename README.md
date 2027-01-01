@@ -180,6 +180,7 @@ published artifact, compatibility and synchronized companion evidence.
 | Check a committed lock in CI | `mcpm verify --json` |
 | Inspect captured MCP frames without a server | `mcpm guard inspect frames.ndjson --json` |
 | Inventory a project | `mcpm scope /path/to/project --json` |
+| [Preview a stack against VS Code project settings](docs/PROJECT-SCOPE.md#vs-code-reconciliation-preview) | `mcpm preview-vscode /path/to/project --json` |
 | Inventory fixed VS Code/Copilot sources | `mcpm scope /path/to/project --client vscode --json` |
 | Inventory fixed Codex TOML sources | `mcpm scope /path/to/project --client codex --json` |
 | Compare local skill snapshots | `mcpm review-artifacts before.tar after.tar --profile agent-skills-2026-11-06 --json` |

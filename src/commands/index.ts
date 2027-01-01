@@ -31,6 +31,7 @@ import { registerPublishCommand } from "./publish/index.js";
 import { registerOutdatedCommand } from "./outdated.js";
 import { registerGuardCommand } from "./guard.js";
 import { registerSecretsCommand } from "./secrets.js";
+import { registerPreviewVSCodeCommand } from "./preview-vscode.js";
 import { registerScopeCommand } from "./scope.js";
 import { registerReviewArtifactsCommand } from "./review-artifacts.js";
 import { registerWhyCommand } from "./why.js";
@@ -79,6 +80,7 @@ export {
   handleSecretsRemove,
 } from "./secrets.js";
 export type { SecretsDeps } from "./secrets.js";
+export { registerPreviewVSCodeCommand } from "./preview-vscode.js";
 export { registerScopeCommand } from "./scope.js";
 export { registerReviewArtifactsCommand } from "./review-artifacts.js";
 export { registerWhyCommand, handleWhy } from "./why.js";
@@ -111,6 +113,7 @@ export function registerCommands(program: Command, guardDisconnect?: AbortSignal
   registerGuardCommand(program, guardDisconnect);
   registerSecretsCommand(program);
   registerWhyCommand(program);
+  registerPreviewVSCodeCommand(program);
   registerScopeCommand(program);
   registerReviewArtifactsCommand(program);
 }

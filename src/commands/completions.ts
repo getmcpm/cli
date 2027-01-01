@@ -35,7 +35,7 @@ export interface CompletionsDeps {
 // command/subcommand added or removed can't silently leave the completions stale.
 export const SUBCOMMANDS = [
   "search", "install", "info", "list", "remove", "audit", "update", "outdated",
-  "scope", "review-artifacts", "doctor", "init", "import", "serve", "disable", "enable", "alias", "export",
+  "scope", "preview-vscode", "review-artifacts", "doctor", "init", "import", "serve", "disable", "enable", "alias", "export",
   "lock", "up", "verify", "diff", "sync", "publish", "guard", "secrets", "why", "completions",
 ];
 
@@ -139,6 +139,7 @@ _mcpm_completions() {
         fi
         ;;
       up:*) flags+=" --profile --dry-run --yes" ;;
+      preview-vscode:*) flags+=" --file --profile --json" ;;
       review-artifacts:*) flags+=" --profile --json" ;;
       secrets:get) flags+=" --reveal" ;;
     esac
@@ -164,6 +165,7 @@ _mcpm() {
     'update:Check for and apply publication version changes'
     'outdated:Show publication version differences'
     'scope:Inventory fixed project/client sources'
+    'preview-vscode:Preview project VS Code reconciliation'
     'review-artifacts:Compare local USTAR skill/plugin snapshots'
     'doctor:Check MCP setup health'
     'init:Scaffold a starter mcpm.yaml stack file in the current directory'
@@ -237,6 +239,7 @@ complete -c mcpm -n '__fish_use_subcommand' -a audit -d 'Assess servers in the m
 complete -c mcpm -n '__fish_use_subcommand' -a update -d 'Check for updates'
 complete -c mcpm -n '__fish_use_subcommand' -a outdated -d 'Show publication version differences'
 complete -c mcpm -n '__fish_use_subcommand' -a scope -d 'Inventory fixed project/client sources'
+complete -c mcpm -n '__fish_use_subcommand' -a preview-vscode -d 'Preview project VS Code reconciliation'
 complete -c mcpm -n '__fish_use_subcommand' -a review-artifacts -d 'Compare local USTAR skill/plugin snapshots'
 complete -c mcpm -n '__fish_use_subcommand' -a doctor -d 'Check MCP setup health'
 complete -c mcpm -n '__fish_use_subcommand' -a init -d 'Scaffold a starter mcpm.yaml stack file in the current directory'
@@ -264,7 +267,7 @@ complete -c mcpm -n 'contains -- (commandline -opc)[2] remove disable enable ins
 complete -c mcpm -n 'contains -- (commandline -opc)[2] list' -l client -x -a '${CLIENT_IDS.join(" ")}' -d 'Target client'
 complete -c mcpm -n 'contains -- (commandline -opc)[2] guard; and contains -- (commandline -opc)[3] enable disable' -l client -x -a '${CLIENT_IDS.join(" ")} codex' -d 'Target client'
 complete -c mcpm -n 'test (commandline -opc)[2] = guard; and test (commandline -opc)[3] = status' -l client -x -a codex -d 'Inspect a Codex user entry'
-complete -c mcpm -n 'contains -- (commandline -opc)[2] search install list info audit update outdated scope review-artifacts doctor verify diff sync why' -l json -d 'Output as JSON'
+complete -c mcpm -n 'contains -- (commandline -opc)[2] search install list info audit update outdated scope preview-vscode review-artifacts doctor verify diff sync why' -l json -d 'Output as JSON'
 complete -c mcpm -n 'contains -- (commandline -opc)[2] guard; and contains -- (commandline -opc)[3] inspect list-signatures doctor-confine' -l json -d 'Output as JSON'
 complete -c mcpm -n 'contains -- (commandline -opc)[2] publish; and contains -- (commandline -opc)[3] check' -l json -d 'Output as JSON'
 complete -c mcpm -n 'contains -- (commandline -opc)[2] install remove audit update import up' -l yes -s y -d 'Skip confirmation'
