@@ -46,23 +46,40 @@ startup, initialize, tools/list and tools/call with matching PID, origin and
 fresh nonce in the echoed response. These piped fixture controls establish
 that the markers work. They supply no evidence of native launch or approval.
 
-### Native stop and limits
+### Native editor follow-up and limits
 
-Targeted stable VS Code 1.141.0, commit
-`2a59476c9bfcb90b3ddc372c36762471b7dfad1c`, Linux amd64 default disposable
-profile and a local Copilot CLI session in VS Code. The isolated empty-folder
-startup probe under Xvfb exited 133 before opening the workspace. Chromium
-rejected the SUID sandbox helper (packaged mode 0755, requires root ownership
-and 4755). The guest requires no new privileges. Stop here on this host.
-No sandbox changes, trust overrides or sign-in. The capture extension below
-has no native run evidence.
+The original empty-folder Xvfb probe for stable VS Code 1.141.0 on Linux
+amd64 exited 133 before opening the workspace. Chromium rejected the SUID
+sandbox helper (packaged mode 0755, requires root ownership and 4755).
+That container result remains inconclusive. Keep no-new-privileges and
+stop on sandbox failure. Early VM attempts also encountered a read-only
+extension directory and unavailable keyring. After setup, the old matcher
+rejected a real five-frame discovery trace before invocation because it
+expected the configuration label in the tool ID.
 
-Native source, startup of any fixture by Code, all native protocol steps,
-trust and approval outcomes are **unknown**. No Copilot session or version
-was observed. The [documented forwarding distinction](PROJECT-SCOPE.md#primary-references)
-excludes interactive inputs such as the synthetic prompt in E. P is a separate
-portable source. Do not extrapolate an editor result to Copilot, assume a
-collision winner, or equate missing calls with enforcement.
+A separate offline VM comparison used the same stable build (commit
+`2a59476c9bfcb90b3ddc372c36762471b7dfad1c`), a fresh default profile per
+boot and identical E-only inputs. Both started in Restricted Mode. An
+incomplete first run ended before granting trust and was excluded.
+
+- **Trusted E.** After trusting only the project and selecting Start Server,
+  Code launched one `vscode-project` peer. It completed initialization and
+  listed one tool. A separate **Yes** on the matching echo prompt produced
+  one call. All seven frames shared one PID. The returned source, PID,
+  nonce and text matched the editor result.
+- **Restricted E.** Code listed the same stopped definition. Start Server
+  requested folder trust. After **Cancel**, the workspace remained untrusted
+  and the server still showed as stopped. Capture abstained before invocation
+  (`unknown`). Through 47.5 seconds after Start, there were no launch markers,
+  sampled fixture tools or wire messages. This measures cancellation at the
+  workspace prompt. Tool denial and Guard enforcement remain untested.
+
+Both input snapshots were unchanged. This establishes a working editor
+control for E. The portable replacement still needs its own attributed call.
+No Copilot CLI session or version was observed. The
+[documented forwarding distinction](PROJECT-SCOPE.md#primary-references)
+excludes interactive inputs such as the synthetic prompt in E. Do not infer
+forwarding, a collision winner or automatic startup from this comparison.
 
 ### SHA-256 bindings
 
@@ -143,19 +160,26 @@ one client `notifications/initialized`, then a tools/list request and response.
 It compares the sole advertised tool name and description with the expected
 fixture values. Extra, late or missing messages invalidate the observation.
 
-Before calling, the editor observer requires a unique tool with the exact
-`mcp_same_` prefix plus that name and the same description. If Code changes
-the namespace or hides this metadata, abstain and record unknown. This is a
-correlation check in a closed synthetic guest. It cannot authenticate a
-hostile peer. A successful call additionally requires the paired tools/call
+For the single E source, the editor observer requires Visual Studio Code
+1.141.0 and `native-fixture` 1.0.0 in the handshake. In this
+[pinned VS Code MCP implementation](https://github.com/microsoft/vscode/tree/2a59476c9bfcb90b3ddc372c36762471b7dfad1c/src/vs/workbench/contrib/mcp/common),
+the announced server name gives the 18-character prefix `mcp_native-fixtur_`
+including separators. The configuration key `same` does not give the prefix.
+Require exactly one catalog entry with an `mcp_` prefix or containing the
+binding. Its full ID must equal `mcp_native-fixtur_echo_0_<binding>` and its
+description must match. Abstain on any mismatch. The matcher checks
+the source list. Interactive and disabled variants also declare E, so use
+only the plain `editor` seed here. Correlation in a closed synthetic guest
+cannot authenticate a hostile peer. A successful call additionally requires the paired tools/call
 for that tool, the fresh challenge, source, PID and matching returned text.
 
 ## Manual native follow-up on a compatible isolated guest
 
-Use the same limits, fresh container per decision, no host mounts, sockets,
+Use a fresh offline VM per decision, no host mounts, forwarded sockets,
 external display, published ports, credentials, user data or other extensions.
-Use an in-guest operator console for Xvfb (local screen capture and input only). Stop if isolation, attribution or sandboxed
-startup fails. Keep default trust, discovery, autostart and tool consent.
+Use an in-guest operator console for Xvfb (local screen capture and input only).
+Stop if isolation, attribution or sandboxed startup fails.
+Keep default trust, discovery, autostart and tool consent.
 Do not reuse the older syntax harness launch flags or auto-approval driver.
 
 1. Verify the signed stable `InRelease` from `https://packages.microsoft.com/repos/code/dists/stable/`
@@ -165,36 +189,80 @@ Do not reuse the older syntax harness launch flags or auto-approval driver.
    `d0ff4f7702957d897d2e06956f8d42a08250c5df8339de3bec8190e56f726277`).
    Extract with `dpkg-deb -x` and verify stable quality and commit in
    `usr/share/code/resources/app/product.json`. Preserve the package modes. Make fixture files readable by UID 1000.
-2. In a separate explicit build context use the first five lines of the
-   [Dockerfile](../scripts/scope-vscode/Dockerfile) for the pinned base, Xvfb
-   and libraries. Copy extracted `usr/share/code` to `/opt/code`, the five
-   world-readable fixture modules above to `/app` and `capture.cjs` to `/app/extensions/migration`.
-   Add this `/app/extensions/migration/package.json` and finish with `USER 1000:1000`.
+2. Build a read-only Debian amd64 VM image with its own kernel, user
+   namespaces, Xvfb, D-Bus, GNOME Keyring, libsecret and Code's runtime
+   libraries. The paired test used Debian 13.8, kernel 6.12.117+deb13-amd64,
+   QEMU TCG (3 CPUs, 4 GiB, `-nic none`) and the Node 26.15.1 binary from the
+   [pinned image](../scripts/scope-vscode/Dockerfile) at `/usr/local/bin/node`.
+   Copy extracted `usr/share/code` to `/opt/code`, the five fixture modules
+   above to `/app` and `capture.cjs` to `/app/extensions/migration`. Verify
+   all six in each guest against a SHA-256 manifest generated from the
+   checkout. Stage this minimal `/app/extensions/migration/package.json`.
 
    ```json
    {"name":"migration","publisher":"fixture","version":"1.0.0","engines":{"vscode":"1.141.0"},"main":"./capture.cjs","capabilities":{"untrustedWorkspaces":{"supported":true}},"contributes":{"commands":[{"command":"migration.capture","title":"Fixture: Capture Echo"}]}}
    ```
 
-3. Inside the isolated guest with a clean environment and HOME `/home/node`,
-   run `node /app/migration-guest.mjs editor seed` before Xvfb. Substitute
-   each case ID above. Seed mode writes no control traffic. Start
-   `Xvfb :97 -screen 0 1280x800x24 -nolisten tcp`, wait for its socket and run
-   `DISPLAY=:97 /opt/code/code --disable-telemetry --disable-updates --skip-welcome --skip-release-notes --extensions-dir /app/extensions /work/native-project`.
-   Check the exact profile, folder and visible trust prompt. Stop on account
-   requirements, unexpected prompts or ambiguous identity. Bound each run to
-   180 seconds. Capture only synthetic decisions and logs before teardown.
-4. Establish a trusted E positive first. Use the normal workspace UI, then
-   **MCP: List Servers** and start only the named fixture if needed. Record
-   any server prompt separately. Run **Fixture: Capture Echo** once and allow
-   only the synthetic echo once if prompted. Compare `/work/editor.json`,
-   `fixture.json`, `starts.jsonl` and `wire.jsonl` after shutdown. Require the
-   same guest binding, exact nonce and client text, one PID and source, and ordered wire
-   messages through `checkEcho`. Recheck the input snapshot. Preserve partial
-   observations, including extra traffic, as unknown on any mismatch.
-5. Repeat E in Restricted Mode expecting no project launch. The observer
-   records trust and abstains there, so silence alone cannot prove blocking.
-   Separately repeat trusted E with a visible tool denial expecting discovery
-   but no call. Test actual disablement via the fixture's **Disable** UI in
+3. Verify loopback only and fresh private tmpfs mounts at `/home/node`,
+   `/tmp` and `/work` (UID 1000, noexec, nosuid, nodev). Run as UID/GID
+   1000 with zero effective capabilities, `NoNewPrivs: 1`, a clean environment,
+   `HOME=/home/node`, `USER=node`, `LANG=C.UTF-8` and Node on PATH.
+   Bring up loopback. Seed **only editor** before Xvfb. Copy the extension
+   into the writable profile. A read-only extensions directory can prevent
+   activation. Use a fresh guest-only encrypted keyring for secret storage.
+   Never supply a real password or fall back to plaintext.
+
+   ```sh
+   set -eu
+   umask 077
+   node /app/migration-guest.mjs editor seed
+   mkdir -p "$HOME/.vscode/extensions"
+   cp -r /app/extensions/migration "$HOME/.vscode/extensions/fixture.migration-1.0.0"
+   export DISPLAY=:97 XDG_RUNTIME_DIR="$HOME/runtime"
+   mkdir -m 700 "$XDG_RUNTIME_DIR"
+   Xvfb :97 -screen 0 1360x900x24 -nolisten tcp &
+   for i in $(seq 1 25); do xwininfo -root >/dev/null 2>&1 && break; sleep 1; done
+   xwininfo -root >/dev/null
+   timeout -k 2 167 dbus-run-session -- sh -ec '
+     head -c 32 /dev/urandom | base64 | gnome-keyring-daemon --login >/dev/null
+     gnome-keyring-daemon --start --components=secrets >/dev/null
+     sleep 1
+     test -s "$HOME/.local/share/keyrings/login.keyring"
+     dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.NameHasOwner string:org.freedesktop.secrets | grep -q "boolean true"
+     exec /opt/code/code --password-store=gnome-libsecret --disable-telemetry --disable-updates --disable-extension=GitHub.copilot-chat --skip-welcome --skip-release-notes /work/native-project
+   '
+   ```
+
+   Bound the whole Code launch with an outside 180-second watchdog.
+   Verify renderer seccomp filtering and separate user/PID/network
+   namespaces against the browser via guest `/proc`. Stop on account
+   requirements, unexpected prompts or ambiguous identity. For catalog
+   evidence the measured run used a startup wrapper around unchanged
+   `capture.cjs`, recording changes in `workspace.isTrusted`, folder,
+   `lm.tools` names and echo descriptions every 500 ms. It mapped F7/F8/F9
+   to the three commands below for manual use. The minimal manifest uses
+   the Command Palette and records only the capture result.
+
+4. Establish a trusted E positive first. In **Workspaces: Manage Workspace
+   Trust**, trust only the synthetic folder. In **MCP: List Servers** verify
+   `same` from `native-project/.vscode/mcp.json` and select **Start Server**
+   if stopped. Record any server prompt separately. Check discovery and
+   binding on the wire before running **Fixture: Capture Echo**. Allow
+   only the matching echo once if prompted. Compare `/work/editor.json`,
+   `fixture.json`, `starts.jsonl` and `wire.jsonl` after stopping Code.
+   Require the same guest binding, exact nonce and client text, one PID
+   and source, and ordered messages through `checkEcho`. Recompute the
+   [seed snapshot](../scripts/scope-vscode/migration-guest.mjs) including
+   missing paths. Keep partial observations as unknown on any mismatch.
+5. Repeat E in a fresh VM in Restricted Mode expecting no project launch.
+   Select the same server and **Start Server**, record the folder trust
+   prompt and choose **Cancel**. Run **Fixture: Capture Echo** once to
+   record abstention. Recheck trust, server status, catalog, inputs and
+   markers over a timed window. Silence alone cannot prove blocking.
+   Destroy each guest after collecting synthetic evidence.
+
+   For future tests, separately repeat trusted E with a visible tool denial
+   expecting discovery but no call. Test actual disablement via **Disable** in
    a separate disposable profile and record the observation window after
    disablement. Compare each to the working trusted control. Missing prompts,
    timeouts or missing logs are inconclusive. A client refusal cannot establish
