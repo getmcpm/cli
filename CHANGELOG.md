@@ -8,6 +8,8 @@ _Add entries here, never under a stamped version_ — a release commit renames t
 heading, and a branch that wrote beneath it merges without conflict straight into a
 published section (it happened to #170).
 
+## [0.58.0] - 2027-01-02
+
 ### Added
 
 - [`mcpm preview-vscode <project-root>`](docs/PROJECT-SCOPE.md#vs-code-reconciliation-preview)
