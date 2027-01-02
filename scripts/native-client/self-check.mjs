@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import './plugin-lifecycle-self-check.mjs';
 import '../hook-confine/self-check.mjs';
+import '../scope-vscode/migration-self-check.mjs';
 import { assertScopeLockBinding, checkReport as checkVSCodeScopeReport, caseIds as vscodeScopeCases, fixtureFiles as vscodeScopeFiles, nativeFiles as vscodeNativeFiles, cliEnvironment as vscodeScopeEnv, sourceIdentities as vscodeScopeSources } from '../scope-vscode/check.mjs';
 import assert from 'node:assert/strict';
 import { fixtureMetadata, serverName } from './fixture-registry.mjs';
