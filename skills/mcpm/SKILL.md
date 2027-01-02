@@ -2,7 +2,7 @@
 name: mcpm
 description: Discover, assess, verify and manage MCP servers with the @getmcpm/cli package. Use when working with mcpm evidence, project locks or AI client MCP configuration.
 metadata:
-  version: "1.3.13"
+  version: "1.3.14"
   evidence-contract: "mcpm_search, mcpm_info, advertised mcpm_doctor, verify --json and advertised mcpm_audit_report/audit --report-json schemaVersion 1"
 ---
 
@@ -56,6 +56,13 @@ CLI evidence and state the limitation; do not invent fields or upgrade silently.
   A complete fixed-source inventory does not establish complete host coverage,
   effective selection, loading or enforcement. Do not run clients or servers to
   fill unknown fields without authorization.
+- To compare a stack with a VS Code project, check that help advertises
+  `preview-vscode`, then run `mcpm preview-vscode <project-root> --json`.
+  It reads the stack, project `.vscode/mcp.json` and optional local ownership
+  evidence. Exit 0 means clean, 2 means proposed changes, and 1 means blocked
+  or incomplete. It never applies changes. Check portable `.mcp.json` separately
+  with `mcpm scope <project-root> --client vscode --json`. A clean preview
+  cannot prove which server ran.
 - For Codex provenance, use `mcpm scope <project-root> --client codex --json`
   when help advertises the selector. Review only the selected project and
   Codex home TOML source states and declared tool restrictions. Treat same-name
