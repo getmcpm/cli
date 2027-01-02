@@ -8,6 +8,12 @@ _Add entries here, never under a stamped version_ — a release commit renames t
 heading, and a branch that wrote beneath it merges without conflict straight into a
 published section (it happened to #170).
 
+### Added
+
+- [`mcpm preview-vscode <project-root>`](docs/PROJECT-SCOPE.md#vs-code-reconciliation-preview)
+  compares a stack with project `.vscode/mcp.json` and local ownership evidence
+  offline. Use `--json` to distinguish changes from blocked comparisons in CI.
+
 ### Fixed
 
 - Concurrent `mcpm guard enable --confine` commands keep both servers' profiles.

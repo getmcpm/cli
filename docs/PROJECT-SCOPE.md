@@ -138,6 +138,93 @@ forwarded VS Code entries; interactive-input entries are excluded. Workspace
 portable and user portable capabilities also differ. This inventory does not
 normalize formats or resolve those forwarding/activation rules.
 
+## VS Code reconciliation preview
+
+```sh
+mcpm preview-vscode ./project
+mcpm preview-vscode ./project --file stacks/team.yaml --profile dev --json
+```
+
+Select an explicit directory and a stack inside it (default `mcpm.yaml`, paths
+relative to that directory). Only `.vscode/mcp.json` → `servers` is compared.
+Keep personal settings, credentials and machine-specific Guard wrappers out
+of shared configuration. The preview reads no lock, global install list or
+personal client settings. It performs no registry lookup, launch, adoption,
+installation, removal or write. It cannot establish host loading, enforcement,
+consent or launch safety. There is no apply mode.
+
+### Reading the result
+
+Version 1 JSON has `schemaVersion: 1`, `status`, `coverage`, `blockers` (unique
+reason codes) and `entries` sorted by original name in UTF-16 order. Each row
+has `name`, `classification`, `reason` and `effect` (`none`, `change` or `block`).
+Keep server identifiers public. Names outside slash-separated ASCII letters,
+digits, dots, underscores, hyphens and @ use `sha256:` plus the digest of the
+JSON string. Paths, launch fields, values and parser diagnostics are omitted.
+
+| Classification | Reason and consequence |
+|---|---|
+| `new` | `propose-add` only for a confirmed absence without an ownership record |
+| `managed` | Current entry matches its baseline. `unchanged` or `propose-update` compares the declaration with its own baseline |
+| `unmanaged` | `preserve` unrelated entries, including those belonging to another stack (`another-owner`). Even a matching bare URL requires explicit adoption (`adoption-required`, blocked) |
+| `modified` | `entry-changed` blocks replacement or removal even if the declaration disappeared |
+| `conflicting` | `different-definition`, `another-owner` for a desired name, or `missing-entry` under an existing claim blocks reconciliation |
+| `removable` | `strict-only` candidate for an unchanged entry owned by this stack and absent from the entire stack |
+| `unresolved` | `incomplete-input` or `launch-unknown` blocks comparison. A registry version cannot identify a launch. Only exact direct URL strings without declared env or extra entry fields (except optional HTTP type) establish a match without baselines |
+
+`--profile` filters additions and updates (`profile-excluded`, effect `none`).
+Declarations without profiles always participate. Conflicts and edits remain
+visible. The filter never changes membership for removal.
+
+`coverage` reports `stack`, `target`, `ownership` and `complete`. A `missing`
+target confirms absence and a missing local file confers no ownership.
+The stack must be `present`. Each snapshot must be a stable regular UTF-8
+file up to 1 MiB without symlink components. Select a canonical project root.
+Parent traversal in either path, a trailing separator or a final `.` in
+`--file` blocks evaluation before path normalization. The preview rejects YAML aliases,
+non-string keys, duplicate keys, mixed server containers, missing or invalid
+server maps, ambiguous launches and JSON numbers outside canonical safe
+integers. Unsupported input yields `unsafe`, `symlink-skipped`, `not-file`,
+`too-large`, `unreadable` or `malformed`. Any failed source blocks proposals
+for the entire preview. Rows from readable sources remain unresolved.
+Source blockers are `invalid-root`, `stack-unresolved`, `target-unresolved`
+and `ownership-unresolved`. Unresolved comparisons set `complete` to false.
+
+Exit 1 (`blocked`) takes priority over exit 2 (`changes`, including strict-only
+candidates). Otherwise exit 0 (`clean`) means no proposed changes or blockers.
+
+### Local evidence
+
+Each project has an optional local ledger at
+`~/.mcpm/vscode-ownership/<key>.json`. The key is the lowercase hexadecimal
+SHA-256 of the canonical absolute project root encoded as UTF-8, without
+JSON quoting or a trailing newline. Keep it outside the project and never
+commit it. The preview ignores the global file and other projects’ ledgers.
+
+The version-1 shape is `{"schemaVersion":1,"records":[]}`. Each record has
+exactly `root`, `stack`, `target` (canonical absolute paths), `name`,
+`entryHash` and `desiredHash`. Every root must match the selected root
+exactly and every target must be its fixed VS Code file. A foreign row,
+duplicate claim or inconsistent path invalidates the ledger before any
+recorded path is inspected. Only one stack may claim a name in this project.
+Another checkout or machine needs explicit adoption even for identical entries.
+
+The preview checks only metadata for other recorded stacks within the project.
+A missing recorded stack makes ownership `stale`. A symlink in its path,
+a non-file or a denied metadata or read check makes ownership `unsafe`.
+Neither a selected nor a recorded stack may alias the target, including
+hardlinks identifiable by device and inode. Stale or unsafe evidence blocks
+all proposals. A valid claim with a missing target entry blocks that name
+with `missing-entry`.
+
+Hashes are lowercase SHA-256 of compact UTF-8 JSON for the entire observed
+entry and the last applied server declaration respectively. Sort object keys
+recursively by UTF-16 code unit before JavaScript JSON serialization (integer
+indices retain numeric order). Keep array order, explicit defaults and extra
+entry fields. Comments and whitespace do not count as edits. These local
+baselines assume trusted local state and do not authenticate its writer.
+This preview supplies no writer.
+
 ## VS Code candidate validation — 2026-11-08 (historical candidate)
 
 This historical candidate preceded the v0.52.0 release; its archive and native

@@ -19,6 +19,7 @@ notes before treating exit `0` as proof that an operation completed.
 | `mcpm sync --check` | no drift or unreadable input detected, including when zero or one client leaves nothing to compare | **`2`** on drift/conflict, on an entry that failed shape validation, or on a config that could not be read at all; `1` on error | **`2` is the drift signal** — the value CI consumes. `--json` emits the drift model. Since 0.37.0 (`#59`), `2` also covers "could not verify": previously an unreadable entry or config exited `0`, reporting in-sync over input never compared |
 | `mcpm audit` | no remaining risky rows or reported removal failures after any fix (see [duplicate names](#audit-removal-by-name)) | `1` for remaining **risky** rows, including lookup errors, or reported removal failures; **`2`** when the invocation cannot be satisfied | advisory findings (e.g. a delisted/deprecated server) lower the score but do not by themselves flip the exit. `2` is scoped to four invocations mcpm refuses outright: `--min-trust` above the [audit model ceiling](#audit-removal-threshold), `--fix --json` without `--yes`, `--min-trust` without `--fix`, and `--sarif` with `--fix`. It is **not** a general "usage errors exit 2" promise — Commander's own argument-parse failures (e.g. `--min-trust 150`) still exit `1` |
 | `mcpm audit --report-json` | selected assessment complete with no risky scores, including empty inventory | `1` for incomplete assessment or existing risky score; `2` for incompatible report flags | Schema-version-1 coverage evidence; no host/installed-byte/health safety verdict. Existing audit formats remain unchanged; [report contract](AUDIT-REPORT.md) |
+| `mcpm preview-vscode <project-root>` | clean preview | `2` for proposed changes, `1` for blockers or incomplete coverage | Blockers take precedence. [Version-1 preview](PROJECT-SCOPE.md#vs-code-reconciliation-preview) is read-only. |
 | `mcpm scope <project-root>` | fixed candidates inventoried (present or absent) | `1` for an invalid root or incomplete fixed inventory | read-only Claude Code by default; explicit `--client vscode` selects VS Code/Copilot and `--client codex` selects the fixed Codex TOML inventory. `--json` emits a version-1 client-discriminated source/metadata/coverage model, not a health/activation gate. Unsupported profile/host coverage remains unknown even on exit `0`; see [scope contract](PROJECT-SCOPE.md) |
 | `mcpm review-artifacts <before.tar> <after.tar> --profile <profile>` | bounded byte inventory and supported declaration coverage complete | `1` for incomplete/unsupported input or declaration coverage | advisory version-1 receipt, never an update approval/safety/activation gate; [archive/profile contract](ARTIFACT-REVIEW.md) |
 | `mcpm doctor` | no blocking issues | `1` | health check; the cross-client advisory section never changes the exit code |
@@ -257,11 +258,16 @@ that `error` without installing anything. Use the separate `mcpm up` CLI there.
 ## `--json` output (mostly UNSTABLE for now)
 
 `--json` is available on `search`, `install`, `list`, `info`, `audit`, `update`,
-`outdated`, `diff`, `sync`, `why`, `doctor`, `verify`, `scope`, `review-artifacts`, `guard list-signatures`,
+`outdated`, `diff`, `sync`, `why`, `doctor`, `verify`, `scope`, `preview-vscode`, `review-artifacts`, `guard list-signatures`,
 `guard doctor-confine`, `guard inspect`, and `publish check`. **Treat these
 shapes as unstable in `0.x`** — fields may be added or renamed — with these
 exceptions:
 
+- `preview-vscode --json` has a [stable version-1 result](PROJECT-SCOPE.md#vs-code-reconciliation-preview).
+  Consume `status`, `coverage`, `blockers` and `entries` directly. Allow additive fields.
+  [Ownership evidence](PROJECT-SCOPE.md#local-evidence) is scoped to the canonical
+  project root. A missing ledger grants no ownership. Stale, unsafe or malformed
+  evidence blocks evaluation and sets `coverage.complete` to false.
 - `scope --json` emits the [version-1 inventory](PROJECT-SCOPE.md).
   `review-artifacts --json` emits the [version-1 review receipt](ARTIFACT-REVIEW.md).
 - **`mcpm sync --json`** (the drift model) is **frozen** because CI consumes it
