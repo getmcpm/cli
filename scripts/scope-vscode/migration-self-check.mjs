@@ -6,6 +6,8 @@ const source = 'vscode-project';
 const binding = '1234567890abcdef1234567890abcdef';
 const name = 'echo_0_' + binding;
 const tool = { name, description: 'Migration fixture ' + name };
+const clientInfo = { name: 'Visual Studio Code', version: '1.141.0' };
+const serverInfo = { name: 'native-fixture', version: '1.0.0' };
 const initialized = { pid: 33, direction: 'to-server', message: { jsonrpc: '2.0', method: 'notifications/initialized' } };
 const text = JSON.stringify({ text: 'nonce', marker: source, pid: 33 });
 const request = (id, method, params) => ({ pid: 33, direction: 'to-server', message: { jsonrpc: '2.0', id, method, params } });
@@ -13,7 +15,7 @@ const response = (id, result) => ({ pid: 33, direction: 'from-server', message: 
 const trace = {
   starts: [{ pid: 33, source }], binding, nonce: 'nonce', text,
   wire: [
-    request(1, 'initialize'), response(1, { serverInfo: { name: 'native-fixture' } }),
+    request(1, 'initialize', { clientInfo }), response(1, { serverInfo }),
     initialized, request(2, 'tools/list'), response(2, { tools: [tool] }),
     request(3, 'tools/call', { name, arguments: { text: 'nonce' } }),
     response(3, { content: [{ type: 'text', text }] }),
@@ -51,11 +53,19 @@ test('reject missing controls, changed inputs, unexpected launches and inferred 
 });
 
 const ready = { ...trace, wire: trace.wire.slice(0, 5) };
-const editorTool = { ...tool, name: 'mcp_same_' + name };
+const editorTool = { ...tool, name: 'mcp_native-fixtur_' + name };
+test('VS Code 1.141.0 exposes the project echo under the truncated serverInfo name', () => {
+  const editor = cases.find(c => c.id === 'editor');
+  assert.equal(checkReady(editor.sources, ready, [{ name: 'vscode_listCodeUsages' }, editorTool]), editorTool.name);
+});
+
 test('bind the editor tool to the live fixture before invocation', () => {
   assert.equal(checkReady([source], ready, [editorTool]), editorTool.name);
   for (const tools of [[], ['different_server_echo'], [{ ...editorTool, name: 'different_server_echo' }],
     [{ ...editorTool, name: 'mcp_other_' + name }], [editorTool, editorTool],
+    [{ ...editorTool, name: 'mcp_same_' + name }], [{ ...editorTool, name: 'mcp_native-fixture_' + name }],
+    [{ ...editorTool, name: 'other_' + editorTool.name }], [editorTool, { name: 'mcp_other_echo' }],
+    [editorTool, { ...tool, name: 'other_' + name }],
     [{ name: editorTool.name }], [{ ...editorTool, description: 'stale' }]]) {
     assert.throws(() => checkReady([source], ready, tools));
   }
@@ -64,13 +74,18 @@ test('bind the editor tool to the live fixture before invocation', () => {
     assert.throws(() => checkReady([source], bad, [editorTool]));
   }
   for (const mutate of [
+    r => r.wire[0].message.params.clientInfo.name = 'Other',
+    r => r.wire[0].message.params.clientInfo.version = '1.141.1',
+    r => r.wire[1].message.result.serverInfo.name = 'native-fixtur',
+    r => r.wire[1].message.result.serverInfo.version = '1.0.1',
     r => r.wire[4].message.result.tools.push(tool),
     r => r.wire[4].message.result.tools[0].description = 'stale',
     r => r.starts[0].source = 'copilot-project',
   ]) {
     const copy = structuredClone(ready); mutate(copy);
-    assert.throws(() => checkReady([source, 'copilot-project'], copy, [editorTool]));
+    assert.throws(() => checkReady([source], copy, [editorTool]));
   }
+  assert.throws(() => checkReady([source, 'copilot-project'], ready, [editorTool]));
   const wrong = structuredClone(trace);
   wrong.wire[5].message.params.name = 'echo';
   assert.throws(() => checkEcho([source], wrong));
@@ -94,4 +109,12 @@ test('require exactly one initialized notification between initialize response a
     const discovery = structuredClone(ready); mutate(discovery.wire);
     assert.throws(() => checkReady([source], discovery, [editorTool]));
   }
+});
+
+test('direct controls can verify echoes but cannot authorize an editor tool', () => {
+  const direct = structuredClone(trace);
+  direct.wire[0].message.params.clientInfo = { name: 'direct-control', version: '1' };
+  assert.equal(checkEcho([source], direct), source);
+  const discovery = { ...direct, wire: direct.wire.slice(0, 5) };
+  assert.throws(() => checkReady([source], discovery, [editorTool]));
 });

@@ -42,11 +42,15 @@ export function echoName(source, binding) {
 export function checkReady(sources, trace, tools) {
   const source = checkTrace(sources, trace, ['initialize', 'tools/list']);
   const name = echoName(source, trace.binding);
-  // The single synthetic server is named "same". Never guess another
-  // namespace if the editor changes the name or hides the description.
-  const id = 'mcp_same_' + name;
-  const matches = tools.filter(tool => tool.name === id);
+  // Only the single editor project source has a measured native mapping.
+  // Code uses the truncated serverInfo name here, not the config key "same".
+  assert.deepEqual(sources, [editor]);
+  assert.deepEqual(trace.wire[0].message.params.clientInfo, { name: 'Visual Studio Code', version: '1.141.0' });
+  assert.deepEqual(trace.wire[1].message.result.serverInfo, { name: 'native-fixture', version: '1.0.0' });
+  const id = 'mcp_native-fixtur_' + name;
+  const matches = tools.filter(tool => tool.name.startsWith('mcp_') || tool.name.includes(trace.binding));
   assert.equal(matches.length, 1);
+  assert.equal(matches[0].name, id);
   assert.equal(matches[0].description, 'Migration fixture ' + name);
   return id;
 }
